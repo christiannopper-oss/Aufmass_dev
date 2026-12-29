@@ -207,6 +207,7 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;touch-action:manipulation}
 #skizze button.main{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 #skizze button.text{border-color:transparent;background:none;color:var(--ink2);padding:0 8px}
+#skizze button.del{color:var(--red)}
 #skizze button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 #skizze button:disabled{opacity:.4;cursor:default}
 #skizze :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -4181,7 +4182,7 @@ function sideF(r){ // Öffnungsliste, Stammdaten der Seite, Summe aller Seiten
   let h=`<section class="list"><h2>Öffnungen</h2>${r.openings.map(o=>`<button data-do="selO:${o.id}">${o.n>1?o.n+' × ':''}${TYP[o.typ]} ${fmt(o.b)} × ${fmt(o.h)} m</button>`).join('')||'<p>Noch keine eingetragen.</p>'}</section><section><div class="row" style="margin:0"><button data-do="addF:Fenster">+ Fenster</button><button data-do="addF:Tür">+ Tür / Tor</button><button data-do="addF:Aussparung">+ Fläche ohne Anstrich</button></div></section>`;
   h+=`<section><h2>Seite</h2><div class="field"><span>Name</span><input type="text" data-in="name" value="${esc(r.name)}" style="width:180px" aria-label="Name der Seite"></div><div class="field"><span>Sockel getrennt rechnen</span>${yes('sock:'+(r.hasSockel?0:1),r.hasSockel)}</div>${r.hasSockel?`<div class="field"><span>Sockelhöhe</span>${num('sock',r.sockel)}</div>`:''}`;
   peaksOf(r).forEach(i=>{const id=r.verts[i].id,q=pk(r,id);h+=`<div class="field"><span>Firsthöhe</span>${num('pkh:'+id,q.h)}</div><div class="field"><span>First in der Mitte</span>${yes('pkm:'+id+':'+(q.mid?0:1),q.mid)}</div>${q.mid===false?`<div class="field"><span>Abstand First zur linken Traufe</span>${num('pkx:'+id,q.dx)}</div>`:''}`;});
-  h+=`${S.rooms.length>1?'<div class="row"><button class="text" data-do="delRoom">Seite löschen</button></div>':''}</section>`;
+  h+=`<div class="row"><button class="del" data-do="delRoom">Seite löschen</button></div></section>`;
   if(S.rooms.length>1){const all=S.rooms.filter(x=>x.verts.length>2).map(x=>[x,compute(x)]),ok=all.filter(([x,c])=>readyF(x,c)),miss=S.rooms.length-ok.length;
     const su=k=>ok.reduce((s,x)=>s+x[1][k],0);
     h+=`<section><h2>Alle Seiten</h2>${miss?`<p>${miss===1?'Eine Seite ist':miss+' Seiten sind'} noch unvollständig und nicht enthalten.</p>`:''}<table><tr class="sum"><td>Fassade netto</td><td>${fmt(su('net'))} m²</td></tr>${su('sock')?`<tr class="sum"><td>Sockel netto</td><td>${fmt(su('netS'))} m²</td></tr>`:''}</table></section>`;}
@@ -4502,7 +4503,7 @@ function results(r,c,open){
 let focusAsk=false,hotI=-1,lastAsk=null;
 function render(){
   const r=R(),has=r.verts.length>2,c=has?compute(r):null;
-  $('head').innerHTML=`<button data-do="back">← Zurück</button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="newRoom">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}`;
+  $('head').innerHTML=`<button data-do="back">← Zurück</button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="newRoom">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}${has||S.rooms.length>1?'<button class="del" data-do="delRoom">'+(fas?'Seite':'Raum')+' löschen</button>':''}`;
   const md=has?curMode():'skizze';$('stage').className=md==='skizze'?'only2':md==='3d'?'only3':'';
   $('seg').innerHTML=has?[['skizze','Skizze'],['beide','Beide'],['3d','3D']].filter(x=>x[0]!=='beide'||!small()).map(x=>`<button data-do="mode:${x[0]}" class="${x[0]===md?'on':''}" aria-pressed="${x[0]===md}">${x[1]}</button>`).join(''):'';
   const open=has?issues(r,c):[],ask=open.find(q=>!r.skipped.includes(q.id))||null;
@@ -4522,7 +4523,7 @@ function render(){
     const hs=r.fas?`<section>${houseCard(r,c)}</section>`:'';if(!open.length||wahl)h+=hs;
     h+=`<section>${results(r,c,open)}</section>`;if(open.length&&!wahl)h+=hs;
     if(r.fas)h+=sideF(r);
-    else h+=`<section><h2>Raum</h2><div class="field"><span>Name</span><input type="text" data-in="name" value="${esc(r.name)}" style="width:180px" aria-label="Raumname"></div><div class="field"><span>Raumhöhe</span>${num('height',r.height)}</div><div class="field"><span>Dachschrägen</span><button data-do="slope:${r.hasSlope?0:1}" class="${r.hasSlope?'on':''}" aria-pressed="${!!r.hasSlope}">${r.hasSlope?'Ja':'Nein'}</button></div>${S.rooms.length>1?'<div class="row"><button class="text" data-do="delRoom">Raum löschen</button></div>':''}</section>`;
+    else h+=`<section><h2>Raum</h2><div class="field"><span>Name</span><input type="text" data-in="name" value="${esc(r.name)}" style="width:180px" aria-label="Raumname"></div><div class="field"><span>Raumhöhe</span>${num('height',r.height)}</div><div class="field"><span>Dachschrägen</span><button data-do="slope:${r.hasSlope?0:1}" class="${r.hasSlope?'on':''}" aria-pressed="${!!r.hasSlope}">${r.hasSlope?'Ja':'Nein'}</button></div><div class="row"><button class="del" data-do="delRoom">Raum löschen</button></div></section>`;
     hotI=si<0&&!so&&ask&&ask.i!=null?ask.i:-1;lastAsk=si>=0||so?null:ask;drawSvg(c,lastAsk);draw3d(r,hotI);
   }
   const top=$('panel').scrollTop;$('panel').innerHTML=h;$('panel').scrollTop=focusAsk?0:top;
@@ -4607,10 +4608,23 @@ root.addEventListener('click',ev=>{
   else if(a==='unlink')change(()=>{delete r.nb;});
   else if(a==='room'){S.cur=+x;wahl=null;sel=null;path=[];tapsOnly=true;msg='';save();requestRender();}
   else if(a==='newRoom'){path=[];tapsOnly=true;sel=null;msg='';change(()=>{let n=S.rooms.length+1;while(S.rooms.some(q=>q.name===(fas?'Seite ':'Raum ')+n))n++;S.rooms.push(newRoom(n));S.cur=S.rooms.length-1;});}
-  else if(a==='delRoom'){sel=null;change(()=>{S.rooms.forEach(q=>{if(r.sid&&q.nb&&q.nb.id===r.sid)delete q.nb;});S.rooms.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);});}
+  else if(a==='delRoom')delRoom();
   else if(a==='redraw'){sel=null;msg='';change(()=>{r.verts=[];r.edges=[];r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas)r.peaks={};});}
   else if(a==='undo'){if(path.length){path=[];tapsOnly=true;}else if(undo.length){S=JSON.parse(undo.pop());save();}requestRender();}
 });
+function delRoom(){ // Seite oder Raum löschen; das restliche Haus bleibt möglichst verbunden
+  const r=R(),h=r.fas&&r.verts.length>2?houseOf(r):null,l=nbL(r),q=nbR(r);
+  if(r.verts.length&&!confirm('„'+r.name+'“ mit allen Maßen und Öffnungen löschen?'+(l&&q&&!(h&&h.closed)?'\n\nDie Seiten links und rechts davon bleiben erhalten, sind danach aber nicht mehr miteinander verbunden.':'')))return;
+  sel=null;wahl=null;path=[];tapsOnly=true;msg='';
+  change(()=>{
+    // War das Haus rundherum geschlossen, hängen die übrigen Seiten über die andere Ecke zusammen.
+    if(h&&h.closed&&l&&q){const a=h.L[0].r,b=h.L[h.L.length-1].r;b.sid=b.sid||nid();a.nb={id:b.sid,ecke:90};}
+    if(q)delete q.nb;
+    const i=S.cur,next=l||q;S.rooms.splice(i,1);
+    if(!S.rooms.length)S.rooms.push(newRoom(1));
+    S.cur=next?S.rooms.indexOf(next):Math.max(0,i-1);
+  });
+}
 function bump(id,dir){ // Vorsprung (Kamin, Schacht) oder Nische in eine Wand einsetzen
   const r=R(),i=r.edges.findIndex(e=>e.id===id),c=compute(r),P=c.P,n=P.length,a=P[i],b=P[(i+1)%n],e=r.edges[i];
   const l=dist(a,b),sg=(Math.sign(signed(P))||1)*(dir==='in'?1:-1),dx=(b.x-a.x)/l,dy=(b.y-a.y)/l,d=Math.min(.4,l*.2),nx=-dy*sg*d,ny=dx*sg*d;
