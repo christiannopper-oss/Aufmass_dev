@@ -239,6 +239,8 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze section.ask{background:var(--gold-bg)}
 #skizze h2{font-size:17px;margin-bottom:4px}
 #skizze p{color:var(--ink2);font-size:15px}
+#skizze .pick{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#skizze .pick button{text-align:left}
 #skizze .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #skizze .field{display:flex;align-items:center;gap:8px;margin-top:12px}
 #skizze .field>span:first-child{flex:1;color:var(--ink2);font-size:15px}
@@ -3992,7 +3994,7 @@ function open(f){
   }
   fas=!!(f.dach_config&&f.dach_config.art==='fassade');
   clearTimeout(timer);floor=f;base=d?d.at:null;state='ok';undo=[];sel=null;path=[];tapsOnly=true;msg='';scene=null;
-  cam.yaw=fas?-.5:-.55;cam.pitch=fas?.2:.62;cam.zoom=1;
+  cam.yaw=fas?-.5:-.55;cam.pitch=fas?.2:.62;cam.zoom=1;camKey='';wahl=null;
   S=doc&&doc.rooms&&doc.rooms.length?JSON.parse(JSON.stringify({rooms:doc.rooms,cur:Math.min(doc.cur||0,doc.rooms.length-1)})):{rooms:[newRoom(1)],cur:0};
   uid=Math.max(1,(doc&&doc.uid)||1);
   render();if(dirty)save();
@@ -4056,13 +4058,14 @@ function toPolygon(raw,taps){
 }
 function finishSketch(){
   const v=toPolygon(path,tapsOnly);
-  if(v.length<3||polyArea(v)<400){path=[];tapsOnly=true;msg='Das war zu klein, um einen Raum zu erkennen. Bitte noch einmal zeichnen.';render();return;}
-  if(selfCross(v)){path=[];tapsOnly=true;msg='Die Linie kreuzt sich selbst. Bitte die Außenkante des Raums in einem Zug zeichnen.';render();return;}
+  if(v.length<3||polyArea(v)<400){path=[];tapsOnly=true;msg='Das war zu klein, um eine Fläche zu erkennen. Bitte noch einmal zeichnen.';render();return;}
+  if(selfCross(v)){path=[];tapsOnly=true;msg='Die Linie kreuzt sich selbst. Bitte die Außenkante in einem Zug zeichnen.';render();return;}
   const per=v.reduce((s,p,i)=>s+dist(p,v[(i+1)%v.length]),0),k=16/per; // vorläufiger Maßstab
   change(()=>{const r=R();
     r.verts=v.map(p=>({id:nid(),x:p.x*k,y:p.y*k}));
     r.edges=v.map((p,i)=>({id:nid(),ort:ortOf(p,v[(i+1)%v.length]),len:null,slope:null}));
-    r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas)r.peaks={};});
+    r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas){r.peaks={};const l=nbL(r),q=l||nbR(r);
+      if(q&&q.verts.length>2){const f=hAt(compute(q),l?'r':'l')/hAt(compute(r),l?'l':'r');if(f>0&&isFinite(f))r.verts.forEach(p=>{p.x*=f;p.y*=f;});}}});
   path=[];tapsOnly=true;msg='';sel=null;
 }
 
@@ -4293,8 +4296,8 @@ function drawF(r,c,X,Y){ // Sockel und Öffnungen in der Skizze
     o+=`<rect x="${X(a)}" y="${Y(a)}" width="${Math.max(1,X(b)-X(a))}" height="${Math.max(1,Y(b)-Y(a))}" fill="${q.o.typ==='Tür'?'#d9cbb6':q.o.typ==='Fenster'?'#cfe0ea':'#e4e4e4'}" stroke="${on?'#b0740a':'#1c2b3a'}" stroke-width="${on?4:1.5}"/>`;});
   return o;
 }
-function build3dF(r,hot){
-  const c=compute(r),F=c.F,n=F.length,cx=c.W/2,D=Math.max(.36,...r.openings.map(o=>(o.tief||0)+.12)),A=(x,y,z=0)=>[x-cx,y,z];
+function build3dF(r,hot,o3){
+  const c=compute(r),F=c.F,n=F.length,cx=c.W/2,D=Math.max(.36,...r.openings.map(o=>(o.tief||0)+.12)),A=o3?o3.A:(x,y,z=0)=>[x-cx,y,z],act=!o3||o3.act;
   const S3={c,H:c.H,guess:[],walls:[],floor:[],roof:[],roofL:[],ink:[],tags:[],rad:Math.hypot(c.W,c.H)/2+.2};
   const quad=(a,b,d,e,col)=>S3.floor.push([a,col],[b,col],[d,col],[a,col],[d,col],[e,col]);
   // Fläche mit Löchern: senkrechte Streifen zwischen allen Ecken und Öffnungskanten
@@ -4308,17 +4311,136 @@ function build3dF(r,hot){
     }};
   face(F,0,[.96,.94,.89,1]);if(c.sF.length>2)face(c.sF,.03,[.62,.61,.59,1]);
   triangulate(F).forEach(t=>t.forEach(p=>S3.floor.push([A(p.x,p.y,-D),[.80,.79,.76,1]])));
-  F.forEach((p,i)=>{const q=F[(i+1)%n],e=r.edges[i],on=e.id===sel||i===hot;
-    quad(A(p.x,p.y),A(q.x,q.y),A(q.x,q.y,-D),A(p.x,p.y,-D),on?[.80,.55,.12,1]:e.ort==='v'?[.80,.78,.73,1]:[.70,.52,.44,1]);
-    S3.ink.push(A(p.x,p.y),A(q.x,q.y),A(p.x,p.y,-D),A(q.x,q.y,-D),A(p.x,p.y),A(p.x,p.y,-D));
+  F.forEach((p,i)=>{const q=F[(i+1)%n],e=r.edges[i],on=act&&(e.id===sel||i===hot),end=x=>Math.abs(p.x-x)<.02&&Math.abs(q.x-x)<.02;
+    const jo=x=>!!o3&&(o3.l&&Math.abs(x)<.02||o3.r&&Math.abs(x-c.W)<.02),cap=!(jo(p.x)&&jo(q.x)&&(end(0)||end(c.W)));
+    if(cap)quad(A(p.x,p.y),A(q.x,q.y),A(q.x,q.y,-D),A(p.x,p.y,-D),on?[.80,.55,.12,1]:e.ort==='v'?[.80,.78,.73,1]:[.70,.52,.44,1]);
+    S3.ink.push(A(p.x,p.y),A(q.x,q.y));if(cap&&!o3)S3.ink.push(A(p.x,p.y,-D),A(q.x,q.y,-D));if(!jo(p.x))S3.ink.push(A(p.x,p.y),A(p.x,p.y,-D));
     const sg=Math.sign(signed(F))||1,l=dist(p,q)||1,u=(q.y-p.y)/l*sg,v=-(q.x-p.x)/l*sg,k=c.H*.05+.15;
     S3.tags.push({i,l,p:A((p.x+q.x)/2+u*k,(p.y+q.y)/2+v*k)});});
   c.rects.forEach(q=>{const d=q.o.typ==='Aussparung'?.01:q.o.tief||.05,K=z=>[A(q.x0,q.y0,z),A(q.x1,q.y0,z),A(q.x1,q.y1,z),A(q.x0,q.y1,z)],I=K(q.y0<(r.hasSockel&&r.sockel||0)?.03:0),O=K(-d);
     for(let z=0;z<4;z++){const w=(z+1)%4;quad(I[z],I[w],O[w],O[z],z===2?[.74,.72,.68,1]:[.87,.85,.81,1]);S3.ink.push(I[z],I[w]);}
     quad(...O,q.o.id===sel?[.90,.70,.32,1]:q.o.typ==='Tür'?[.62,.50,.38,1]:q.o.typ==='Fenster'?[.66,.80,.89,1]:[.82,.82,.82,1]);});
+  if(o3)return S3;
   const g=Math.max(c.W,c.H)*.12+.4,gc=[.80,.83,.79,1];quad([-cx-g,-.01,g*1.6],[cx+g,-.01,g*1.6],[cx+g,-.01,-D-g],[-cx-g,-.01,-D-g],gc);
   return S3;
 }
+// ── HAUS: Seiten aneinandersetzen ──────────────────────────
+// r.nb={id,ecke}: linke Nachbarseite (von außen gesehen) und Winkel der gemeinsamen Ecke.
+// 90 = Außenecke, -90 = Innenecke, 0 = gerade weiter.
+const nbL=r=>r.nb?S.rooms.find(q=>q!==r&&q.sid===r.nb.id):undefined,nbR=r=>r.sid?S.rooms.find(q=>q!==r&&q.nb&&q.nb.id===r.sid):undefined;
+function chainOf(r){
+  const L=[r];let q;
+  while((q=nbL(L[0]))&&!L.includes(q))L.unshift(q);
+  while((q=nbR(L[L.length-1]))&&!L.includes(q))L.push(q);
+  return L;
+}
+const hAt=(c,dir)=>Math.max(...c.F.filter(p=>Math.abs(p.x-(dir==='r'?c.W:0))<.02).map(p=>p.y)); // Höhe an der linken/rechten Außenkante
+// Grundriss des Hauses aus den Breiten. x nach rechts, z zum Betrachter der ersten Seite.
+function houseOf(r){
+  const ch=chainOf(r),k=ch.indexOf(r),ok=q=>q.verts.length>2;if(!ok(r))return null;
+  let a=k,b=k;while(a>0&&ok(ch[a-1]))a--;while(b<ch.length-1&&ok(ch[b+1]))b++;
+  if(a===b)return null;
+  let x=0,z=0,th=0;
+  const L=ch.slice(a,b+1).map((q,i)=>{const c=compute(q);if(i)th+=q.nb.ecke;const t=th*Math.PI/180,s={r:q,c,th,x,z,W:c.W,d:[Math.cos(t),-Math.sin(t)],n:[Math.sin(t),Math.cos(t)]};x+=s.d[0]*c.W;z+=s.d[1]*c.W;return s;});
+  const gap=Math.hypot(x,z),turn=L.length>3&&(th+90)%360===0;
+  return{L,gap,turn,closed:turn&&gap<.3};
+}
+function addSide(dir,kind,sid){
+  const r=R(),c=compute(r),H=c.areaKnown&&!c.bad?hAt(c,dir):null,h=H||hAt(c,dir),opp=oppOf(r,dir);
+  r.sid=r.sid||nid();let q;
+  if(kind==='da')q=S.rooms.find(o=>o.sid===sid);
+  else{
+    let n=S.rooms.length+1;while(S.rooms.some(o=>o.name==='Seite '+n))n++;
+    q=newRoom(n);q.hasSockel=r.hasSockel;q.sockel=r.sockel;q.vob=r.vob;
+    const w=opp?compute(opp).W:c.W,form=(P,E)=>{q.verts=P.map(p=>({id:nid(),x:p[0],y:p[1]}));q.edges=E.map(e=>({id:nid(),ort:e[0],len:e[1]||null,slope:null}));};
+    if(kind==='wand')form([[w,0],[0,0],[0,-h],[w,-h]],[['h'],['v',H],['h'],['v']]);
+    else if(kind==='giebel')form([[w,0],[0,0],[0,-h],[w/2,-h-w*.35],[w,-h]],[['h'],['v',H],[null],[null],['v',H]]);
+    else if(kind==='wie')mirror(opp,q);
+    S.rooms.push(q);
+  }
+  q.sid=q.sid||nid();
+  if(dir==='r')q.nb={id:r.sid,ecke:90};else r.nb={id:q.sid,ecke:90};
+  S.cur=S.rooms.indexOf(q);
+}
+const oppOf=(r,dir)=>{const q=dir==='r'?(r.nb&&r.nb.ecke===90?nbL(r):null):nbR(r);return q&&q.verts.length>2&&(dir==='r'||q.nb.ecke===90)?q:null;};
+function mirror(o,q){ // gegenüberliegende Seite: gleiche Maße, von außen spiegelverkehrt, ohne Öffnungen
+  const P=compute(o).P,n=P.length;
+  q.verts=P.map((_,j)=>{const i=(1-j+n)%n;return{id:o.verts[i].id,x:-P[i].x,y:P[i].y};});
+  q.edges=P.map((_,j)=>({...o.edges[(n-j)%n]}));
+  q.diags=o.diags.map(d=>({...d}));q.aligns=(o.aligns||[]).map(d=>({...d}));q.hasSockel=o.hasSockel;q.sockel=o.sockel;
+  peaksOf(o).forEach(i=>{const id=o.verts[i].id,k={...pk(o,id)};if(k.mid===false&&k.dx)k.dx=Math.abs(P[(i+1)%n].x-P[(i-1+n)%n].x)-k.dx;q.peaks[id]=k;});
+}
+let wahl=null; // offene Auswahl "Welche Seite kommt links/rechts dazu?"
+function houseCard(r,c){
+  const l=nbL(r),q=nbR(r),h=houseOf(r),W=c.areaKnown&&!c.bad,dirT={l:'links',r:'rechts'};
+  if(wahl&&(wahl==='l'?l:q))wahl=null;
+  if(wahl){
+    const ch=chainOf(r),free=S.rooms.filter(o=>!ch.includes(o)&&o.verts.length>2&&!(wahl==='r'?nbL(o):nbR(o))),opp=oppOf(r,wahl),t=W?', '+fmt(hAt(c,wahl))+' m hoch':'';
+    return`<h2>Welche Seite kommt ${dirT[wahl]} dazu?</h2><p>Von außen gesehen, um die Ecke herum.</p><div class="pick">${opp?`<button data-do="side:wie">Wie ${esc(opp.name)} gegenüber</button>`:''}<button data-do="side:wand">Gerade Wand${t}</button><button data-do="side:giebel">Giebel${W?', Traufe '+fmt(hAt(c,wahl))+' m':''}</button>${free.map(o=>`<button data-do="side:da:${S.rooms.indexOf(o)}">${esc(o.name)} von hier</button>`).join('')}<button data-do="side:frei">Selbst zeichnen</button></div><div class="row"><button class="text" data-do="wahl:">Abbrechen</button></div>`;
+  }
+  const end=h&&h.closed,first=end&&h.L[0].r===r,last=end&&h.L[h.L.length-1].r===r;
+  const b=(d,n)=>n?`<button data-do="room:${S.rooms.indexOf(n)}">${d==='l'?'Links':'Rechts'}: ${esc(n.name)}</button>`:`<button data-do="wahl:${d}">+ ${d==='l'?'Links':'Rechts'} ansetzen</button>`;
+  let o=`<h2>Haus</h2><p>${end?'Alle Seiten schließen rundherum.':'Angrenzende Seiten ergeben zusammen das 3D-Modell.'}</p><div class="row">${b('l',l||(first?h.L[h.L.length-1].r:null))}${b('r',q||(last?h.L[0].r:null))}</div>`;
+  if(l){
+    o+=`<div class="field"><span>Ecke zu ${esc(l.name)}</span><select data-in="ecke" aria-label="Art der Ecke">${[[90,'Außenecke'],[-90,'Innenecke'],[0,'Gerade weiter']].map(x=>`<option value="${x[0]}"${r.nb.ecke===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></div>`;
+    const a=l.verts.length>2&&compute(l);if(W&&a&&a.areaKnown&&!a.bad){const u=hAt(a,'r'),v=hAt(c,'l');if(Math.abs(u-v)>.03)o+=`<p class="warn">An der Ecke ist ${esc(l.name)} ${fmt(u)} m hoch, ${esc(r.name)} ${fmt(v)} m. Bitte prüfen, falls das nicht so gewollt ist.</p>`;}
+    o+=`<div class="row"><button class="text" data-do="unlink">Von ${esc(l.name)} lösen</button></div>`;
+  }
+  if(h&&h.turn&&h.gap>.03&&h.L.every(s=>s.c.areaKnown&&!s.c.bad))o+=`<p class="warn">Das Haus schließt nicht ganz: Zwischen ${esc(h.L[h.L.length-1].r.name)} und ${esc(h.L[0].r.name)} fehlen ${fmt(h.gap)} m. Bitte die Breiten prüfen.</p>`;
+  return o;
+}
+function buildHaus(h,r,hot){
+  const{L,closed}=h,m=L.length,pts=L.flatMap(s=>[[s.x,s.z],[s.x+s.d[0]*s.W,s.z+s.d[1]*s.W]]),lo=k=>Math.min(...pts.map(p=>p[k])),hi=k=>Math.max(...pts.map(p=>p[k]));
+  const cx=(lo(0)+hi(0))/2,cz=(lo(1)+hi(1))/2,H=Math.max(...L.map(s=>s.c.H)),cur=L.find(s=>s.r===r);
+  const S3={c:cur.c,H,guess:[],walls:[],floor:[],roof:[],roofL:[],ink:[],tags:[],hits:[],rad:Math.hypot(hi(0)-lo(0)+.6,hi(1)-lo(1)+.6,H)/2+.1};
+  const quad=(a,b,d,e,col)=>S3.floor.push([a,col],[b,col],[d,col],[a,col],[d,col],[e,col]);
+  const at=(i,k)=>closed?L[(i+k+m)%m]:L[i+k],corner=i=>i?L[i].r.nb.ecke:90; // Ecke links von Seite i
+  L.forEach((s,i)=>{
+    const A=(x,y,z=0)=>[s.x+s.d[0]*x+s.n[0]*z-cx,y,s.z+s.d[1]*x+s.n[1]*z-cz],act=s.r===r;s.A=A;
+    const q=build3dF(s.r,act?hot:-1,{A,act,l:!!at(i,-1),r:!!at(i,1)}),k=(.90+.10*(s.n[0]*.5+s.n[1]*.86))*(act?1:.95);
+    q.floor.forEach(([p,col])=>S3.floor.push([p,[col[0]*k,col[1]*k,col[2]*k,1]]));S3.ink.push(...q.ink);
+    if(act)S3.tags.push(...q.tags.map(t=>({...t,n:s.n})));
+    else S3.tags.push({txt:s.r.name,l:1e3,p:A(s.W/2,hAt(s.c,'l')*.5,.02),n:s.n});
+    if(!s.c.areaKnown)S3.guess.push('Maße von '+s.r.name);
+    S3.hits.push({s,o:A(0,0),i:S.rooms.indexOf(s.r)});
+  });
+  // Dach: Giebel über die Breite der Nachbarseite nach hinten ziehen
+  const done=[],rc=[.70,.45,.36,1];
+  const gb=s=>peaksOf(s.r).length>0;
+  L.map((s,i)=>[s,i]).sort((a,b)=>gb(b[0])-gb(a[0])).forEach(([s,i])=>{
+    const F=s.c.F,n=F.length,sg=Math.sign(signed(F))||1,E=F.map((p,j)=>[p,F[(j+1)%n],j]).filter(([p,q])=>-(q.x-p.x)*sg>.01);
+    if(!E.some(([p,q])=>Math.abs(p.y-q.y)>.05))return;
+    if(done.some(j=>Math.abs(j-i)===2&&(L[j].th-s.th)%360!==0))return;
+    // neben einem Giebel bestimmt der Giebel das Dach
+    if(!gb(s)&&done.some(j=>Math.abs(j-i)===1||closed&&Math.abs(j-i)===m-1))return;
+    const nx=at(i,1),pv=at(i,-1),D=nx&&corner(L.indexOf(nx))===90?nx.W:pv&&corner(i)===90?pv.W:0;if(!D)return;done.push(i);
+    E.forEach(([p,q,j])=>{
+      const l=dist(p,q),e=[p,q].map((a,z)=>{const b=z?p:q,w=s.r.edges[(j+(z?1:-1)+n)%n];return a.y<b.y-.05&&w.ort==='v'?{x:a.x+(a.x-b.x)/l*.3,y:a.y+(a.y-b.y)/l*.3}:a;});
+      const K=[s.A(e[0].x,e[0].y+.04,.3),s.A(e[1].x,e[1].y+.04,.3),s.A(e[1].x,e[1].y+.04,-D-.3),s.A(e[0].x,e[0].y+.04,-D-.3)],f=.88+.12*Math.abs((q.y-p.y)/l)*(q.y>p.y?-1:1);
+      quad(...K,[rc[0]*f,rc[1]*f,rc[2]*f,1]);K.forEach((a,z)=>S3.ink.push(a,K[(z+1)%4]));});
+  });
+  if(done.length)S3.guess.push('Dachüberstand');
+  else if(closed&&L.every(s=>Math.abs(s.c.H-H)<.1)){triangulate(L.map(s=>({x:s.x-cx,y:s.z-cz}))).forEach(t=>t.forEach(p=>S3.floor.push([[p.x,H+.01,p.y],[.72,.71,.69,1]])));S3.guess.push('flaches Dach, weil kein Giebel gezeichnet ist');}
+  const g=1.2+(hi(0)-lo(0)+hi(1)-lo(1))*.05,X=(hi(0)-lo(0))/2+g,Z=(hi(1)-lo(1))/2+g;
+  quad([-X,-.01,Z],[X,-.01,Z],[X,-.01,-Z],[-X,-.01,-Z],[.80,.83,.79,1]);
+  return S3;
+}
+let camKey='';
+const camOf=(h,r)=>h?S.cur+':'+h.L.find(s=>s.r===r).th:'';
+function build3dFas(r,hot){
+  const h=houseOf(r),k=camOf(h,r);
+  if(k!==camKey){camKey=k;cam.yaw=(h?h.L.find(s=>s.r===r).th*Math.PI/180:0)-.5;cam.pitch=h?.34:.2;}
+  return h?buildHaus(h,r,hot):build3dF(r,hot);
+}
+function tapHaus(d,E){ // angetippte Seite: vorderste Fläche, die der Strahl trifft
+  let best=null,bt=Infinity;
+  scene.hits.forEach(q=>{const n=q.s.n,k=d[0]*n[0]+d[2]*n[1];if(k>=-1e-9)return;const t=((q.o[0]-E[0])*n[0]+(q.o[2]-E[2])*n[1])/k,p=[0,1,2].map(i=>E[i]+d[i]*t);
+    const x=(p[0]-q.o[0])*q.s.d[0]+(p[2]-q.o[2])*q.s.d[1];if(t>0&&t<bt&&ptInPoly(x,p[1],q.s.c.F)){bt=t;best={q,x,y:p[1]};}});
+  if(!best)return sel=null;
+  if(best.q.i!==S.cur){S.cur=best.q.i;sel=null;wahl=null;camKey=camOf(houseOf(R()),R());save();return;}
+  const o=best.q.s.c.rects.find(w=>best.x>=w.x0&&best.x<=w.x1&&best.y>=w.y0&&best.y<=w.y1);sel=o?o.o.id:null;
+}
+
 function exportF(r){
   const c=compute(r),open=issuesF(r,c),out={name:r.name,notes:[]};
   if(!readyF(r,c)){out.fehlt=c.bad?'Maße passen nicht zusammen':'Maße unvollständig';return out;}
@@ -4481,7 +4603,7 @@ function render(){
   $('tip').innerHTML=has?'':path.length?(tapsOnly?'Weitere Ecken antippen, zum Schluss wieder den ersten Punkt.':'Noch offen: bis zum Anfangspunkt weiterzeichnen.'):'<b>'+(fas?'Fassade von vorn aufzeichnen':'Raum grob aufzeichnen')+'</b>Mit Stift oder Finger einmal außen herum, oder die Ecken nacheinander antippen.';
   let h='';
   if(state==='err')h+=`<section><p class="warn">Keine Verbindung. Deine Eingaben liegen auf diesem Gerät und werden gesendet, sobald es wieder geht.</p></section>`;
-  if(!has)h+=`<section><h2>${esc(r.name)}</h2><p>${msg||fas?'Zeichne nur den Umriss der Seite, mit Giebel, falls vorhanden. Fenster, Türen und Maße kommen danach.':'Die Skizze muss nicht maßstäblich sein. Gerade Wände und rechte Winkel werden automatisch erkannt, die Maße kommen danach.'}</p></section>`;
+  if(!has)h+=`<section><h2>${esc(r.name)}</h2><p>${msg?msg:fas?'Zeichne nur den Umriss der Seite, mit Giebel, falls vorhanden. Fenster, Türen und Maße kommen danach.':'Die Skizze muss nicht maßstäblich sein. Gerade Wände und rechte Winkel werden automatisch erkannt, die Maße kommen danach.'}</p></section>`;
   else{
     const si=r.edges.findIndex(e=>e.id===sel),so=r.fas&&r.openings.find(o=>o.id===sel);
     if(si>=0)h+=`<section>${r.fas?edgeCardF(r,c,si):wallCard(r,c,si)}</section>`;
@@ -4491,7 +4613,8 @@ function render(){
     const W=warnings(r,c);if(W.length)h+=`<section><h2>Bitte prüfen</h2>${W.map(x=>`<p class="warn">${x}</p>`).join('')}</section>`;
     const rest=open.filter(q=>q!==ask||si>=0||so);
     if(rest.length)h+=`<section class="list"><h2>Noch offen</h2>${rest.map(q=>`<button data-do="goto:${q.id}">${q.t}</button>`).join('')}</section>`;
-    h+=`<section>${results(r,c,open)}</section>`;
+    const hs=r.fas?`<section>${houseCard(r,c)}</section>`:'';if(!open.length||wahl)h+=hs;
+    h+=`<section>${results(r,c,open)}</section>`;if(open.length&&!wahl)h+=hs;
     if(r.fas)h+=sideF(r);
     else h+=`<section><h2>Raum</h2><div class="field"><span>Name</span><input type="text" data-in="name" value="${esc(r.name)}" style="width:180px" aria-label="Raumname"></div><div class="field"><span>Raumhöhe</span>${num('height',r.height)}</div><div class="field"><span>Dachschrägen</span><button data-do="slope:${r.hasSlope?0:1}" class="${r.hasSlope?'on':''}" aria-pressed="${!!r.hasSlope}">${r.hasSlope?'Ja':'Nein'}</button></div>${S.rooms.length>1?'<div class="row"><button class="text" data-do="delRoom">Raum löschen</button></div>':''}</section>`;
     hotI=si<0&&!so&&ask&&ask.i!=null?ask.i:-1;lastAsk=si>=0||so?null:ask;drawSvg(c,lastAsk);draw3d(r,hotI);
@@ -4512,6 +4635,7 @@ root.addEventListener('pointerdown',()=>{down=true;},true);
 function commit(el){
   const[a,id,id2]=el.dataset.in.split(':'),r=R(),e=r.edges.find(x=>x.id===id),o=r.openings.find(x=>x.id===id),raw=el.value.trim();
   if(a==='name'){if(raw&&raw!==r.name)change(()=>r.name=raw);return true;}
+  if(a==='ecke'){change(()=>r.nb.ecke=+el.value);return true;}
   if(a==='smode'){if(e.slope.mode!==el.value)change(()=>{e.slope.mode=el.value;e.slope.val=null;});return true;}
   const isLen=!(a==='opn'||(a==='sval'&&e.slope.mode==='deg'));
   let v=parseNum(raw,isLen&&a!=='opt');
@@ -4572,9 +4696,12 @@ root.addEventListener('click',ev=>{
   else if(a==='vob')change(()=>r.vob=!r.vob);
   else if(a==='mode'){mode=x;try{localStorage.setItem(MODKEY,x);}catch(e){}requestRender();}
   else if(a==='close'){sel=null;requestRender();}
-  else if(a==='room'){S.cur=+x;sel=null;path=[];tapsOnly=true;msg='';save();requestRender();}
+  else if(a==='wahl'){wahl=x||null;$('panel').scrollTop=0;requestRender();}
+  else if(a==='side'){const d=wahl;wahl=null;sel=null;path=[];tapsOnly=true;msg='';focusAsk=x!=='frei';change(()=>{let id;if(x==='da'){const o=S.rooms[+y];id=o.sid=o.sid||nid();}addSide(d,x,id);});}
+  else if(a==='unlink')change(()=>{delete r.nb;});
+  else if(a==='room'){S.cur=+x;wahl=null;sel=null;path=[];tapsOnly=true;msg='';save();requestRender();}
   else if(a==='newRoom'){path=[];tapsOnly=true;sel=null;msg='';change(()=>{let n=S.rooms.length+1;while(S.rooms.some(q=>q.name===(fas?'Seite ':'Raum ')+n))n++;S.rooms.push(newRoom(n));S.cur=S.rooms.length-1;});}
-  else if(a==='delRoom'){sel=null;change(()=>{S.rooms.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);});}
+  else if(a==='delRoom'){sel=null;change(()=>{S.rooms.forEach(q=>{if(r.sid&&q.nb&&q.nb.id===r.sid)delete q.nb;});S.rooms.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);});}
   else if(a==='redraw'){sel=null;msg='';change(()=>{r.verts=[];r.edges=[];r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas)r.peaks={};});}
   else if(a==='undo'){if(path.length){path=[];tapsOnly=true;}else if(undo.length){S=JSON.parse(undo.pop());save();}requestRender();}
 });
@@ -4677,7 +4804,7 @@ function build3d(r,hot){
       const K=[p(m-hw,s.d/2-hh),p(m+hw,s.d/2-hh),p(m+hw,s.d/2+hh),p(m-hw,s.d/2+hh)];quad(S3.roof,...K,[.55,.75,.88,.85]);K.forEach((x,j)=>S3.roofL.push(x,K[(j+1)%4]));});});
   return S3;
 }
-function draw3d(r,hot){if(r)scene=r.fas?build3dF(r,hot):build3d(r,hot);paint3d();}
+function draw3d(r,hot){if(r)scene=r.fas?build3dFas(r,hot):build3d(r,hot);paint3d();}
 function paint3d(){
   const cv=$('gl'),w=cv.clientWidth,h=cv.clientHeight;if(!scene||!w||!h)return;
   if(!G3)G3=init3d();
@@ -4705,9 +4832,9 @@ function paint3d(){
   const pr=p=>{const z=rows.map(o=>o[0]*p[0]+o[1]*p[1]+o[2]*p[2]+o[3]);return{x:(z[0]/z[3]+1)*w/2,y:(1-z[1]/z[3])*h/2};};
   S3.E=E;S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
   const r=R(),done=[];
-  $('lab3').innerHTML=[...(S3.tags||S3.walls)].sort((a,b)=>b.l-a.l).map(x=>{const k=S3.c.known[x.i],p=pr(x.p||(x.front?x.mid:x.foot)),s=letter(x.i)+' '+(k?fmt(x.l):'?');
+  $('lab3').innerHTML=[...(S3.tags||S3.walls)].filter(x=>!x.n||(E[0]-x.p[0])*x.n[0]+(E[2]-x.p[2])*x.n[1]>0).sort((a,b)=>b.l-a.l).map(x=>{const k=x.txt||S3.c.known[x.i],p=pr(x.p||(x.front?x.mid:x.foot)),s=x.txt?esc(x.txt):letter(x.i)+' '+(k?fmt(x.l):'?');
     const hit=done.some(d=>Math.abs(d.x-p.x)<58&&Math.abs(d.y-p.y)<22);if(done.some(d=>Math.abs(d.x-p.x)<40&&Math.abs(d.y-p.y)<18))return'';done.push(p);
-    return`<span style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" class="${k?'':'q'}">${hit?letter(x.i):s}</span>`;}).join('');
+    return`<span style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" class="${k?'':'q'}">${hit&&!x.txt?letter(x.i):s}</span>`;}).join('');
   $('cap').textContent=(S3.guess.length?'Angenommen: '+S3.guess.join(', ')+'. ':'')+(S3.c.areaKnown?'':'Proportionen noch aus der Skizze.');
 }
 const pos3=ev=>{const q=$('gl').getBoundingClientRect();return{x:ev.clientX-q.left,y:ev.clientY-q.top};};
@@ -4724,7 +4851,7 @@ const zoom3=k=>cam.zoom=Math.max(.5,Math.min(5,cam.zoom*k));
 gc.addEventListener('pointerup',ev=>{
   fing.delete(ev.pointerId);if(!tap3||!scene||!scene.ray)return;tap3=null;
   // Antippen wählt die vorderste sichtbare Wand
-  const q3=pos3(ev),d=scene.ray(q3.x,q3.y),E=scene.E;let best=null,bt=Infinity;
+  const q3=pos3(ev),d=scene.ray(q3.x,q3.y),E=scene.E;if(scene.hits){tapHaus(d,E);$('panel').scrollTop=0;requestRender();return;}let best=null,bt=Infinity;
   scene.walls.filter(x=>x.front).forEach(x=>{const k=d[0]*x.nx+d[2]*x.ny;if(Math.abs(k)<1e-9)return;const t=((x.mid[0]-E[0])*x.nx+(x.mid[2]-E[2])*x.ny)/k,p=[0,1,2].map(i=>E[i]+d[i]*t);
     const s=((p[0]-x.mid[0])*(x.b.x-x.a.x)+(p[2]-x.mid[2])*(x.b.y-x.a.y))/x.l;if(t>0&&t<bt&&Math.abs(s)<=x.l/2&&p[1]>=0&&p[1]<=scene.H){bt=t;best=x;}});
   sel=best?R().edges[best.i].id:null;$('panel').scrollTop=0;requestRender();
