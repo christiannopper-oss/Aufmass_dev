@@ -1,0 +1,52 @@
+# Hält das kostenlose Supabase-Projekt wach und meldet Ausfälle.
+# Schlägt ein Lauf fehl, erscheint er rot unter "Actions" und GitHub
+# schickt (je nach Benachrichtigungs-Einstellung) eine E-Mail.
+name: Supabase Wachhalter
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # alle 6 Stunden (UTC)
+  workflow_dispatch:         # Knopf "Run workflow" zum Testen
+
+permissions:
+  actions: write             # nur für den letzten Schritt
+
+jobs:
+  wachhalten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Datenbank abfragen
+        env:
+          SUPABASE_URL: https://dfobvtluyxikloyphfwf.supabase.co
+          # Öffentlicher anon-Key, steht ohnehin im Quelltext der Website.
+          # Hier NIEMALS den service_role-Key eintragen.
+          ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmb2J2dGx1eXhpa2xveXBoZndmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1OTkzNzcsImV4cCI6MjA5MjE3NTM3N30.X9KiYJRotf9dn8UWt1_mi4kkoEjPdlj4wBkweS1xVI8
+        run: |
+          fehler=0
+          for tabelle in projects floors rooms; do
+            status=$(curl -sS --retry 3 --retry-all-errors --retry-delay 5 --max-time 30 \
+              -o antwort.json -w '%{http_code}' \
+              -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" \
+              "$SUPABASE_URL/rest/v1/$tabelle?select=id&limit=1") || status=000
+            if [ "$status" != "200" ]; then
+              echo "::error::$tabelle: keine gültige Antwort (Status $status). Ist das Supabase-Projekt pausiert?"
+              fehler=1
+            elif [ "$(tr -d '[:space:]' < antwort.json)" != "[]" ]; then
+              # Ohne Login darf nie eine Zeile sichtbar sein (RLS).
+              echo "::error::$tabelle: Daten sind OHNE Anmeldung lesbar. RLS-Policies prüfen!"
+              fehler=1
+            else
+              echo "$tabelle: ok"
+            fi
+          done
+          exit $fehler
+
+      # GitHub schaltet Zeitpläne in öffentlichen Repos nach 60 Tagen ohne
+      # Aktivität ab. Erneutes Aktivieren soll das verhindern.
+      - name: Zeitplan aktiv halten
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-wachhalter.yml/enable"
