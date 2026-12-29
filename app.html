@@ -227,6 +227,11 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze #lab3{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #skizze #lab3 span{position:absolute;transform:translate(-50%,-50%);font-size:14px;font-weight:600;white-space:nowrap;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
 #skizze #lab3 .q{color:#8a5a06}
+#skizze #lab3 button{position:absolute;pointer-events:auto}
+#skizze #lab3 .close{left:12px;top:8px}
+#skizze #lab3 .plus{transform:translate(-50%,-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:var(--ink);box-shadow:0 2px 8px rgba(28,43,58,.3)}
+#skizze #lab3 .plus::before,#skizze #lab3 .plus::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:2.5px;margin:-1.25px 0 0 -9px;background:#fff;border-radius:2px}
+#skizze #lab3 .plus::after{transform:rotate(90deg)}
 #skizze #cap{position:absolute;left:16px;right:16px;bottom:10px;font-size:14px;color:var(--ink2);pointer-events:none}
 #skizze #seg{position:absolute;right:12px;top:8px;display:flex}
 #skizze #seg button{border-radius:0;margin-left:-1px;padding:0 12px;font-size:15px}
@@ -4248,7 +4253,7 @@ function open(f){
   }
   fas=!!(f.dach_config&&f.dach_config.art==='fassade');
   clearTimeout(timer);floor=f;base=d?d.at:null;state='ok';undo=[];sel=null;path=[];tapsOnly=true;msg='';scene=null;
-  cam.yaw=fas?-.5:-.55;cam.pitch=fas?.2:.62;cam.zoom=1;camKey='';wahl=null;
+  cam.yaw=fas?-.5:-.55;cam.pitch=fas?.2:.62;cam.zoom=1;camKey='';
   S=doc&&doc.rooms&&doc.rooms.length?JSON.parse(JSON.stringify({rooms:doc.rooms,cur:Math.min(doc.cur||0,doc.rooms.length-1)})):{rooms:[newRoom(1)],cur:0};
   uid=Math.max(1,(doc&&doc.uid)||1);
   render();if(dirty)save();
@@ -4474,8 +4479,9 @@ function issuesF(r,c){
   if(c.diag)L.push({id:'diag',t:'Diagonale messen',kind:'diag',d:c.diag});
   if(r.hasSockel==null)L.push({id:'sockQ',t:'Sockel ja oder nein',kind:'sockQ'});
   else if(r.hasSockel&&!r.sockel)L.push({id:'sock',t:'Sockelhöhe',kind:'sock'});
-  if(!r.doorsOk&&!r.openings.some(o=>o.typ==='Tür'))L.push({id:'door',t:'Türen und Tore',kind:'openF',typ:'Tür'});
-  if(!r.winOk&&!r.openings.some(o=>o.typ==='Fenster'))L.push({id:'win',t:'Fenster',kind:'openF',typ:'Fenster'});
+  if(!r.doorsOk&&!r.winOk&&!r.openings.some(o=>o.typ!=='Aussparung'))L.push({id:'ops',t:'Fenster und Türen',kind:'opsF'});
+  else if(!r.doorsOk&&!r.openings.some(o=>o.typ==='Tür'))L.push({id:'door',t:'Türen und Tore',kind:'openF',typ:'Tür'});
+  else if(!r.winOk&&!r.openings.some(o=>o.typ==='Fenster'))L.push({id:'win',t:'Fenster',kind:'openF',typ:'Fenster'});
   r.openings.forEach(o=>{if(o.tief==null)L.push({id:'laib:'+o.id,t:'Laibung '+TYP[o.typ],kind:'laib',o});});
   return L;
 }
@@ -4493,6 +4499,8 @@ function warningsF(r,c){
   return W;
 }
 function askCardF(q,r,inp,later){
+  if(q.kind==='len'&&q.i===0&&r.form&&/^(wand|giebel)$/.test(r.form.k)&&baseOf(r))return inp('Wie breit ist '+esc(r.name)+'?','Die Höhe an der Ecke ist von '+esc(baseOf(r).name)+' übernommen.','len:'+r.edges[0].id);
+  if(q.kind==='opsF')return`<h2>Gibt es Fenster oder Türen?</h2><p>Gleiche Fenster einer Etage kannst du zusammen mit einer Anzahl eintragen.</p><div class="row"><button class="main" data-do="addF:Fenster">Fenster</button><button class="main" data-do="addF:Tür">Tür oder Tor</button><button data-do="none:opsOk">Keine</button>${later}</div>`;
   if(q.kind==='len'){const o=r.edges[q.i].ort;return inp(o==='h'?'Wie breit ist Kante '+letter(q.i)+'?':o==='v'?'Wie hoch ist Kante '+letter(q.i)+'?':'Wie lang ist Kante '+letter(q.i)+'?','Die Kante ist in der Skizze markiert. 8,50 oder 850 – beides geht.','len:'+r.edges[q.i].id);}
   if(q.kind==='pkh')return inp('Wie hoch ist der First?','Senkrecht vom tiefsten Punkt der Fassade bis zur markierten Spitze.','pkh:'+q.vid);
   if(q.kind==='pkm')return`<h2>Liegt der First in der Mitte?</h2><p>Genau zwischen den beiden Traufen.</p><div class="row"><button data-do="pkm:${q.vid}:1">Ja</button><button data-do="pkm:${q.vid}:0">Nein</button>${later}</div>`;
@@ -4610,7 +4618,7 @@ function addSide(dir,kind,sid){
     if(kind==='wand')form([[w,0],[0,0],[0,-h],[w,-h]],[['h'],['v',H],['h'],['v']]);
     else if(kind==='giebel')form([[w,0],[0,0],[0,-h],[w/2,-h-w*.35],[w,-h]],[['h'],['v',H],[null],[null],['v',H]]);
     else if(kind==='wie')mirror(opp,q);
-    S.rooms.push(q);
+    q.form={k:kind,d:dir};S.rooms.push(q);
   }
   q.sid=q.sid||nid();
   if(dir==='r')q.nb={id:r.sid,ecke:90};else r.nb={id:q.sid,ecke:90};
@@ -4624,23 +4632,54 @@ function mirror(o,q){ // gegenüberliegende Seite: gleiche Maße, von außen spi
   q.diags=o.diags.map(d=>({...d}));q.aligns=(o.aligns||[]).map(d=>({...d}));q.hasSockel=o.hasSockel;q.sockel=o.sockel;
   peaksOf(o).forEach(i=>{const id=o.verts[i].id,k={...pk(o,id)};if(k.mid===false&&k.dx)k.dx=Math.abs(P[(i+1)%n].x-P[(i-1+n)%n].x)-k.dx;q.peaks[id]=k;});
 }
-let wahl=null; // offene Auswahl "Welche Seite kommt links/rechts dazu?"
+// Neue Seite ohne Rückfrage: gegenüberliegende Seite spiegeln, sonst gerade Wand. Die Form lässt sich danach umstellen.
+const mass=c=>c.areaKnown&&!c.bad,ends=r=>{const ch=chainOf(r);return[ch[0],ch[ch.length-1]];};
+function plus(dir,r){S.cur=S.rooms.indexOf(r);addSide(dir,oppOf(r,dir)?'wie':'wand');}
+// Freie Enden der Kette, an die eine weitere Seite passt
+function freeEnds(r){
+  const h=houseOf(r),[a,b]=ends(r),ok=q=>q.verts.length>2&&mass(compute(q));
+  return h&&h.closed?{}:{l:ok(a)?a:null,r:ok(b)?b:null};
+}
+function canClose(r){
+  const h=houseOf(r);if(!h||h.closed||h.turn||h.L.length>3||h.L.length!==chainOf(r).length)return null;
+  if(h.L.some((s,i)=>!mass(s.c)||i&&s.r.nb.ecke!==90)||h.L.length===3&&Math.abs(h.L[0].W-h.L[2].W)>.03)return null;
+  return h;
+}
+function closeHouse(r){ // fehlende Seiten gegenüber ergänzen, die gewählte Seite bleibt vorn
+  for(let k=canClose(r).L.length;k<4;k++){S.cur=S.rooms.indexOf(ends(r)[1]);addSide('r','wie');delete R().form;}
+  S.cur=S.rooms.indexOf(r);
+}
+// Solange eine angesetzte Seite noch keine Öffnungen hat, lassen sich Form und Ecke umstellen.
+const eckHolder=r=>r.form&&r.form.d==='l'?nbR(r):r,baseOf=r=>r.form.d==='l'?nbR(r):nbL(r);
+const fresh=r=>!!(r.form&&!r.openings.length&&!r.doorsOk&&!r.winOk&&baseOf(r));
+const freeSides=(r,dir)=>{const ch=chainOf(r);return S.rooms.filter(o=>!ch.includes(o)&&o.verts.length>2&&!(dir==='r'?nbL(o):nbR(o)));};
+function dropSide(r){const b=baseOf(r);if(r.form.d==='l')delete b.nb;S.rooms.splice(S.rooms.indexOf(r),1);S.cur=S.rooms.indexOf(b);return b;}
+function setForm(kind,sid){
+  const r=R(),f=r.form,b=baseOf(r),i=S.rooms.indexOf(r),e=eckHolder(r).nb.ecke,c=r.verts.length>2?compute(r):null,own=/^(wand|giebel)$/,W=c&&own.test(f.k)&&own.test(kind)?r.edges[0].len||(mass(c)?c.W:null):null;
+  dropSide(r);
+  if(kind==='solo'){const q=newRoom(1);q.name=r.name;q.hasSockel=r.hasSockel;q.sockel=r.sockel;S.rooms.splice(i,0,q);S.cur=i;return;}
+  addSide(f.d,kind,sid);const q=R();
+  if(kind!=='da'){q.name=r.name;S.rooms.splice(S.rooms.indexOf(q),1);S.rooms.splice(i,0,q);S.cur=i;}
+  (f.d==='l'?b:q).nb.ecke=e;if(W)q.edges[0].len=Math.round(W*1000)/1000;
+}
+const ECKEN=[[90,'Außenecke'],[-90,'Innenecke'],[0,'Gerade weiter']];
+const eckField=(t,v)=>`<div class="field"><span>${t}</span><select data-in="ecke" aria-label="Art der Ecke">${ECKEN.map(x=>`<option value="${x[0]}"${v===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></div>`;
+function formCard(r){
+  const b=baseOf(r),k=r.form.k,d=r.form.d,o=oppOf(b,d),B=(x,t)=>`<button data-do="form:${x}" class="${x===k?'on':''}" aria-pressed="${x===k}">${t}</button>`;
+  return`<section><h2>${esc(r.name)}: Passt die Form?</h2><p>${d==='l'?'Links':'Rechts'} an ${esc(b.name)}, von außen gesehen um die Ecke herum.</p><div class="row">${o?B('wie','Wie '+esc(o.name)):''}${B('wand','Gerade Wand')}${B('giebel','Giebel')}${B('frei','Selbst zeichnen')}</div>${eckField('Ecke zu '+esc(b.name),eckHolder(r).nb.ecke)}<div class="row">${freeSides(r,d).map(q=>`<button data-do="form:da:${S.rooms.indexOf(q)}">${esc(q.name)} hier ansetzen</button>`).join('')}<button class="text" data-do="form:solo">Gehört nicht zum Haus</button><button class="text" data-do="weg">Wieder entfernen</button></div></section>`;
+}
 function houseCard(r,c){
-  const l=nbL(r),q=nbR(r),h=houseOf(r),W=c.areaKnown&&!c.bad,dirT={l:'links',r:'rechts'};
-  if(wahl&&(wahl==='l'?l:q))wahl=null;
-  if(wahl){
-    const ch=chainOf(r),free=S.rooms.filter(o=>!ch.includes(o)&&o.verts.length>2&&!(wahl==='r'?nbL(o):nbR(o))),opp=oppOf(r,wahl),t=W?', '+fmt(hAt(c,wahl))+' m hoch':'';
-    return`<h2>Welche Seite kommt ${dirT[wahl]} dazu?</h2><p>Von außen gesehen, um die Ecke herum.</p><div class="pick">${opp?`<button data-do="side:wie">Wie ${esc(opp.name)} gegenüber</button>`:''}<button data-do="side:wand">Gerade Wand${t}</button><button data-do="side:giebel">Giebel${W?', Traufe '+fmt(hAt(c,wahl))+' m':''}</button>${free.map(o=>`<button data-do="side:da:${S.rooms.indexOf(o)}">${esc(o.name)} von hier</button>`).join('')}<button data-do="side:frei">Selbst zeichnen</button></div><div class="row"><button class="text" data-do="wahl:">Abbrechen</button></div>`;
-  }
-  const end=h&&h.closed,first=end&&h.L[0].r===r,last=end&&h.L[h.L.length-1].r===r;
-  const b=(d,n)=>n?`<button data-do="room:${S.rooms.indexOf(n)}">${d==='l'?'Links':'Rechts'}: ${esc(n.name)}</button>`:`<button data-do="wahl:${d}">+ ${d==='l'?'Links':'Rechts'} ansetzen</button>`;
-  let o=`<h2>Haus</h2><p>${end?'Alle Seiten schließen rundherum.':'Angrenzende Seiten ergeben zusammen das 3D-Modell.'}</p><div class="row">${b('l',l||(first?h.L[h.L.length-1].r:null))}${b('r',q||(last?h.L[0].r:null))}</div>`;
+  const l=nbL(r),q=nbR(r),h=houseOf(r),W=mass(c),end=h&&h.closed,first=end&&h.L[0].r===r,last=end&&h.L[h.L.length-1].r===r,cl=canClose(r);
+  const b=(d,n)=>n?`<button data-do="room:${S.rooms.indexOf(n)}">${d==='l'?'Links':'Rechts'}: ${esc(n.name)}</button>`:W&&!end?`<button data-do="plus:${d}:${S.cur}">+ ${d==='l'?'Links':'Rechts'} ansetzen</button>`:'';
+  let o=`<h2>Haus</h2><p>${end?'Alle Seiten schließen rundherum.':!W?'Sobald die Maße dieser Seite da sind, kannst du die nächste ansetzen.':cl?'„Haus schließen“ ergänzt die gegenüberliegenden Seiten mit denselben Maßen.':'Die nächste Seite setzt du hier oder mit dem Plus am 3D-Modell an.'}</p>`;
+  if(cl)o+=`<div class="row"><button class="main" data-do="closeHouse">Haus schließen</button></div>`;
+  o+=`<div class="row">${b('l',l||(first?h.L[h.L.length-1].r:null))}${b('r',q||(last?h.L[0].r:null))}</div>`;
   if(l){
-    o+=`<div class="field"><span>Ecke zu ${esc(l.name)}</span><select data-in="ecke" aria-label="Art der Ecke">${[[90,'Außenecke'],[-90,'Innenecke'],[0,'Gerade weiter']].map(x=>`<option value="${x[0]}"${r.nb.ecke===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></div>`;
-    const a=l.verts.length>2&&compute(l);if(W&&a&&a.areaKnown&&!a.bad){const u=hAt(a,'r'),v=hAt(c,'l');if(Math.abs(u-v)>.03)o+=`<p class="warn">An der Ecke ist ${esc(l.name)} ${fmt(u)} m hoch, ${esc(r.name)} ${fmt(v)} m. Bitte prüfen, falls das nicht so gewollt ist.</p>`;}
-    o+=`<div class="row"><button class="text" data-do="unlink">Von ${esc(l.name)} lösen</button></div>`;
+    if(!fresh(r)||r.form.d==='l')o+=eckField('Ecke zu '+esc(l.name),r.nb.ecke).replace('data-in="ecke"','data-in="ecke:l"');
+    const a=l.verts.length>2&&compute(l);if(W&&a&&mass(a)){const u=hAt(a,'r'),v=hAt(c,'l');if(Math.abs(u-v)>.03)o+=`<p class="warn">An der Ecke ist ${esc(l.name)} ${fmt(u)} m hoch, ${esc(r.name)} ${fmt(v)} m. Bitte prüfen, falls das nicht so gewollt ist.</p>`;}
+    if(!fresh(r))o+=`<div class="row"><button class="text" data-do="unlink">Von ${esc(l.name)} lösen</button></div>`;
   }
-  if(h&&h.turn&&h.gap>.03&&h.L.every(s=>s.c.areaKnown&&!s.c.bad))o+=`<p class="warn">Das Haus schließt nicht ganz: Zwischen ${esc(h.L[h.L.length-1].r.name)} und ${esc(h.L[0].r.name)} fehlen ${fmt(h.gap)} m. Bitte die Breiten prüfen.</p>`;
+  if(h&&h.turn&&h.gap>.03&&h.L.every(s=>mass(s.c)))o+=`<p class="warn">Das Haus schließt nicht ganz: Zwischen ${esc(h.L[h.L.length-1].r.name)} und ${esc(h.L[0].r.name)} fehlen ${fmt(h.gap)} m. Bitte die Breiten prüfen${end?'':' oder, bei einem Haus mit Winkel, die nächste Seite mit „Innenecke“ ansetzen'}.</p>`;
   return o;
 }
 function buildHaus(h,r,hot){
@@ -4684,14 +4723,16 @@ const camOf=(h,r)=>h?S.cur+':'+h.L.find(s=>s.r===r).th:'';
 function build3dFas(r,hot){
   const h=houseOf(r),k=camOf(h,r);
   if(k!==camKey){camKey=k;cam.yaw=(h?h.L.find(s=>s.r===r).th*Math.PI/180:0)-.5;cam.pitch=h?.34:.2;}
-  return h?buildHaus(h,r,hot):build3dF(r,hot);
+  const S3=h?buildHaus(h,r,hot):build3dF(r,hot),f=freeEnds(r);S3.plus=[];S3.close=!!canClose(r);
+  ['l','r'].forEach(d=>{const q=f[d];if(!q)return;const c=compute(q),x=d==='l'?-c.W*.06-.4:c.W*1.06+.4,s=h&&h.L.find(s=>s.r===q);S3.plus.push({d,i:S.rooms.indexOf(q),p:s?s.A(x,hAt(c,d)*.5):[x-c.W/2,hAt(c,d)*.5,0]});});
+  return S3;
 }
 function tapHaus(d,E){ // angetippte Seite: vorderste Fläche, die der Strahl trifft
   let best=null,bt=Infinity;
   scene.hits.forEach(q=>{const n=q.s.n,k=d[0]*n[0]+d[2]*n[1];if(k>=-1e-9)return;const t=((q.o[0]-E[0])*n[0]+(q.o[2]-E[2])*n[1])/k,p=[0,1,2].map(i=>E[i]+d[i]*t);
     const x=(p[0]-q.o[0])*q.s.d[0]+(p[2]-q.o[2])*q.s.d[1];if(t>0&&t<bt&&ptInPoly(x,p[1],q.s.c.F)){bt=t;best={q,x,y:p[1]};}});
   if(!best)return sel=null;
-  if(best.q.i!==S.cur){S.cur=best.q.i;sel=null;wahl=null;camKey=camOf(houseOf(R()),R());save();return;}
+  if(best.q.i!==S.cur){S.cur=best.q.i;sel=null;camKey=camOf(houseOf(R()),R());save();return;}
   const o=best.q.s.c.rects.find(w=>best.x>=w.x0&&best.x<=w.x1&&best.y>=w.y0&&best.y<=w.y1);sel=o?o.o.id:null;
 }
 
@@ -4850,7 +4891,7 @@ function results(r,c,open){
 let focusAsk=false,hotI=-1,lastAsk=null;
 function render(){
   const r=R(),has=r.verts.length>2,c=has?compute(r):null;
-  $('head').innerHTML=`<button data-do="back">← Zurück</button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="newRoom">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}${has||S.rooms.length>1?'<button class="del" data-do="delRoom">'+(fas?'Seite':'Raum')+' löschen</button>':''}`;
+  $('head').innerHTML=`<button data-do="back">← Zurück</button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="${fas&&has&&freeEnds(r).r?'plus:r:'+S.rooms.indexOf(freeEnds(r).r):'newRoom'}">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}${has||S.rooms.length>1?'<button class="del" data-do="delRoom">'+(fas?'Seite':'Raum')+' löschen</button>':''}`;
   const md=has?curMode():'skizze';$('stage').className=md==='skizze'?'only2':md==='3d'?'only3':'';
   $('seg').innerHTML=has?[['skizze','Skizze'],['beide','Beide'],['3d','3D']].filter(x=>x[0]!=='beide'||!small()).map(x=>`<button data-do="mode:${x[0]}" class="${x[0]===md?'on':''}" aria-pressed="${x[0]===md}">${x[1]}</button>`).join(''):'';
   const open=has?issues(r,c):[],ask=open.find(q=>!r.skipped.includes(q.id))||null;
@@ -4867,8 +4908,8 @@ function render(){
     const W=warnings(r,c);if(W.length)h+=`<section><h2>Bitte prüfen</h2>${W.map(x=>`<p class="warn">${x}</p>`).join('')}</section>`;
     const rest=open.filter(q=>q!==ask||si>=0||so);
     if(rest.length)h+=`<section class="list"><h2>Noch offen</h2>${rest.map(q=>`<button data-do="goto:${q.id}">${q.t}</button>`).join('')}</section>`;
-    const hs=r.fas?`<section>${houseCard(r,c)}</section>`:'';if(!open.length||wahl)h+=hs;
-    h+=`<section>${results(r,c,open)}</section>`;if(open.length&&!wahl)h+=hs;
+    const hs=r.fas?`<section>${houseCard(r,c)}</section>`:'';if(r.fas&&fresh(r))h+=formCard(r);if(!open.length)h+=hs;
+    h+=`<section>${results(r,c,open)}</section>`;if(open.length)h+=hs;
     if(r.fas)h+=sideF(r);
     else h+=`<section><h2>Raum</h2><div class="field"><span>Name</span><input type="text" data-in="name" value="${esc(r.name)}" style="width:180px" aria-label="Raumname"></div><div class="field"><span>Raumhöhe</span>${num('height',r.height)}</div><div class="field"><span>Dachschrägen</span><button data-do="slope:${r.hasSlope?0:1}" class="${r.hasSlope?'on':''}" aria-pressed="${!!r.hasSlope}">${r.hasSlope?'Ja':'Nein'}</button></div><div class="row"><button class="del" data-do="delRoom">Raum löschen</button></div></section>`;
     hotI=si<0&&!so&&ask&&ask.i!=null?ask.i:-1;lastAsk=si>=0||so?null:ask;drawSvg(c,lastAsk);draw3d(r,hotI);
@@ -4889,7 +4930,7 @@ root.addEventListener('pointerdown',()=>{down=true;},true);
 function commit(el){
   const[a,id,id2]=el.dataset.in.split(':'),r=R(),e=r.edges.find(x=>x.id===id),o=r.openings.find(x=>x.id===id),raw=el.value.trim();
   if(a==='name'){if(raw&&raw!==r.name)change(()=>r.name=raw);return true;}
-  if(a==='ecke'){change(()=>r.nb.ecke=+el.value);return true;}
+  if(a==='ecke'){change(()=>(id==='l'?r:eckHolder(r)).nb.ecke=+el.value);return true;}
   if(a==='smode'){if(e.slope.mode!==el.value)change(()=>{e.slope.mode=el.value;e.slope.val=null;});return true;}
   const isLen=!(a==='opn'||(a==='sval'&&e.slope.mode==='deg'));
   let v=parseNum(raw,isLen&&a!=='opt');
@@ -4945,15 +4986,22 @@ root.addEventListener('click',ev=>{
   else if(a==='sock'){focusAsk=x==='1';change(()=>{r.hasSockel=x==='1';if(!r.hasSockel)r.sockel=null;});}
   else if(a==='pkm'){focusAsk=true;change(()=>{r.peaks[x]={...pk(r,x),mid:y==='1',dx:null};});}
   else if(a==='delOp')change(()=>r.openings=r.openings.filter(o=>o.id!==x));
-  else if(a==='none')change(()=>r[x]=true);
+  else if(a==='none')change(()=>{if(x==='opsOk')r.doorsOk=r.winOk=true;else r[x]=true;});
   else if(a==='bump')bump(y,x);
   else if(a==='vob')change(()=>r.vob=!r.vob);
   else if(a==='mode'){mode=x;try{localStorage.setItem(MODKEY,x);}catch(e){}requestRender();}
   else if(a==='close'){sel=null;requestRender();}
-  else if(a==='wahl'){wahl=x||null;$('panel').scrollTop=0;requestRender();}
-  else if(a==='side'){const d=wahl;wahl=null;sel=null;path=[];tapsOnly=true;msg='';focusAsk=x!=='frei';change(()=>{let id;if(x==='da'){const o=S.rooms[+y];id=o.sid=o.sid||nid();}addSide(d,x,id);});}
+  else if(a==='plus'||a==='closeHouse'||a==='form'||a==='weg'){
+    sel=null;path=[];tapsOnly=true;msg='';focusAsk=a==='plus'||x==='wand'||x==='giebel';if(small()&&a!=='form')mode='3d';if(x==='frei'||x==='solo')mode=small()?'skizze':mode;$('panel').scrollTop=0;
+    change(()=>{
+      if(a==='plus')plus(x,S.rooms[+y]);
+      else if(a==='closeHouse')closeHouse(r);
+      else if(a==='weg')dropSide(r);
+      else{let id;if(x==='da'){const o=S.rooms[+y];id=o.sid=o.sid||nid();}setForm(x,id);}
+    });
+  }
   else if(a==='unlink')change(()=>{delete r.nb;});
-  else if(a==='room'){S.cur=+x;wahl=null;sel=null;path=[];tapsOnly=true;msg='';save();requestRender();}
+  else if(a==='room'){S.cur=+x;sel=null;path=[];tapsOnly=true;msg='';save();requestRender();}
   else if(a==='newRoom'){path=[];tapsOnly=true;sel=null;msg='';change(()=>{let n=S.rooms.length+1;while(S.rooms.some(q=>q.name===(fas?'Seite ':'Raum ')+n))n++;S.rooms.push(newRoom(n));S.cur=S.rooms.length-1;});}
   else if(a==='delRoom')delRoom();
   else if(a==='redraw'){sel=null;msg='';change(()=>{r.verts=[];r.edges=[];r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas)r.peaks={};});}
@@ -4962,7 +5010,7 @@ root.addEventListener('click',ev=>{
 function delRoom(){ // Seite oder Raum löschen; das restliche Haus bleibt möglichst verbunden
   const r=R(),h=r.fas&&r.verts.length>2?houseOf(r):null,l=nbL(r),q=nbR(r);
   if(r.verts.length&&!confirm('„'+r.name+'“ mit allen Maßen und Öffnungen löschen?'+(l&&q&&!(h&&h.closed)?'\n\nDie Seiten links und rechts davon bleiben erhalten, sind danach aber nicht mehr miteinander verbunden.':'')))return;
-  sel=null;wahl=null;path=[];tapsOnly=true;msg='';
+  sel=null;path=[];tapsOnly=true;msg='';
   change(()=>{
     // War das Haus rundherum geschlossen, hängen die übrigen Seiten über die andere Ecke zusammen.
     if(h&&h.closed&&l&&q){const a=h.L[0].r,b=h.L[h.L.length-1].r;b.sid=b.sid||nid();a.nb={id:b.sid,ecke:90};}
@@ -5098,10 +5146,12 @@ function paint3d(){
   gl.depthMask(true);
   const pr=p=>{const z=rows.map(o=>o[0]*p[0]+o[1]*p[1]+o[2]*p[2]+o[3]);return{x:(z[0]/z[3]+1)*w/2,y:(1-z[1]/z[3])*h/2};};
   S3.E=E;S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
-  const r=R(),done=[];
+  const r=R(),done=(S3.plus||[]).map(x=>pr(x.p)); // unter den Plus-Knöpfen keine Beschriftung
   $('lab3').innerHTML=[...(S3.tags||S3.walls)].filter(x=>!x.n||(E[0]-x.p[0])*x.n[0]+(E[2]-x.p[2])*x.n[1]>0).sort((a,b)=>b.l-a.l).map(x=>{const k=x.txt||S3.c.known[x.i],p=pr(x.p||(x.front?x.mid:x.foot)),s=x.txt?esc(x.txt):letter(x.i)+' '+(k?fmt(x.l):'?');
     const hit=done.some(d=>Math.abs(d.x-p.x)<58&&Math.abs(d.y-p.y)<22);if(done.some(d=>Math.abs(d.x-p.x)<40&&Math.abs(d.y-p.y)<18))return'';done.push(p);
-    return`<span style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" class="${k?'':'q'}">${hit&&!x.txt?letter(x.i):s}</span>`;}).join('');
+    return`<span style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" class="${k?'':'q'}">${hit&&!x.txt?letter(x.i):s}</span>`;}).join('')
+    +(S3.plus||[]).map(x=>{const p=pr(x.p),k=(v,m)=>Math.max(30,Math.min(m-30,v)).toFixed(1),t='Nächste Seite '+(x.d==='l'?'links':'rechts')+' ansetzen';return`<button class="plus" data-do="plus:${x.d}:${x.i}" style="left:${k(p.x,w)}px;top:${k(p.y,h)}px" aria-label="${t}" title="${t}"></button>`;}).join('')
+    +(S3.close?'<button class="main close" data-do="closeHouse">Haus schließen</button>':'');
   $('cap').textContent=(S3.guess.length?'Angenommen: '+S3.guess.join(', ')+'. ':'')+(S3.c.areaKnown?'':'Proportionen noch aus der Skizze.');
 }
 const pos3=ev=>{const q=$('gl').getBoundingClientRect();return{x:ev.clientX-q.left,y:ev.clientY-q.top};};
