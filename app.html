@@ -3040,6 +3040,104 @@ cv.addEventListener('pointercancel',e=>{delete activePtr[e.pointerId];clearLp();
 let lastTouchEnd=0;
 cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')lastTouchEnd=Date.now();},{passive:true,capture:true});
 
+// ── BESCHRIFTUNG AUS LINIEN LESEN ──────────────────────────
+// Viele CAD-Programme zeichnen Schrift nur als Striche, das PDF enthält dann keinen Text. Hier werden die
+// Striche zu Zeichen, Wörtern und Zeilen gruppiert und mit einer Normschrift verglichen. Läuft komplett im
+// Browser. Unsicheres bleibt weg: lieber kein Name als ein falscher.
+const Schrift=(()=>{
+  // Striche je Zeichen: Versalhöhe 40, Grundlinie 0, „;“ trennt Strichzüge
+  const V={"0":"21,32 16,38 12,40 9,40 2,32 0,22 0,17 2,8 9,0 12,0 16,2 21,8;20,8 22,17 22,22 20,32","2":"0,33 1,37 7,40 14,40 20,37 21,30 20,25 0,0 21,0","3":"0,40 13,40 18,38 19,34 19,25 18,21 13,20 18,19 19,14 19,6 18,2 13,0 0,0;0,20 13,20","4":"16,0 16,20;21,11 0,11 11,40","5":"0,0 12,0 18,2 19,6 19,14 18,19 12,20 0,20;0,19 0,40 19,40","6":"16,40 6,33;7,33 5,32 1,25 0,20 0,8 1,5 7,0 14,0 20,5 22,8 22,14 20,19 16,20 0,20","9":"6,0 18,8 22,20 22,32 18,38 15,40 8,40 2,35 0,32 0,25 2,21 7,20;6,20 22,20","A":"0,0 12,40 26,0;5,14 21,14","l":"7,0 2,1 0,5 0,40","e":"0,14 20,14 20,23 16,27 11,29 4,27 0,23 0,5 2,1 7,0 20,0","a":"0,29 13,29 18,27 20,23 20,0 7,0 4,1 0,5 0,8 2,11 7,14 20,14","n":"0,0 0,29 12,29 17,27 19,23 19,0","g":"19,0 7,0 2,1 0,5 0,23 2,27 7,29 19,29 19,-6 18,-10 13,-12 0,-12","b":"0,29 12,29 18,27 19,23 19,5 18,1 12,0 0,0 0,40","M":"0,0 0,40 15,17 29,40 29,0","ß":"0,-9 0,40 10,40 12,38;13,38 16,35 17,29 16,24 13,21;12,21 10,20;3,20 12,20 17,18 21,15 22,8 21,4 17,1 12,0 3,0","s":"0,5 1,1 12,0 17,1 19,5 17,10 1,18 0,23 1,27 6,29 12,29 17,27 19,23","i":"0,0 0,27;0,37 0,40","d":"19,40 19,0 7,0 2,1 0,5 0,23 2,27 7,29 19,29","R":"0,0 0,40 14,40 21,37 23,32 23,26 21,21 14,18 0,18;11,18 23,0","o":"7,0 18,1 20,5 20,23 18,27 13,29 7,29 2,27 0,23 0,5 2,1 7,0","h":"0,0 0,40;0,29 12,29 17,27 19,23 19,0","u":"0,29 0,5 2,1 8,0 19,0 19,29","m":"0,0 0,29 23,29 28,27 30,23 30,0;15,0 15,29","z":"0,29 20,29 0,0 20,0","c":"20,29 7,29 2,27 0,23 0,5 2,1 7,0 20,0","f":"11,40 6,38 4,34 4,0;0,29 11,29","D":"0,0 15,0 21,3 22,7 22,33 20,38 15,40 0,40 0,0","P":"0,0 0,40 14,40 20,37;21,37 22,33 21,21;20,21 19,20 14,19 0,19","ä":"0,29 12,29 17,27 19,23 19,0 6,0 1,3 0,8 1,12 6,15 19,15;3,34 3,37;16,37 16,34","r":"0,0 0,29 9,29 14,27 16,23","ü":"0,29 0,6 1,2 8,0;7,0 19,0 19,29;3,34 3,37;16,37 16,34","t":"3,0 3,40;0,29 9,29","S":"21,37 16,40 8,40;7,40 1,37 0,32 1,27 20,13 21,7 19,2 14,0 6,0 0,3","k":"0,0 0,40;20,29 0,15;20,0 7,19","W":"0,40 7,0 14,29 21,0 28,40","w":"0,29 7,0 16,23 23,0 32,29",".":"0,0 0,3","L":"0,40 0,0 16,0","p":"0,0 12,0 17,2 18,6 18,23 17,27 12,29 0,29 0,-11","B":"18,26 16,23 12,21 17,20 20,18 21,8 20,5 17,2 12,0 0,0 0,40 12,40 16,38 18,35;19,35 20,30 19,26;12,21 0,21","E":"19,0 0,0 0,40 19,40;0,21 12,21","v":"0,28 9,0 20,28","H":"0,0 0,40;22,0 22,40;0,21 22,21","-":"0,20 20,20","U":"0,40 0,7 1,3 7,0 14,0 20,3 21,7 21,40","K":"0,0 0,40;0,16 22,40;7,23 22,0","/":"0,0 25,40","F":"0,0 0,40 20,40;0,21 20,21","G":"26,40 8,40 2,37 0,33 0,7 2,3 8,0 26,0 26,21 16,21","C":"22,40 8,40 3,39 1,37 0,33 0,8 1,3 8,0 22,0","O":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7","N":"0,0 0,40 22,0 22,40","j":"0,-11 5,-9 6,0 6,29;6,37 6,40","1":"0,30 9,40 9,0","7":"0,40 20,40 20,36 7,0",",":"0,-6 4,2","8":"8,21 3,24 1,29 1,34 4,38 9,40 13,40 18,38 21,34 21,29 19,24 14,21 8,21 2,18 0,12 0,6 3,2 8,0 14,0 19,2 22,6 22,12 20,18 14,21","(":"5,40 1,30 0,20 1,10 5,0",")":"0,40 4,30 5,20 4,10 0,0","+":"0,20 20,20;10,10 10,30","=":"0,16 20,16;0,24 20,24","I":"0,0 0,40","J":"16,40 16,7 14,2 9,0 5,0 0,3","T":"0,40 24,40;12,40 12,0","V":"0,40 12,0 24,40","X":"0,0 23,40;0,40 23,0","Y":"0,40 12,20 24,40;12,20 12,0","Z":"0,40 23,40 0,0 23,0","Q":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7;14,8 24,-2","Ä":"0,0 12,40 26,0;5,14 21,14;8,46 8,50;18,46 18,50","Ö":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7;7,46 7,50;16,46 16,50","Ü":"0,40 0,7 1,3 7,0 14,0 20,3 21,7 21,40;6,46 6,50;15,46 15,50","ö":"7,0 18,1 20,5 20,23 18,27 13,29 7,29 2,27 0,23 0,5 2,1 7,0;3,34 3,37;16,37 16,34","q":"20,-11 20,29 7,29 2,27 0,23 0,5 2,1 7,0 20,0","x":"0,0 20,29;0,29 20,0","y":"0,29 10,0;20,29 6,-11"};
+  const NAMEN='Abstellraum Abstell Abstellkammer Ankleide Ankleiden Anschlussraum Arbeiten Arbeitszimmer Archiv Aufenthalt Aufenthaltsraum Aufzug Bad Badezimmer Balkon Besprechung Büro Büroraum Carport Dachboden Dachterrasse Diele Du Dusche Duschbad Eingang Elternbad Eltern Elternschlafzimmer Empfang Essen Esszimmer Fahrräder Fitness Flur Galerie Garage Garderobe Garten Gast Gäste Gästebad Gästezimmer Gästewc Geräte Geräteraum Haustechnik Hauswirtschaft Hauswirtschaftsraum Hausanschluss Hausanschlussraum Heizung Heizungsraum Hobby Hobbyraum Hof HAR HWR HTR Keller Kellerraum Kind Kinder Kinderbad Kinderzimmer Kochen Küche Kochnische Kochküche Lager Lagerraum Laden Leseecke Loggia Lobby Luftraum Müll Müllraum Musik Nebenraum Pantry Podest Praxis Putzraum Raum Sauna Schacht Schlafen Schlafzimmer Speicher Speis Speise Speisekammer Spielen Spielzimmer Spitzboden Studio Stellplatz Technik Technikraum Teeküche Terrasse Treppe Treppenhaus Treppenraum Trockenraum Umkleide Verkauf Vorrat Vorratsraum Vorraum Warten Wartezimmer Waschen Waschküche Waschraum WC Werkstatt Windfang Wintergarten Wirtschaftsraum Wohnen Wohnküche Wohnraum Wohnzimmer Wellness Zimmer und Whg Wohnung Erdgeschoss Obergeschoss Dachgeschoss Kellergeschoss Untergeschoss Zwischengeschoss Staffelgeschoss EG OG DG KG UG Schnitt Ansicht Grundriss Nord Süd Ost West'.split(' ');
+  const MM=72/25.4,GUT=3.2,ZAHL='0123456789.,-+=()/';
+  const tast=S=>{const o=[];S.forEach(([a,b,c,d])=>{const n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/1.6));for(let i=0;i<=n;i++)o.push([a+(c-a)*i/n,b+(d-b)*i/n]);});return o;};
+  const lage=S=>{const x=S.flatMap(q=>[q[0],q[2]]),y=S.flatMap(q=>[q[1],q[3]]);return{x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)};};
+  const GX=56,GY=84;let T=null;
+  const karte=(P,t)=>{let s=0;for(const [a,b] of P){const x=Math.round(a+GX/2),y=Math.round(b+20);s+=x<0||y<0||x>=GX||y>=GY?144:t.d[y*GX+x];}return Math.sqrt(s/P.length);};
+  const vorlagen=()=>T||(T=Object.entries(V).map(([ch,t])=>{const S=t.split(';').flatMap(q=>{const p=q.split(' ').map(z=>z.split(',').map(Number));return p.length<2?[[...p[0],...p[0]]]:p.slice(1).map((z,i)=>[...p[i],...z]);}),b=lage(S),m=(b.x0+b.x1)/2;p=tast(S.map(q=>[q[0]-m,q[1],q[2]-m,q[3]])),d=new Float32Array(GX*GY);
+    for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){let v=144;for(const [a,c] of p){const q=(x-GX/2-a)**2+(y-20-c)**2;if(q<v)v=q;}d[y*GX+x]=v;} // Abstandskarte, spart viel Rechenzeit
+    return{ch,w:b.x1-b.x0,y0:b.y0,y1:b.y1,p,d};}));
+  const nah=(A,B,max)=>{let s=0;const L=max*max*A.length;for(const [a,b] of A){let m=144;for(const [c,d] of B){const q=(a-c)*(a-c)+(b-d)*(b-d);if(q<m)m=q;}s+=m;if(s>L)return 12;}return Math.sqrt(s/A.length);};
+  // Abstand eines Zeichens zu allen Vorlagen; gleiche Zeichen kommen im Plan sehr oft vor und werden gemerkt
+  function zeichen(c,H,y,merk){
+    const k=40/H,m=(c.x0+c.x1)/2,S=c.s.map(s=>[(s[0]-m)*k,(y-s[1])*k,(s[2]-m)*k,(y-s[3])*k]),b=lage(S),w=b.x1-b.x0;
+    const id=S.map(s=>s.map(v=>Math.round(v/1.5)).join()).sort().join(';');if(merk.has(id))return merk.get(id);
+    const r={};for(const t of vorlagen()){
+      if(Math.abs(t.y0-b.y0)>9||Math.abs(t.y1-b.y1)>9)continue;
+      const f=t.w>4&&w>4?Math.max(.8,Math.min(1.25,t.w/w)):1;if(Math.abs(t.w-w*f)>9)continue;
+      const P=tast(S.map(s=>[s[0]*f,s[1],s[2]*f,s[3]])),e=Math.abs(f-1)*4,d=karte(P,t);if(d>=7)continue;const v=Math.max(d,nah(t.p,P,9))+e;if(v<9)r[t.ch]=v;
+    }
+    merk.set(id,r);return r;
+  }
+  // Zusammenhängende Striche in Schriftgröße
+  function gruppen(P,dreh){
+    const [W,Hh]=[P.W,P.H],r=(x,y)=>dreh===90?[Hh-y,x]:dreh===180?[W-x,Hh-y]:dreh===270?[y,W-x]:[x,y],S=[],E=.12;
+    for(let i=0;i<P.w.length;i++){const a=P.s[4*i],b=P.s[4*i+1],c=P.s[4*i+2],d=P.s[4*i+3];if(Math.hypot(c-a,d-b)<9*MM)S.push([...r(a,b),...r(c,d)]);}
+    const p=S.map((_,i)=>i),f=i=>{while(p[i]!==i)i=p[i]=p[p[i]];return i;},m=new Map();
+    S.forEach((s,i)=>{const x1=Math.floor((Math.max(s[0],s[2])+E)/2),y1=Math.floor((Math.max(s[1],s[3])+E)/2);for(let x=Math.floor((Math.min(s[0],s[2])-E)/2);x<=x1;x++)for(let y=Math.floor((Math.min(s[1],s[3])-E)/2);y<=y1;y++){const k=x*100003+y;(m.get(k)||m.set(k,[]).get(k)).push(i);}});
+    const d=(x,y,s)=>{const dx=s[2]-s[0],dy=s[3]-s[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/l)):0;return Math.hypot(x-s[0]-t*dx,y-s[1]-t*dy);};
+    const o=(a,b,c,e,x,y)=>(c-a)*(y-b)-(e-b)*(x-a),X=(s,t)=>o(...s,t[0],t[1])*o(...s,t[2],t[3])<0&&o(...t,s[0],s[1])*o(...t,s[2],s[3])<0;
+    for(const l of m.values()){if(l.length>400)continue;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=f(l[i]),b=f(l[j]);if(a===b)continue;const s=S[l[i]],t=S[l[j]];if(d(s[0],s[1],t)<E||d(s[2],s[3],t)<E||d(t[0],t[1],s)<E||d(t[2],t[3],s)<E||X(s,t))p[a]=b;}}
+    const C=new Map();S.forEach((s,i)=>{const q=f(i);(C.get(q)||C.set(q,[]).get(q)).push(s);});
+    return[...C.values()].filter(s=>s.length<90).map(s=>{const b=lage(s);return{...b,s,w:b.x1-b.x0,h:b.y1-b.y0};});
+  }
+  // Zeichen nebeneinander auf einer Grundlinie zu Wörtern
+  function woerter(C){
+    const B=C.filter(c=>c.h>.9*MM&&c.h<9*MM&&c.w<1.1*c.h+.1).sort((a,b)=>a.x0-b.x0);
+    // Umrissschrift: der innere Ring eines o gehört zum äußeren
+    for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length&&B[j].x0<B[i].x1;j++){const a=B[i],b=B[j];if(b.x1<=a.x1&&b.y0>=a.y0&&b.y1<=a.y1&&b.h>.6*a.h){B[i]={...a,s:a.s.concat(b.s)};B.splice(j--,1);}}
+    const p=B.map((_,i)=>i),f=i=>{while(p[i]!==i)i=p[i]=p[p[i]];return i;},mx=c=>(c.x0+c.x1)/2;
+    for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j],H=Math.max(a.h,b.h),h=Math.min(a.h,b.h);if(b.x0-a.x0>24*MM)break;
+      if(h<.5*H||mx(b)-mx(a)>1.32*H||b.x0-a.x1<-.2*H||Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)<.68*h||Math.abs(a.y1-b.y1)>.38*H)continue;p[f(i)]=f(j);}
+    const G=new Map();B.forEach((c,i)=>{const r=f(i);(G.get(r)||G.set(r,[]).get(r)).push(c);});
+    const N=new Map();C.forEach(c=>{if(c.h<4*MM&&c.w<4*MM){const k=Math.floor(c.y1/20);(N.get(k)||N.set(k,[]).get(k)).push(c);}});
+    let L=[...G.values()].map(g=>{
+      const med=g=>g.map(c=>c.y1).sort((a,b)=>a-b)[(g.length-1)>>1],y=med(g);
+      g=g.filter(c=>g.length<3||c.w>.1*c.h||c.y1<y+.12*c.h); // Rahmenstriche neben Titeln
+      const top=Math.min(...g.map(c=>c.y0)),H=y-top,x0=g[0].x0,x1=Math.max(...g.map(c=>c.x1)),A=g.map(c=>({x0:c.x0,x1:c.x1,y1:c.y1,h:c.h,s:c.s.slice()})),K=[];
+      for(let k=Math.floor((top-H)/20);k<=Math.floor((y+H)/20);k++)(N.get(k)||[]).forEach(c=>{if(g.includes(c)||c.h>.45*H||c.w>.6*H)return;const m=mx(c),v=(c.y0+c.y1)/2;if(m<x0-.6*H||m>x1+.85*H||v<top-.45*H||v>y+.3*H)return;K.push([c,m,v]);});
+      K.forEach(([c,m,v])=>{const o=A.find(b=>b.h>.4*H&&m>b.x0-.12*H&&m<b.x1+.12*H);if(o&&v<y-.6*H)o.s.push(...c.s);else if(!o)A.push({x0:c.x0,x1:c.x1,y1:c.y1,h:c.h,s:c.s});});
+      A.sort((a,b)=>a.x0-b.x0);return{y,H,x0:A[0].x0,x1:Math.max(...A.map(c=>c.x1)),g:A};
+    }).filter(l=>l.H>.9*MM).sort((a,b)=>a.x0-b.x0);
+    // Stücke verbinden, die ein Punkt, ein Strich oder schmale Buchstaben getrennt haben
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],H=Math.max(a.H,b.H);if(b.x0-a.x1>2*H)continue;if(Math.abs(a.y-b.y)>.08*H||Math.min(a.H,b.H)<.65*H)continue;
+      const e=a.g[a.g.length-1],s=b.g.find(c=>!a.g.some(q=>Math.abs(q.x0-c.x0)<.1&&Math.abs(q.x1-c.x1)<.1));if(!s||mx(s)-mx(e)>1.05*H||mx(s)<mx(e))continue;
+      a.g=a.g.concat(b.g.filter(c=>mx(c)>mx(e)+.05));a.x1=Math.max(a.x1,b.x1);a.H=H;L.splice(j,1);j=i;}
+    return L;
+  }
+  // Ein Wort: Zahl, bekannter Name oder sicher gelesene Buchstaben
+  function wort(l,merk){
+    const g=l.g.map(c=>zeichen(c,l.H,l.y,merk)),n=g.length,best=(c,ok)=>{let b='?',v=12;for(const k in c)if((!ok||ok.includes(k))&&c[k]<v){v=c[k];b=k;}return[b,v];};
+    const frei=g.map(c=>best(c)),z=g.map(c=>best(c,ZAHL)),mit=a=>a.reduce((s,q)=>s+q[1],0)/a.length,raw=frei.map(q=>q[0]).join('');
+    if(z.every(q=>q[1]<4)&&mit(z)<mit(frei)+.7&&z.some(q=>/\d/.test(q[0])))return{s:z.map(q=>q[0]).join(''),zahl:true};
+    const teile=[];let a=0;for(let i=0;i<=n;i++)if(i===n||(/[\/\-.,:]/.test(frei[i][0])&&frei[i][1]<GUT)){if(i>a)teile.push([a,i]);if(i<n)teile.push(frei[i][0]);a=i+1;}
+    let s='',gut=true,teil='';
+    for(const t of teile){if(typeof t==='string'){s+=t;continue;}
+      const q=g.slice(t[0],t[1]),r=frei.slice(t[0],t[1]),rm=mit(r);let w=null,v=9;const fehl=(M)=>[...M].filter((c,i)=>!(q[i][c]<Math.max(4.5,r[i][1]+2))).length;
+      if(q.length>1)for(const N of NAMEN)if(N.length===q.length)for(const M of [N,N.toUpperCase()]){let e=0;for(let i=0;i<M.length&&e<v*q.length;i++)e+=Math.min(12,q[i][M[i]]??12);e/=q.length;if(e<v&&fehl(M)<=q.length/6){v=e;w=N;}}
+      const klar=q.length>1&&rm<1.3&&r.every(x=>x[1]<2.4)&&!/^[iIl1tj.]+$/.test(raw);
+      if(w&&v<3.6&&v<rm+(klar?.5:1.6)){s+=w;if(w.length>2)teil=teil||w;}else if(klar)s+=r.map(x=>x[0]).join('');else gut=false;
+    }
+    return gut&&s?{s}:teil?{s:teil}:null; // „HWR/…“: wenigstens den lesbaren Teil
+  }
+  // Alle lesbaren Zeilen; dreh = Drehung im Uhrzeigersinn, bei der die Schrift aufrecht steht
+  function read(P,dreh){
+    const merk=new Map(),L=woerter(gruppen(P,dreh)),Z=[],E=L.flatMap(l=>l.g.slice(0,1));
+    L.forEach(l=>{const w=wort(l,merk);if(!w)return;
+      // Fläche: hinter der Zahl steht ein m
+      if(w.zahl&&/^\(?\d{1,3}[.,]\d{1,2}$/.test(w.s))for(const c of E)if(c.x0>l.x1&&c.x0-l.x1<1.4*l.H&&Math.abs(c.y1-l.y)<.1*l.H&&c.h>.55*l.H&&c.h<.9*l.H){const z=zeichen(c,l.H,l.y,merk);if(z.m<GUT&&!Object.keys(z).some(k=>z[k]<z.m)){w.s+=' m²'+(w.s[0]==='('?')':'');w.fl=true;break;}}
+      Z.push({...w,x0:l.x0,x1:l.x1,y:l.y,H:l.H});});
+    Z.sort((a,b)=>a.x0-b.x0);const out=[];
+    for(const w of Z){ // Wörter einer Zeile zusammenziehen
+      const o=out.find(o=>Math.abs(o.y-w.y)<.12*w.H&&Math.min(o.H,w.H)>.62*Math.max(o.H,w.H)&&w.x0-o.x1>0&&w.x0-o.x1<1.35*Math.max(o.H,w.H));
+      if(o&&!o.fl){o.s+=' '+w.s;o.x1=w.x1;o.H=Math.max(o.H,w.H);}else out.push({...w});}
+    const zur=(x,y)=>dreh===90?[y,P.H-x]:dreh===180?[P.W-x,P.H-y]:dreh===270?[P.W-y,x]:[x,y];
+    return out.filter(o=>o.s.length>1||o.zahl).map(o=>{const [x,y]=zur((o.x0+o.x1)/2,o.y-o.H/2);return{s:o.s,x,y,h:o.H};});
+  }
+  // Steht ein bekannter Raumname da? (Geschosstitel und Hinweise zählen nicht)
+  const raum=s=>s.split(/[\s\/]+/).filter(w=>!/^\d+$/.test(w)).every(w=>NAMEN.includes(w)&&!/geschoss|schnitt|grundriss|ansicht|^(EG|OG|DG|UG|KG|Raum|Schacht|und|Whg|Wohnung|Nord|Süd|Ost|West)$/i.test(w))&&/[A-Za-zÄÖÜ]/.test(s);
+  return{read,raum};
+})();
+
 // ── RAUM ERKENNEN (Umriss aus den Vektorlinien des PDFs) ───
 // Läuft komplett im Browser, ohne KI und ohne Server. Wände werden an der Strichstärke
 // erkannt (dickster dunkler Stift zuerst), Öffnungen zwischen Laibungen geschlossen und
@@ -3263,7 +3361,9 @@ const Umriss=(()=>{
       // „14,98 m²“ steht oft in Stücken im PDF: „14,98 m“ und „2“
       const n=T[i+1],z=(t.s+(!/²$/.test(t.s)&&n&&/^(m\s?)?[²2]$/.test(n.s)?n.s:'')).match(/^(\d{1,3}[.,]\d{1,2})\s*m\s*[²2]$/);if(!z)return;
       const near=T.filter(o=>/^[A-ZÄÖÜa-zäöüß][A-Za-zÄÖÜäöüß0-9 .\/()-]{1,30}$/.test(o.s)&&!/^m²|^m$|^(BRH|BR|FT|KS|DN|OK|UK)\b|laminat|vinyl|fliese|parkett|teppich|estrich|beton/i.test(o.s)).map(o=>[Math.hypot(o.x-t.x,o.y-t.y),o.s]).filter(o=>o[0]<.8*m).sort((a,b)=>a[0]-b[0])[0];
-      out.push({area:parseFloat(z[1].replace(',','.')),name:near?near[1]:''});
+      // „10,18 m² (11,32 m²)“: in Klammern steht die Grundfläche ohne Abzug für Schrägen
+      const v=T.map(o=>[Math.hypot(o.x-t.x,o.y-t.y),/^\((\d{1,3}[.,]\d{1,2})\s*m\s*²\)$/.exec(o.s)]).filter(o=>o[1]&&o[0]<.8*m).sort((a,b)=>a[0]-b[0])[0];
+      out.push({area:parseFloat((v?v[1][1]:z[1]).replace(',','.')),name:near?near[1]:''});
     });
     return out;
   }
@@ -3345,7 +3445,7 @@ const Umriss=(()=>{
       for(const [p,q] of [[-dx,x],[dx,bw-x],[-dy,y],[dy,bh-y]]){if(p===0){if(q<0)ok=false;}else{const r=q/p;if(p<0)a=Math.max(a,r);else e=Math.min(e,r);}}
       if(ok&&a<e){s.push(x+a*dx,y+a*dy,x+e*dx,y+e*dy);w.push(P.w[i]);}
     }
-    return{page:P.page,W:bw,H:bh,s:new Float32Array(s),w:new Float32Array(w),t:P.t.filter(t=>t.x>b.x0&&t.x<b.x1&&t.y>b.y0&&t.y<b.y1).map(t=>({...t,x:t.x-b.x0,y:t.y-b.y0}))};
+    return{page:P.page,W:bw,H:bh,gelesen:P.gelesen,s:new Float32Array(s),w:new Float32Array(w),t:P.t.filter(t=>t.x>b.x0&&t.x<b.x1&&t.y>b.y0&&t.y<b.y1).map(t=>({...t,x:t.x-b.x0,y:t.y-b.y0}))};
   }
   // Zusammenhängende Zeichnungen auf dem Blatt; Rahmen- und sehr lange Linien verbinden nichts
   function parts(P){
@@ -3400,10 +3500,11 @@ const Umriss=(()=>{
     const D0=(H[k]||[]).map(o=>({x:(o.l[0]+o.l[2])/2*m+cx,y:(o.l[1]+o.l[3])/2*m+cy})),near_=(p,b,e)=>p.x>b.x0-e&&p.x<b.x1+e&&p.y>b.y0-e&&p.y<b.y1+e;
     const B=groups(out.filter(f=>!f.thin),m).map(b=>({...b,d:D0.filter(p=>near_(p,b,.6*m)).length,sum:b.f.reduce((s,f)=>s+f.area,0)})).sort((a,b)=>b.d-a.d||b.sum-a.sum),main=B[0];
     if(main)for(let i=out.length-1;i>=0;i--){const f=out[i];if(!main.f.includes(f)&&!f.lab.length&&!(near_(f.at,main,0)&&f.area>2.5))out.splice(i,1);}
-    const named=out.filter(f=>f.lab.length).length>=3;
+    const named=!P.gelesen&&out.filter(f=>f.lab.length).length>=3; // aus Strichen Gelesenes kann Lücken haben
     out.forEach(f=>{
       const L=f.lab,sumL=L.reduce((s,l)=>s+l.area,0),T=P.t.filter(t=>ptInPoly(t.x,t.y,f.pts)).map(t=>t.s).join(' ');
       f.name=L.map(l=>l.name).filter(Boolean).join(' + ');f.on=true;f.warn='';
+      if(!f.name&&P.gelesen)f.name=[...new Set(P.t.filter(t=>ptInPoly(t.x,t.y,f.pts)&&Schrift.raum(t.s)).map(t=>t.s))].slice(0,3).join(' + '); // Name lesbar, Flächenzahl nicht
       if(NEBEN.test(f.name||T)&&(!f.name||NEBEN.test(f.name))){f.on=false;f.warn='Nebenfläche';if(!f.name)f.name=(T.match(NEBEN)||[''])[0];}
       else if(f.thin){f.on=false;f.warn='Nur dünn gezeichnet, vermutlich kein Raum';}
       else if(named&&!L.length){f.on=false;f.warn='Kein Raumname im Plan';}
@@ -3438,10 +3539,18 @@ const Umriss=(()=>{
   }
   const GESCH=/^(\d\.\s?)?(keller|unter|erd|ober|dach|staffel|zwischen)geschoss( \d)?$|^(\d\.\s?)(ober|unter)geschoss$|^(spitz|dach)boden$|^(KG|UG|EG|OG|DG|\d\.\s?OG)$/i;
   const LANG={KG:'Kellergeschoss',UG:'Untergeschoss',EG:'Erdgeschoss',OG:'Obergeschoss',DG:'Dachgeschoss'};
+  // Ohne Text im PDF: Beschriftung aus den Strichen lesen, Maßzahlen senkrechter Ketten stehen um 90° gedreht
+  async function readText(P,C,pause){
+    let u=null;for(const c of C.slice(0,5)){const Q=crop(P,c),K=chains(Q);if(!K||!K.seg.length)continue;const v=upright(Q,K.seg);if(!u||v.sure)u=v;if(v.sure)break;}
+    if(!u)return;
+    try{await pause();const a=Schrift.read(P,u.rot);await pause();P.t=P.t.concat(a,Schrift.read(P,(u.rot+90)%360).filter(t=>/^\d+([.,]\d+)?$/.test(t.s)));P.gelesen=true;}catch(e){console.warn('Beschriftung nicht lesbar',e);}
+  }
   async function sheet(P,step=()=>{}){
-    const out=[],C=parts(P),words=P.t.filter(t=>GESCH.test(t.s)&&t.s.length>3),txt=P.t.map(t=>t.s).join(' '),rest=[];let no=0;
+    const out=[],C=parts(P),rest=[];let no=0,hint=null;
     const pause=()=>new Promise(r=>setTimeout(r,0));
-    let hint=null;C.sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)); // größte zuerst, ihr Maßstab gilt meist fürs Blatt
+    C.sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)); // größte zuerst, ihr Maßstab gilt meist fürs Blatt
+    if(P.t.length<5)await readText(P,C,pause);
+    const words=P.t.filter(t=>GESCH.test(t.s)&&t.s.length>3),txt=P.t.map(t=>t.s).join(' ');
     for(const c of C){
       step(no++/C.length);await pause();
       const Q=crop(P,c),K=chains(Q);if(!K||!K.seg.length)continue; // Legende, Schriftfeld
@@ -3449,7 +3558,7 @@ const Umriss=(()=>{
       if(!n&&g.hit>=3&&g.hit>=2*g.alt){n=g.n;sure=g.hit>=4;}
       if(!hint&&sure)hint=n;
       const m=n?72/.0254/n:0;let ok=false;
-      if(m&&(g.hit>=3||words.length)){
+      if(m&&(g.hit>=3||(words.length&&!P.gelesen))){
         await pause();
         const B=allRooms(Q,m).groups.filter(b=>b.f.length>1&&b.sum>12);
         B.forEach((b,i)=>{
@@ -3466,13 +3575,17 @@ const Umriss=(()=>{
       let up=0,dn=0;for(let i=0;i<Q.w.length;i++){const dx=Q.s[4*i+2]-Q.s[4*i],dy=Q.s[4*i+3]-Q.s[4*i+1],l=Math.hypot(dx,dy);if(l<20*MM)continue;const a=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;if(a>14&&a<76){if(dx*dy>0)up+=l;else dn+=l;}}
       const k=n||sn,L=pens(Q,72/.0254/(k||100))[0];if(!L||!L.length||!polys(L).some(f=>inner(f.P).r>.9))continue; // nur Maßketten
       const gable=Math.min(up,dn)/MM,big=!k||k>=50;
-      out.push({kind:big&&(P.t.length?/schnitt/i.test(txt)&&(gable>60||/\bschnitt\b/i.test(Q.t.map(t=>t.s).join(' ')))&&!G.length:gable>60)?'schnitt':'rest',box:{...c},n:k,sure:!!n&&sure,gable});
+      out.push({kind:big&&(P.t.length&&!P.gelesen?/schnitt/i.test(txt)&&(gable>60||/\bschnitt\b/i.test(Q.t.map(t=>t.s).join(' ')))&&!G.length:gable>60)?'schnitt':'rest',box:{...c},n:k,sure:!!n&&sure,gable});
     }
-    G.forEach(o=>{const w=words.slice().sort((a,b)=>dist(a,o.box)-dist(b,o.box))[0];if(w&&(G.length===1||dist(w,o.box)<30*MM))o.title=LANG[w.s.toUpperCase()]||w.s;});
+    G.forEach(o=>{const w=words.slice().sort((a,b)=>dist(a,o.box)-dist(b,o.box))[0];if(w&&(G.length===1||dist(w,o.box)<30*MM))o.title=nice(w);});
+    // Titel, die weiter weg stehen: geht die Zahl auf, gehört der jeweils nächste dazu
+    const oT=G.filter(o=>!o.title),oW=[...new Map(words.map(w=>[nice(w),w])).values()].filter(w=>!G.some(o=>o.title===nice(w)));
+    if(oT.length&&oT.length===oW.length)oT.flatMap(o=>oW.map(w=>({o,w,d:dist(w,o.box)}))).sort((a,b)=>a.d-b.d).forEach(({o,w})=>{if(!o.title&&!G.some(x=>x.title===nice(w)))o.title=nice(w);});
     for(const o of out){const Q=crop(P,o.box),K=chains(Q);o.up=upright(Q,K?K.seg:[]);}
     const s=out.find(o=>o.up.sure);if(s)out.forEach(o=>{if(!o.up.sure)o.up={...o.up,rot:s.up.rot,sure:true};}); // ein Blatt ist einheitlich gedreht
     return out.sort((a,b)=>(a.kind!=='grundriss')-(b.kind!=='grundriss')||(b.area||0)-(a.area||0)||(b.gable||0)-(a.gable||0));
   }
+  const nice=w=>LANG[w.s.toUpperCase()]||w.s;
   const dist=(t,b)=>Math.hypot(Math.max(b.x0-t.x,0,t.x-b.x1),Math.max(b.y0-t.y,0,t.y-b.y1));
   return{sheet,crop,allRooms,fromPage,restore,copyFrom,clear,at,doors,paperScale,extract,db,ready:()=>!!D,_face:face,_data:()=>D};
 })();
@@ -3682,7 +3795,7 @@ const Tueren=(()=>{
 const Auto=(()=>{
   const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ART=['Kellergeschoss','Erdgeschoss','1. Obergeschoss','2. Obergeschoss','Obergeschoss','Dachgeschoss','Spitzboden'],wait=(t=0)=>new Promise(r=>setTimeout(r,t));
-  let Z=[],job=0,scans=0,off=[],busy='',done=null,naming=false,keepT=null,hMiss=false;
+  let Z=[],job=0,scans=0,ST=null,off=[],busy='',done=null,naming=false,keepT=null,hMiss=false;
   const cur=()=>currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.auto||null;
   const rank=n=>/keller|unter|^KG|^UG/i.test(n)?0:/erd|^EG/i.test(n)?1:/dach|staffel|^DG/i.test(n)?8:/spitz/i.test(n)?9:2+(parseInt(n)||1)*.1;
 
@@ -3690,7 +3803,7 @@ const Auto=(()=>{
   function start(){$('auto-file').value='';$('auto-file').click();}
   function bar(t,p){$('auto-body').innerHTML=`<div class="au-load" role="status"><b>${esc(t)}</b><div class="au-bar"><i style="width:${Math.round(p*100)}%"></i></div></div>`;}
   async function load(list){
-    if(!list||!list.length)return;const me=++job;Z=[];scans=0;let bad=0;
+    if(!list||!list.length)return;const me=++job;Z=[];ST=null;scans=0;let bad=0;
     showScreen('auto');$('auto-title').textContent='Plan wird ausgewertet';$('auto-foot').style.display='none';bar('Plan wird geladen',0);
     const P=[];
     for(const f of list){try{const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let i=1;i<=d.numPages;i++)P.push([d,i]);}catch(e){console.warn('PDF nicht lesbar',e);bad++;}if(me!==job)return;}
@@ -3706,7 +3819,7 @@ const Auto=(()=>{
     }
     if(me!==job)return;
     const o=['grundriss','schnitt','rest'];Z.sort((a,b)=>o.indexOf(a.kind)-o.indexOf(b.kind)||(a.kind==='grundriss'?rank(a.title||'')-rank(b.title||''):0));
-    pick(bad);
+    fromSection();pick(bad);
   }
   async function shot(page,b,k){ // Ausschnitt eines Blatts als Bild
     const c=document.createElement('canvas');c.width=Math.round((b.x1-b.x0)*k);c.height=Math.round((b.y1-b.y0)*k);
@@ -3722,6 +3835,49 @@ const Auto=(()=>{
     for(const o of S){const b=o.box,c=document.createElement('canvas');c.width=(b.x1-b.x0)*k;c.height=(b.y1-b.y0)*k;c.getContext('2d').drawImage(all,-b.x0*k,-b.y0*k);o.pic=turned(c,0,1100);}
     all.width=all.height=0;
   }
+
+  // ── Geschosshöhen aus den Schnitten ──
+  // Senkrechte Maßketten nennen die lichte Höhe jedes Geschosses, die Höhenkoten verraten, wo ±0,00 und damit
+  // das Erdgeschoss liegt. Reichen die Sparren unter die Decke, hat das Geschoss Dachschrägen.
+  function storeys(S){
+    const all=[];
+    S.forEach(o=>{
+      const n=o.n||(Z.find(z=>z.kind==='grundriss'&&z.n)||{}).n;if(!n)return;
+      const q=lines(Umriss.crop(o.P,o.box),o.rot),K=Kette.scan(q),m=72/.0254/n,mm=72/25.4;if(!K)return;
+      const seg=K.seg.filter(s=>s.ax===1).map(s=>({y0:s.a/m,y1:s.b/m,l:s.v&&Math.abs(s.v*m/(s.b-s.a)-1)<.012?s.v:Math.round((s.b-s.a)/m*200)/200})).filter(s=>s.l>=2.1&&s.l<=4);
+      if(!seg.length)return;
+      const nul=q.t.map(t=>{const x=/(?:^|\s)([+\-±])\s?(?:-\s?)?(\d{1,2}[.,]\d{2,3})(?!\d)/.exec(t.s);if(!x)return null;const v=parseFloat(x[2].replace(',','.'))*(x[1]==='-'?-1:1);return Math.abs(v)<20?(t.y+3*mm)/m+v:null;}).filter(v=>v!==null).sort((a,b)=>a-b);
+      // Sparren: lange schräge Linien, die bis nach oben reichen (Treppenläufe liegen tiefer)
+      const R=[];for(let i=0;i<q.w.length;i++){const dx=(q.s[4*i+2]-q.s[4*i])/m,dy=(q.s[4*i+3]-q.s[4*i+1])/m,l=Math.hypot(dx,dy),a=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;if(l>2&&a>14&&a<76)R.push({t:Math.min(q.s[4*i+1],q.s[4*i+3])/m,b:Math.max(q.s[4*i+1],q.s[4*i+3])/m,d:Math.sign(dx*dy)});}
+      const top=Math.min(...R.map(x=>x.t)),low=d=>Math.max(-1,...R.filter(x=>x.d===d&&x.t<top+1.2).map(x=>x.b)),eave=Math.min(low(1),low(-1));
+      const F=[];seg.sort((a,b)=>b.y1-a.y1).forEach(s=>{const f=F.find(f=>Math.abs(f.y-s.y1)<.45);if(f){f.s.push(s);f.ok=Math.min(f.ok,s.y1);}else F.push({y:s.y1,ok:s.y1,s:[s]});}); // von unten nach oben
+      const G=[];F.forEach(f=>{const u=G[G.length-1];if(u&&f.y>u.y-1.9)return; // liegt noch im Geschoss darunter
+        const V=[];f.s.forEach(s=>{const v=V.find(v=>Math.abs(v.l-s.l)<.03);v?v.k++:V.push({l:s.l,k:1,y0:s.y0,y1:s.y1});});G.push({y:f.y,ok:f.ok,V});});
+      const zero=nul.length?nul[nul.length>>1]:null;
+      let e=0;if(zero!==null){e=G.reduce((b,g,i)=>Math.abs(g.y-zero)<Math.abs(G[b].y-zero)?i:b,0);if(Math.abs(G[e].y-zero)>.8)e=zero>G[0].y?0:e;}
+      G.forEach((g,i)=>{
+        let V=g.V.filter(v=>v.l<=3.4);const up=G[i+1],w=V.filter(v=>!up||v.y0>up.ok+.05);if(w.length)V=w; // ohne Maße bis zum Fußboden darüber
+        if(!V.length)return;const y0=Math.min(...V.map(v=>v.y0)),v=V.filter(v=>v.y0<y0+.06).sort((a,b)=>a.l-b.l)[0]; // bis zur Decke, ab dem Fertigfußboden
+        all.push({i:i-e,l:v.l,k:v.k,dach:eave>y0+.3});});
+    });
+    const out=new Map();
+    all.forEach(g=>{const x=out.get(g.i)||out.set(g.i,{V:[],dach:false}).get(g.i),o=x.V.find(o=>Math.abs(o.l-g.l)<.03);x.dach=x.dach||g.dach;o?o.k+=g.k:x.V.push({l:g.l,k:g.k});});
+    out.forEach(x=>{x.h=x.V.sort((a,b)=>b.k-a.k||a.l-b.l)[0].l;}); // sind sich die Schnitte uneins, zählt das häufigste Maß
+    return out;
+  }
+  const level=n=>/keller|unter/i.test(n)?-1:/erd/i.test(n)?0:/dach|staffel/i.test(n)?1+Z.filter(o=>/ober/i.test(o.art)).length:/ober/i.test(n)?parseInt(n)||1:null;
+  function fromSection(){ // Geschossnamen, Dachschrägen und Raumhöhen vorbelegen
+    const S=Z.filter(o=>o.kind==='schnitt'),G=Z.filter(isG);if(!S.length||!G.length)return;
+    try{ST=storeys(S);}catch(e){console.warn('Schnitt nicht auswertbar',e);return;}
+    const st=ST;
+    const max=Math.max(0,...st.keys()),leer=G.filter(o=>!o.art);
+    if(G.length===2&&leer.length===2&&max>=1){ // ohne lesbare Titel: Räume verraten das Erdgeschoss
+      const w=o=>Umriss.crop(o.P,o.box).t.reduce((n,t)=>n+(/garage|terrasse|küche|wohnen|hwr|windfang/i.test(t.s)?1:/kind|eltern|schlaf|ankleide/i.test(t.s)?-1:0),0),a=w(G[0]),b=w(G[1]);
+      if(a!==b){const [e,d]=a>b?G:[G[1],G[0]];e.art='Erdgeschoss';d.art=(st.get(1)||{}).dach?'Dachgeschoss':'1. Obergeschoss';}
+    }
+    G.forEach(match);
+  }
+  function match(o){const l=ST&&isG(o)&&o.art?level(o.art):null,x=l===null?null:ST.get(l);o.h=x?x.h:null;if(x&&x.dach&&l>0)o.dach=true;}
 
   // ── 2. Zeichnungen bestätigen ──
   const isG=o=>o.art!=='schnitt'&&o.art!=='weg';
@@ -3739,20 +3895,20 @@ const Auto=(()=>{
       <select id="au-s${i}" onchange="Auto.art(${i},this.value)" class="${o.art===''?'miss':''}">${o.art===''?'<option value="" selected>Welches Geschoss?</option>':''}${ART.map(a=>`<option${o.art===a?' selected':''}>${a}</option>`).join('')}<option value="+"${frei||o.art===' '?' selected':''}>Anderer Name</option><option value="schnitt"${o.art==='schnitt'?' selected':''}>Schnitt</option><option value="weg"${o.art==='weg'?' selected':''}>Weglassen</option></select>
       ${frei||o.art===' '?`<input id="au-n${i}" value="${esc(o.art.trim())}" placeholder="z.B. Einliegerwohnung" aria-label="Name des Geschosses" oninput="Auto.name(${i},this.value)">`:''}
       ${isG(o)?`<label class="exp-check-row" for="au-d${i}"><input type="checkbox" id="au-d${i}"${o.dach?' checked':''} onchange="Auto.dach(${i},this.checked)"><span>Hat Dachschrägen</span></label>`:''}
-      ${o.art==='weg'?'':`<div class="au-row"><span class="rs">${isG(o)?(o.n?'Maßstab 1:'+Math.round(o.n)+(o.sure?'':', bitte prüfen'):'Maßstab fragt measup gleich ab'):'Für Geschosse mit Dachschrägen'}</span><button class="edit-btn" onclick="Auto.turn(${i})">Drehen</button></div>`}`;
+      ${o.art==='weg'?'':`<div class="au-row"><span class="rs">${isG(o)?(o.n?'Maßstab 1:'+Math.round(o.n)+(o.sure?'':', bitte prüfen')+(o.h&&!o.dach?' · Raumhöhe '+zf(o.h)+' m':''):'Maßstab fragt measup gleich ab'):'Für Geschosse mit Dachschrägen'}</span><button class="edit-btn" onclick="Auto.turn(${i})">Drehen</button></div>`}`;
     el.querySelector('.au-pic').appendChild(turned(o.pic,o.rot));
   }
   function foot(){
     const G=Z.filter(isG),miss=G.filter(o=>!o.art.trim()).length,b=$('auto-go');b.disabled=!G.length||miss>0;
     b.textContent=!G.length?'Kein Geschoss gewählt':miss?(miss===1?'Noch ein Geschoss benennen':'Noch '+miss+' Geschosse benennen'):G.length===1?'Geschoss anlegen':G.length+' Geschosse anlegen';
   }
-  function art(i,v){const o=Z[i];o.art=v==='+'?' ':v;if(isG(o)&&/dach|spitz/i.test(v))o.dach=true;card(i);foot();$(v==='+'?'au-n'+i:'au-s'+i)?.focus();}
+  function art(i,v){const o=Z[i];o.art=v==='+'?' ':v;if(isG(o)&&/dach|spitz/i.test(v))o.dach=true;match(o);card(i);foot();$(v==='+'?'au-n'+i:'au-s'+i)?.focus();}
 
   // ── 3. Geschosse anlegen ──
   function lines(Q,rot){ // Planlinien mitdrehen
     const f=(x,y)=>rot===90?[Q.H-y,x]:rot===180?[Q.W-x,Q.H-y]:rot===270?[y,Q.W-x]:[x,y],s=new Float32Array(Q.s.length),odd=rot%180!==0;
     for(let i=0;i<s.length;i+=2){const [x,y]=f(Q.s[i],Q.s[i+1]);s[i]=x;s[i+1]=y;}
-    return{page:1,W:odd?Q.H:Q.W,H:odd?Q.W:Q.H,s,w:Q.w,t:Q.t.map(t=>{const [x,y]=f(t.x,t.y);return{...t,x,y};})};
+    return{page:1,W:odd?Q.H:Q.W,H:odd?Q.W:Q.H,s,w:Q.w,t:Q.t.map(t=>{const [x,y]=f(t.x,t.y);return{...t,x,y};}),gelesen:Q.gelesen};
   }
   const r5=v=>+v.toFixed(5);
   function propose(Q,m){ // Vorschläge relativ zum Plan
@@ -3771,7 +3927,7 @@ const Auto=(()=>{
         bar('„'+o.art.trim()+'“: Räume werden gesucht',k/G.length);await wait(30);
         const Q0=Umriss.crop(o.P,o.box),Q=lines(Q0,o.rot),m=o.n?72/.0254/o.n:0,K=Kette.scan(Q),pic=await image(o,Q0);if(me!==job)return;
         let name=o.art.trim(),z=2;while(floors.some(f=>f.name===name))name=o.art.trim()+' '+z++;
-        const R=m?propose(Q,m):null,row={project_id:currentProject.id,name,sort_order:floors.reduce((s,f)=>Math.max(s,(f.sort_order||0)+1),floors.length),default_height:2.5,user_id:auth.getUserId(),plan_data:pic.url,grundriss_page:1,img_rotation:0,plan_w:pic.w,plan_h:pic.h,dach_config:{aktiv:!!o.dach,auto:{rooms:R,n:o.n||null,sure:!!o.sure}}};
+        const R=m?propose(Q,m):null,row={project_id:currentProject.id,name,sort_order:floors.reduce((s,f)=>Math.max(s,(f.sort_order||0)+1),floors.length),default_height:o.h||2.5,user_id:auth.getUserId(),plan_data:pic.url,grundriss_page:1,img_rotation:0,plan_w:pic.w,plan_h:pic.h,dach_config:{aktiv:!!o.dach,auto:{rooms:R,n:o.n||null,sure:!!o.sure,...(o.h&&!o.dach?{h:o.h,hs:true}:{})}}};
         if(m){ // Kontrollstrecke: die längste Maßkette am Gebäude, sonst die Breite der Räume
           const q=K&&K.seg[0];let a,b;
           if(q){a=q.ax?[q.c,q.a]:[q.a,q.c];b=q.ax?[q.c,q.b]:[q.b,q.c];}
@@ -3826,7 +3982,7 @@ const Auto=(()=>{
     r.warn='';rooms.push(room(r,cur().h));selRoom=rooms.length-1;keep();updStatus();updSidebar();draw();return true;
   }
   function checked(i){rooms[i].warn='';keep();updSidebar();draw();}
-  function height(v){const h=parseFloat(String(v).replace(',','.')),a=cur();if(!a)return;if(!(h>=1&&h<=10)){a.h=null;hMiss=true;render();return;}a.h=h;hMiss=false;own().forEach(r=>{if(!r.hset)r.height=h;});keep();updSidebar();}
+  function height(v){const h=parseFloat(String(v).replace(',','.')),a=cur();if(!a)return;delete a.hs;if(!(h>=1&&h<=10)){a.h=null;hMiss=true;render();return;}a.h=h;hMiss=false;own().forEach(r=>{if(!r.hset)r.height=h;});keep();updSidebar();}
   async function take(){
     const a=cur(),R=own(),f=currentFloor,dach=f.dach_config.aktiv;if(!a||busy)return;
     if(!R.length){alert('Es ist kein Raum ausgewählt. Tippe im Plan auf eine graue Fläche, um sie dazuzunehmen.');return;}
@@ -3878,7 +4034,7 @@ const Auto=(()=>{
       ${l&&a.n?`<div class="rs${a.sure?'':' warn-c'}">Maßstab 1:${Math.round(a.n)}: Die markierte Strecke ist ${zf(l)} m lang. Bitte mit der Zahl im Plan vergleichen.</div>`:''}
       ${W.length?`<div class="au-warn"><b>Bitte prüfen</b>${W.map(([r,i])=>`<button onclick="selR(${i})"><b>${esc(r.name)}</b><span>${esc(r.warn)}</span></button>`).join('')}</div>`:''}
       ${nn?`<div class="add-row"><button onclick="Auto.names()">${nn===1?'Raum':nn+' Räume'} benennen</button></div>`:''}
-      ${dach?'':`<div class="dz${hMiss?' miss':''}"><span>Raumhöhe</span><input id="au-h" inputmode="decimal" autocomplete="off" placeholder="z.B. 2,50" value="${a.h?zf(a.h):''}" aria-label="Raumhöhe für alle Räume in Metern" onchange="Auto.height(this.value)"><span>m</span></div>${hMiss?'<div class="rs warn-c">Bitte die Raumhöhe eintragen, sie gilt für alle Räume. Einzelne kannst du danach ändern.</div>':''}`}
+      ${dach?'':`<div class="dz${hMiss?' miss':''}"><span>Raumhöhe</span><input id="au-h" inputmode="decimal" autocomplete="off" placeholder="z.B. 2,50" value="${a.h?zf(a.h):''}" aria-label="Raumhöhe für alle Räume in Metern" onchange="Auto.height(this.value)"><span>m</span></div>${a.hs?'<div class="rs">Aus dem Schnitt gelesen, bitte kurz prüfen.</div>':''}${hMiss?'<div class="rs warn-c">Bitte die Raumhöhe eintragen, sie gilt für alle Räume. Einzelne kannst du danach ändern.</div>':''}`}
       <div class="add-row"><button class="go" onclick="Auto.take()">Geschoss übernehmen</button><button class="edit-btn" onclick="Auto.drop()">Verwerfen</button></div>`;
   }
   function drawAll(){
