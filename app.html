@@ -99,6 +99,19 @@ button:focus:not(:focus-visible){outline:none;}
 #mag-cross{position:absolute;inset:0;pointer-events:none}
 #mag-cross::before{content:'';position:absolute;width:1px;height:100%;left:calc(50% - .5px);top:0;background:rgba(200,169,110,.7)}
 #mag-cross::after{content:'';position:absolute;height:1px;width:100%;top:calc(50% - .5px);left:0;background:rgba(200,169,110,.7)}
+#m3{position:absolute;inset:0;display:none;background:#eceff1;z-index:110}
+#m3-gl{width:100%;height:100%;cursor:grab}
+#m3-gl:active{cursor:grabbing}
+#m3-gl:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#m3-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#m3-lab span{position:absolute;transform:translate(-50%,-50%);font-size:14px;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+#m3-lab b{display:block;font-weight:600}
+#m3-cap{position:absolute;left:12px;right:12px;bottom:10px;font-size:14px;color:var(--txt2);pointer-events:none;text-shadow:0 0 4px #fff,0 0 4px #fff}
+#grp-3d{display:none}
+@media(max-width:600px){#tb-nav .back-btn{order:-3}#tb-nav .tb-seg{order:-2}#tb-nav #sep-views{display:none!important}} /* Ansichten auf dem Handy ohne Wischen erreichbar */
+.m3 #m3{display:block}
+.m3 #grp-3d{display:flex}
+.m3 #tb-tools>:not(#grp-3d),.m3 #btn-load,.m3 #btn-rotate,.m3 #btn-del-plan,.m3 #st-z{display:none!important}
 #page-nav{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:4px;display:flex;align-items:center;gap:4px;z-index:100;box-shadow:var(--shadow)}
 #page-nav button{background:none;border:0;color:var(--txt);cursor:pointer;font:inherit;font-size:22px;min-width:44px;min-height:44px}
 #page-info{font-size:15px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
@@ -132,6 +145,12 @@ button:focus:not(:focus-visible){outline:none;}
 .dz{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:var(--txt2)}
 .dz span:first-child{flex:1}
 .dz input{width:104px;height:44px;text-align:right;padding:0 12px;border:1px solid #b9bfc5;border-radius:var(--radius);font:inherit;font-size:16px;color:var(--txt);background:#fff}
+#kette{box-shadow:0 0 0 2px var(--gold)}
+#kette-cv{width:100%;height:96px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;touch-action:manipulation}
+.add-row button.go{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+#kette .add-row{margin-top:8px}#kette .rs{margin-top:8px}
+@media(max-width:820px){#kette{padding:10px 12px 14px}#kette-cv{height:72px;margin-bottom:6px}#kette .add-row{gap:6px}#kette .add-row button{padding:0 10px}}
+#kette .alt{margin-top:12px!important;border-top:1px solid var(--border);padding-top:12px}
 .sb-empty{padding:16px;border-radius:var(--radius);background:var(--bg2);font-size:15px;color:var(--txt2);line-height:1.5}
 .sb-empty b{display:block;font-size:17px;color:var(--txt);margin-bottom:4px}
 #hint-header{padding:0 16px;min-height:44px;border:0;border-top:1px solid var(--border);font:inherit;font-size:16px;color:var(--txt);cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:var(--bg2);flex-shrink:0;width:100%}
@@ -398,11 +417,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div class="tb-seg">
         <button class="tbtn" id="btn-gdr" onclick="setView('grundriss')" style="display:none">Grundriss</button>
         <button class="tbtn" id="btn-sch" onclick="setView('schnitt')" style="display:none">Schnitt</button>
+        <button class="tbtn" id="btn-3d" onclick="Modell.open()" style="display:none">3D</button>
       </div>
       <div class="spacer"></div>
       <button class="tbtn export" onclick="openExportModal()" id="btn-export" style="display:none">PDF erstellen</button>
     </div>
     <div class="tb-row" id="tb-tools">
+      <div class="tb-group" id="grp-3d">
+        <button class="tbtn" id="btn-m3-low" onclick="Modell.setLow()" aria-pressed="false">Wände halbhoch</button>
+        <button class="tbtn" onclick="Modell.reset()">Ansicht zurücksetzen</button>
+      </div>
       <div class="tb-group">
         <button class="tbtn" id="btn-ref" onclick="setTool('ref')">Maßstab setzen</button>
         <button class="tbtn confirm" id="btn-ref-confirm" style="display:none" onclick="confirmRef()">Bestätigen</button>
@@ -439,6 +463,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div id="main">
     <div id="cwrap" ondrop="handleDrop(event)" ondragover="event.preventDefault()">
       <canvas id="cv"></canvas>
+      <div id="m3"><canvas id="m3-gl" tabindex="0" role="img" aria-label="3D-Modell des Geschosses. Drehen mit den Pfeiltasten, Zoom mit Plus und Minus."></canvas><div id="m3-lab"></div><div id="m3-cap" role="status"></div></div>
       <div id="magnifier"><canvas id="mag-cv" width="140" height="140"></canvas><div id="mag-cross"></div></div>
       <!-- Page navigation -->
     <div id="page-nav" style="display:none">
@@ -494,6 +519,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
     <div id="sidebar">
       <div id="sb-scroll">
+        <div class="rc" id="kette" style="display:none"></div>
         <div id="rlist"></div>
         <div id="totals" style="display:none"></div>
       </div>
@@ -703,6 +729,7 @@ function applyPersistedGeometry(){
 
 // ── SCREEN MANAGEMENT ─────────────────────────────────────
 function showScreen(name){
+  if(typeof Modell!=='undefined')Modell.close(); // beim Start noch nicht geladen
   document.getElementById('project-screen').style.display=name==='project'?'flex':'none';
   document.getElementById('floor-screen').style.display=name==='floor'?'flex':'none';
   document.getElementById('app-screen').style.display=name==='app'?'flex':'none';
@@ -900,6 +927,7 @@ async function openFloor(id){
   cv.height=wrap.getBoundingClientRect().height;
   if(tool==='auto')setTool('select');autoMsg='';
   Umriss.restore(currentFloor.id,grundrissPage);
+  const ketten=Kette.restore(currentFloor.id);
   await restoreSavedPlans();       // sets imgX/imgY/imgW/imgH first
   applyPersistedGeometry();        // denormalizes ref/schnitt pts – imgW/imgH now valid
   // Fix 4: denormalize room points only after the image frame is established
@@ -936,6 +964,7 @@ async function openFloor(id){
   if(_grpRaum)_grpRaum.style.display=_showRaum?'flex':'none';
   if(_sepRaum)_sepRaum.style.display=_showRaum?'':'none';
   if(_lblRaum)_lblRaum.style.display=_showRaum?'':'none';
+  await ketten;Kette.offer();
 }
 
 async function deleteFloor(id){
@@ -1856,6 +1885,7 @@ function roomStats(rm){
 
 // ── DRAW ───────────────────────────────────────────────────
 function draw(){
+  Kette.place();
   const activeRotation=viewMode==='schnitt'?imgRotationSchnitt:imgRotationGrundriss;
   ctx.clearRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(panX,panY);ctx.scale(zoom,zoom);
   if(viewMode==='schnitt'){
@@ -1874,13 +1904,14 @@ function draw(){
       ctx.fillStyle='#999';ctx.font=`14px system-ui,-apple-system,sans-serif`;ctx.textAlign='center';
       ctx.fillText('Schnitt: PDF laden und zur Schnitt-Seite blättern',cv.width/zoom/2,cv.height/zoom/2);
     }
+    Kette.draw();
     // Draw ref points if active
     refPts.forEach((p,i)=>{
       ctx.beginPath();ctx.arc(p.x,p.y,5/zoom,0,Math.PI*2);ctx.fillStyle='#1D9E75';ctx.fill();
       ctx.font=`${10/zoom}px system-ui,-apple-system,sans-serif`;ctx.fillStyle='#1D9E75';ctx.textAlign='center';ctx.fillText(i+1,p.x,p.y-9/zoom);
     });
     if(refPts.length===2){ctx.beginPath();ctx.moveTo(refPts[0].x,refPts[0].y);ctx.lineTo(refPts[1].x,refPts[1].y);ctx.strokeStyle='#1D9E75';ctx.lineWidth=2/zoom;ctx.setLineDash([5/zoom,3/zoom]);ctx.stroke();ctx.setLineDash([]);}
-    if(tool==='ref' && !refConfirmed && mouseW){
+    if(tool==='ref' && !refConfirmed && !Kette.on && mouseW){
       const cp=snapInfo||mouseW;
       ctx.beginPath();
       ctx.moveTo(cp.x-10/zoom,cp.y); ctx.lineTo(cp.x+10/zoom,cp.y);
@@ -2040,6 +2071,7 @@ function draw(){
     ctx.beginPath();ctx.moveTo(fromX,fromY);ctx.lineTo(x,y);
     ctx.stroke();ctx.setLineDash([]);
   }
+  Kette.draw();
   // ref points — draggable until confirmed
   // Always draw ref pts as persistent markers
   if(refPts.length>0){
@@ -2062,7 +2094,7 @@ function draw(){
       }
     }
   }
-  if(tool==='ref' && !refConfirmed && mouseW){
+  if(tool==='ref' && !refConfirmed && !Kette.on && mouseW){
     const cp=snapInfo||mouseW;
     ctx.beginPath();
     ctx.moveTo(cp.x-10/zoom,cp.y); ctx.lineTo(cp.x+10/zoom,cp.y);
@@ -2081,9 +2113,9 @@ function updStatus(){
   const ss=document.getElementById('st-s');ss.textContent=scale?'Maßstab gesetzt':'Maßstab fehlt';ss.className=scale?'ok':'warn-c';
   document.getElementById('st-r').textContent=rooms.length===1?'1 Raum':rooms.length+' Räume';
   const can3=curPts.length>=3;
-  const refReady=refPts.length===2&&!refConfirmed&&(tool==='ref'||viewMode==='schnitt');
+  const refReady=refPts.length===2&&!refConfirmed&&!Kette.on&&(tool==='ref'||viewMode==='schnitt');
   const plan=viewMode==='schnitt'?schnittImg:img,dachF=!!(currentFloor?.dach_config?.aktiv);
-  const refMsg=refPts.length===0?'Ersten Punkt einer bekannten Strecke antippen. Lange drücken zeigt die Lupe.':refPts.length===1?'Zweiten Punkt antippen.':refConfirmed?'Der Maßstab ist gesetzt.':'Beide Punkte prüfen, dann „Bestätigen“ antippen.';
+  const refMsg=Kette.on?'Maß prüfen und übernehmen. Andere Strecken lassen sich antippen.':refPts.length===0?'Ersten Punkt einer bekannten Strecke antippen. Lange drücken zeigt die Lupe.':refPts.length===1?'Zweiten Punkt antippen.':refConfirmed?'Der Maßstab ist gesetzt.':'Beide Punkte prüfen, dann „Bestätigen“ antippen.';
   const msgs={
     select:!plan?'Zuerst den Grundriss laden.':!scale?'Als Nächstes den Maßstab setzen.':dachF&&!scaleSchnitt?'Als Nächstes unter „Schnitt“ die Dachform erfassen.':!rooms.length?(Umriss.ready()?'Bereit: „Raum erkennen“ oder „Raum zeichnen“ antippen.':'Bereit: „Raum zeichnen“ antippen.'):'Raum antippen, um ihn zu bearbeiten. Punkte lassen sich verschieben.',
     ref:refMsg,
@@ -2108,7 +2140,7 @@ function updStatus(){
     document.getElementById('btn-export').style.display=(scale&&rooms.length>0&&viewMode!=='schnitt')?'':'none';
     return;
   }
-  document.getElementById('st-m').textContent=msgs[tool]||msgs.select;
+  document.getElementById('st-m').textContent=Modell.on?'Mit einem Finger drehen, mit zwei Fingern zoomen und verschieben. Raum antippen zeigt seine Maße.':msgs[tool]||msgs.select;
   const _bd2=document.getElementById('btn-del');if(_bd2)_bd2.style.display=selRoom!==null?'':'none';
   document.getElementById('btn-undo').style.display=(tool==='draw'&&curPts.length>0)?'':'none';
   document.getElementById('btn-close').style.display=((tool==='draw'||tool==='auto')&&can3)?'':'none';
@@ -2171,6 +2203,7 @@ function openRefEditor(){
 
 const zf=(v,n=2)=>v==null||!Number.isFinite(v)?'?':v.toFixed(n).replace('.',',');
 function updSidebar(){
+  Modell.sync();
   const list=document.getElementById('rlist');
   if(!list)return;
 
@@ -2269,14 +2302,14 @@ function activateDraw(){
   if(!scale){alert('Bitte zuerst das Maßstab setzen!');setTool('ref');return;}
   setTool('draw');
 }
-function setTool(t){tool=t;autoRes=null;
+function setTool(t){if(t!=='ref')Kette.end();tool=t;autoRes=null;
   ['ref','auto'].forEach(id=>{const b=document.getElementById('btn-'+id);if(b)b.classList.toggle('active',id===t);});
   const addBtn=document.getElementById('btn-add-room');
   if(addBtn)addBtn.style.display=t==='draw'?'none':'';
   const drawInd=document.getElementById('btn-draw-active');
   if(drawInd)drawInd.style.display=t==='draw'?'':'none';
   if(t!=='draw'){curPts=[];drag=null;hoverPt=null;hoverEdge=null;hideMag();}
-  updStatus();draw();
+  updStatus();draw();if(t==='ref')Kette.offer();
 }
 function selR(i){
   selRoom=selRoom===i?null:i;
@@ -2292,6 +2325,7 @@ function selR(i){
 async function deleteSelected(){if(selRoom===null)return;const rm=rooms[selRoom];if(rm.id)await deleteRoomFromDB(rm.id);rooms.splice(selRoom,1);selRoom=null;updStatus();updSidebar();syncDebugState();draw();}
 async function delRoomByIdx(i){if(i<0||i>=rooms.length)return;const rm=rooms[i];if(!confirm('Raum "'+rm.name+'" wirklich löschen?'))return;if(rm.id)await deleteRoomFromDB(rm.id);rooms.splice(i,1);if(selRoom===i)selRoom=null;else if(selRoom>i)selRoom--;updStatus();updSidebar();syncDebugState();draw();}
 function activateSelectForRoom(i){
+  Modell.close();
   selRoom=i;
   setTool('select');
   updStatus();updSidebar();syncDebugState();draw();
@@ -2604,6 +2638,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(ep)ep.addEventListener('keydown',e=>{if(e.key==='Enter')closeExport(true);});
 });
 document.addEventListener('keydown',e=>{
+  if(Modell.on){if(e.key==='Escape'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))Modell.close();return;}
   if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){
     spaceDown=true;cv.style.cursor='grab';e.preventDefault();return;
   }
@@ -2617,6 +2652,7 @@ document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;cv.st
 
 // ── TAP HANDLER ────────────────────────────────────────────
 function handleTap(wx,wy){
+  if(Kette.on){Kette.tap(wx,wy);return;}
   drawDragIdx=null; // clear any pending point drag from previous tap
   if(viewMode==='schnitt'){
     if(schnittDrawMode&&tool!=='ref'){
@@ -2715,7 +2751,7 @@ function handleTap(wx,wy){
 
 // ref point dragging (before confirmation)
 function hitRefPoint(wx,wy){
-  if(tool!=='ref')return null;
+  if(tool!=='ref'||Kette.on)return null;
   const r=PT_HIT/zoom;
   for(let i=0;i<refPts.length;i++){if(Math.hypot(wx-refPts[i].x,wy-refPts[i].y)<r)return i;}
   return null;
@@ -2951,7 +2987,7 @@ const Umriss=(()=>{
     if(me!==job)return;
     D=r&&r.w.length>=20?r:null;
     if(id)db('readwrite',o=>D?o.put(D,id):o.delete(id));
-    refresh();
+    refresh();Kette.take(r,'grundriss',id);
   }
   async function restore(id,nr){const me=++job;D=null;const r=await db('readonly',o=>o.get(id));if(me!==job)return;D=r&&r.page===nr?r:null;refresh();}
   async function copyFrom(id){const me=++job,to=currentFloor.id;D=null;const r=await db('readonly',o=>o.get(id));if(me!==job)return;D=r;db('readwrite',o=>r?o.put(r,to):o.delete(to));refresh();}
@@ -3091,7 +3127,131 @@ const Umriss=(()=>{
     const n=1/(sc*D.W/(turned()?imgH:imgW)*.0254/72);
     return[20,25,50,75,100,200,250,500].filter(s=>Math.abs(n/s-1)<.015).map(s=>({n:s,scale:sc*n/s}))[0]||null;
   }
-  return{fromPage,restore,copyFrom,clear,at,paperScale,ready:()=>!!D,_data:()=>D};
+  return{fromPage,restore,copyFrom,clear,at,paperScale,extract,db,ready:()=>!!D,_data:()=>D};
+})();
+
+// ── MASSSTAB AUS DER MASSKETTE ─────────────────────────────
+// Sucht im PDF nach Maßketten und schlägt eine lange Strecke als Referenzmaß vor. Steht die Zahl als
+// Text im PDF, muss sie nur bestätigt werden, sonst wählt der Nutzer das passende Maß. Danach läuft
+// alles wie beim Setzen von Hand (refPts, closeRef). Scans und Fotos haben keine Linien: dort von Hand.
+const Kette=(()=>{
+  const $=id=>document.getElementById(id);
+  let K={grundriss:null,schnitt:null},on=false,cur=null,warn=null,flip=null,edit=false;
+  // ── Maßketten: gerade Linien mit Schrägstrichen, dazu die Zahl in der Mitte ──
+  const STD=[20,25,50,75,100,200,250,500],MM=72/25.4;
+  function search(D){
+    const s=D.s,N=D.w.length,near=(m,k,v)=>{(m.get(k)||m.set(k,[]).get(k)).push(v);};
+    // Schrägstriche; zwei Hälften, die sich auf der Linie treffen, zählen als einer
+    const ends=new Map(),dg=[];
+    for(let i=0;i<N;i++){
+      const x1=s[4*i],y1=s[4*i+1],x2=s[4*i+2],y2=s[4*i+3],dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy);
+      if(l<1.5||l>25||Math.abs(dx)<.42*l||Math.abs(dy)<.42*l)continue;
+      const g=dx*dy>0?1:-1;dg.push([(x1+x2)/2,(y1+y2)/2,l,g]);
+      for(const [x,y,ox,oy] of [[x1,y1,x2,y2],[x2,y2,x1,y1]])near(ends,Math.round(x*5)+','+Math.round(y*5),[x,y,ox-x,oy-y,l,g]);
+    }
+    for(const e of ends.values())if(e.length>1&&e.length<9)for(let i=0;i<e.length;i++)for(let j=i+1;j<e.length;j++){const a=e[i],b=e[j];
+      if(a[5]===b[5]&&Math.abs(a[4]-b[4])<.15*a[4]&&a[2]*b[2]<0&&Math.abs(a[2]*b[3]-a[3]*b[2])<.1*a[4]*b[4])dg.push([a[0],a[1],a[4]+b[4],a[5]]);}
+    const out=[];
+    for(const ax of [0,1]){ // 0 waagerecht, 1 senkrecht (im Blatt)
+      const T=new Map(),G=new Map();
+      dg.forEach(d=>near(T,Math.round(d[1-ax]*2),[d[ax],d[1-ax],d[2],d[3]]));
+      for(let i=0;i<N;i++){const a=s[4*i+ax],b=s[4*i+2+ax],c=s[4*i+1-ax],e=s[4*i+3-ax];if(Math.abs(c-e)>.15||Math.abs(a-b)<3)continue;near(G,Math.round((c+e)*2),[Math.min(a,b),Math.max(a,b),(c+e)/2]);}
+      const L=[];for(const g of G.values()){g.sort((x,y)=>x[0]-y[0]);let o=null;for(const z of g){if(o&&z[0]<=o[1]+1.5)o[1]=Math.max(o[1],z[1]);else L.push(o=[...z]);}}
+      for(const [lo,hi,c] of L){
+        if(hi-lo<20)continue;const k=Math.round(c*2);let t=[];
+        for(const d of [-1,0,1])(T.get(k+d)||[]).forEach(q=>{if(Math.abs(q[1]-c)<.6&&q[0]>lo-4&&q[0]<hi+4)t.push(q);});
+        if(t.length<2)continue;
+        // Schraffuren aussortieren: Striche einer Kette sind gleich lang und gleich geneigt
+        let best=[];for(const q of t){const z=t.filter(p=>p[3]===q[3]&&Math.abs(p[2]-q[2])<.12*q[2]);if(z.length>best.length)best=z;}
+        t=best.map(q=>q[0]).sort((x,y)=>x-y).filter((x,i,a)=>!i||x-a[i-1]>1);
+        for(let i=1;i<t.length;i++)if(t[i]-t[i-1]>10*MM)out.push({ax,c,a:t[i-1],b:t[i],n:t.length,all:t[t.length-1]-t[0],v:null});
+      }
+    }
+    out.sort((x,y)=>(y.b-y.a)-(x.b-x.a));
+    const seg=[];for(const q of out)if(!seg.some(o=>o.ax===q.ax&&Math.abs(o.c-q.c)<1.5&&Math.abs(o.a-q.a)<1.5&&Math.abs(o.b-q.b)<1.5)&&seg.length<400)seg.push(q);
+    // Zahl in der Mitte der Strecke, „7,00“ in Metern oder „88“ in Zentimetern
+    const num=D.t.map(x=>{const m=/^(\d{1,2}[.,]\d{2,3}|\d{2,3})$/.exec(x.s);return m&&{x:x.x,y:x.y,v:/[.,]/.test(x.s)?parseFloat(x.s.replace(',','.')):+x.s/100};}).filter(Boolean),hist=[];
+    seg.forEach(q=>{let bd=Infinity;num.forEach(t=>{const u=q.ax?t.y:t.x,w=Math.abs((q.ax?t.x:t.y)-q.c),d=Math.abs(u-(q.a+q.b)/2);if(w>5*MM||d>2.5*MM||d+w>bd)return;bd=d+w;q.v=t.v;});
+      if(q.v)hist.push(q.v/(q.b-q.a)*72/.0254);});
+    // Maßstab, auf den sich die meisten Zahlen einigen (auch ungewöhnliche bei verkleinertem Druck)
+    let sc=null,cnt=0;hist.forEach(h=>{const z=hist.filter(x=>Math.abs(x/h-1)<.012);if(z.length>cnt){cnt=z.length;z.sort((a,b)=>a-b);sc=z[z.length>>1];}});
+    if(cnt<4||cnt<hist.length*.4)sc=null;else sc=STD.find(n=>Math.abs(sc/n-1)<.012)||sc;
+    seg.forEach(q=>{const l=q.b-q.a;q.ok=!!(sc&&q.v&&Math.abs(q.v/(l*.0254/72)/sc-1)<.012);if(q.v&&!q.ok&&!STD.some(n=>Math.abs(q.v/(l*.0254/72)/n-1)<.007))q.v=null; // andere Zeichnung auf dem Blatt mit eigenem Maßstab
+      // Maßketten am Haus liegen gestapelt; einzelne lange Linien gehören meist zum Grundstück
+      q.st=seg.filter(o=>o!==q&&o.ax===q.ax&&Math.abs(o.c-q.c)<18*MM&&Math.abs(o.c-q.c)>2&&Math.min(o.b,q.b)-Math.max(o.a,q.a)>.1*l).length;});
+    const rank=q=>(q.ok?1e6:q.st>=2?1e5:0)+(q.b-q.a);
+    return{W:D.W,H:D.H,sc,seg:seg.sort((a,b)=>rank(b)-rank(a)).slice(0,120).map(q=>({ax:q.ax,c:q.c,a:q.a,b:q.b,v:q.v}))};
+  }
+  const key=(id,v)=>id+'|kette|'+v,store=(id,v)=>Umriss.db('readwrite',o=>K[v]?o.put(K[v],key(id,v)):o.delete(key(id,v)));
+  const seg=()=>K[viewMode]?K[viewMode].seg:[],plan=()=>viewMode==='schnitt'?schnittImg:img;
+  function toWorld(ax,c,p){
+    const k=K[viewMode],f=getFrameForView(viewMode),a=(ax?c:p)/k.W,b=(ax?p:c)/k.H,r=getCurrentRotation(),[u,v]=r===90?[1-b,a]:r===180?[1-a,1-b]:r===270?[b,1-a]:[a,b];
+    return{x:f.x+u*f.w,y:f.y+v*f.h};
+  }
+  const ends=q=>[toWorld(q.ax,q.c,q.a),toWorld(q.ax,q.c,q.b)],paper=q=>(q.b-q.a)*.0254/72; // Meter auf dem Papier
+  function take(D,v,id){ // Linien einer frisch geladenen Seite auswerten
+    if(!currentFloor||currentFloor.id!==id||(D&&D.page!==(v==='schnitt'?schnittPage:grundrissPage)))return; // inzwischen weitergeblättert
+    let r=null;try{r=D&&D.w.length>=20?search(D):null;}catch(e){console.warn('Maßketten nicht lesbar',e);}
+    if(on&&v===viewMode)end();K[v]=r&&r.seg.length?r:null;store(id,v);if(v===viewMode)offer();
+  }
+  function clear(v){if(v===viewMode){end();if(!scale){refPts=[];refConfirmed=false;}} // Punkte vom vorigen Plan
+    K[v]=null;if(currentFloor)store(currentFloor.id,v);}
+  async function restore(id){
+    if(on){end();tool='select';}K={grundriss:null,schnitt:null};
+    for(const v of ['grundriss','schnitt']){const r=await Umriss.db('readonly',o=>o.get(key(id,v)));if(!currentFloor||currentFloor.id!==id)return;K[v]=r;}
+  }
+  async function copyFrom(id,v){const to=currentFloor.id,r=await Umriss.db('readonly',o=>o.get(key(id,v)));if(!currentFloor||currentFloor.id!==to)return;K[v]=r;store(to,v);if(v===viewMode)offer();}
+  // Vorschlag zeigen, wenn der Maßstab fehlt und noch nichts von Hand gesetzt ist
+  function offer(){
+    if(on||scale||refPts.length||!plan()||!seg().length||schnittDrawMode||$('app-screen').style.display==='none')return;
+    cur=seg()[0];on=true;if(tool!=='ref')setTool('ref');pick(cur);$('sb-scroll').scrollTop=0;
+  }
+  function pick(q){cur=q;warn=null;edit=false;flip=null;refConfirmed=false;place();render();updStatus();draw();}
+  function next(){const l=seg();pick(l[(l.indexOf(cur)+1)%Math.min(l.length,12)]);}
+  function place(){if(on&&cur)refPts=ends(cur);}
+  function end(keep){if(!on)return;on=false;cur=null;if(!keep)refPts=[];render();}
+  function manual(){end();updStatus();draw();}
+  function tap(x,y){ // andere Strecke der Maßketten antippen
+    let b=null,bd=26/zoom;seg().forEach(q=>{const [p,o]=ends(q),d=projSeg(x,y,p,o).d+(q===cur?3/zoom:0);if(d<bd){bd=d;b=q;}});if(b&&b!==cur)pick(b);
+  }
+  function apply(v,sure){
+    v=typeof v==='number'?v:parseFloat(String(v).replace(',','.'));if(!(v>0)||!cur)return;
+    const n=v/paper(cur),std=STD.some(s=>Math.abs(n/s-1)<.015),same=K[viewMode].sc&&Math.abs(n/K[viewMode].sc-1)<.015;
+    if(!std&&!same&&!sure){warn={v,n:Math.round(n)};edit=true;render();return;}
+    end(true);$('r-len').value=v;closeRef(true);
+  }
+  function drawAll(){ // wählbare Strecken dünn, die vorgeschlagene kräftig
+    if(!on)return;ctx.lineCap='butt';
+    seg().forEach(q=>{const [a,b]=ends(q),l=Math.hypot(b.x-a.x,b.y-a.y);if(q===cur||l*zoom<24)return;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='rgba(176,116,10,.45)';ctx.lineWidth=3/zoom;ctx.stroke();});
+    const [a,b]=ends(cur);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='rgba(176,116,10,.35)';ctx.lineWidth=14/zoom;ctx.stroke();
+  }
+  function loupe(){ // Ausschnitt mit der Zahl, waagerecht gedreht
+    const c=$('kette-cv'),im=plan();if(!c||!im||!cur)return;const w=c.clientWidth,h=c.clientHeight,dp=Math.min(2,devicePixelRatio||1);if(!w)return;c.width=w*dp;c.height=h*dp;
+    const g=c.getContext('2d',{willReadFrequently:true}),k=K[viewMode],R=getCurrentRotation(),up=cur.ax?(R===0||R===90?90:270):(R===90||R===180?180:0),z=w*dp/(36*MM),m=(cur.a+cur.b)/2;
+    const show=turn=>{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.translate(c.width/2,c.height/2);g.rotate((up+(turn?180:0))*Math.PI/180);g.scale(z,z);g.translate(-(cur.ax?cur.c:m),-(cur.ax?m:cur.c));
+      g.imageSmoothingQuality='high';g.drawImage(im,0,0,k.W,k.H);};
+    show(flip);if(flip!==null)return;
+    // Maßzahlen stehen über der Linie: Ist darunter mehr gezeichnet, steht der Plan auf dem Kopf
+    const ink=y=>{const d=g.getImageData(c.width/2-5*MM*z,c.height/2+y*MM*z,10*MM*z,2.2*MM*z).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]<380)n++;return n;};
+    flip=false;try{if(ink(.4)>ink(-2.6)*1.3)show(flip=true);}catch(e){}
+  }
+  function render(){
+    const b=$('kette');if(!on||!cur){b.style.display='none';b.textContent='';return;}
+    const l=paper(cur),sc=K[viewMode].sc,v=cur.v,known=v&&!edit;let h=`<canvas id="kette-cv" onclick="Kette.turn()" role="img" aria-label="Ausschnitt der markierten Maßkette"></canvas>`;
+    if(known)h+=`<div class="rn"><span>Steht hier ${zf(v)} m?</span></div>
+      <div class="add-row"><button class="go" onclick="Kette.apply(${v})">Ja, übernehmen</button><button onclick="Kette.edit()">Anderes Maß</button></div>
+      <div class="rs">Die Strecke ist im Plan markiert. Das ergibt den Maßstab 1:${Math.round(STD.find(n=>Math.abs(v/l/n-1)<.012)||v/l)}.</div>`;
+    else{
+      h+=`<div class="rn"><span>Welches Maß steht hier?</span></div>
+      <div class="add-row">${(sc?[sc]:[50,100,200]).map(n=>`<button onclick="Kette.apply(${(l*n).toFixed(3)})"><b>${zf(l*n)} m</b> 1:${Math.round(n)}</button>`).join('')}</div>
+      <div class="rs">Die Strecke ist im Plan markiert. Steht die Zahl auf dem Kopf, das Bild antippen.</div>
+      <form class="dz" onsubmit="Kette.apply(document.getElementById('kette-in').value);return false"><span>Anderes Maß</span><input id="kette-in" inputmode="decimal" autocomplete="off" aria-label="Maß in Metern" value="${warn?zf(warn.v):''}"><span>m</span><button class="edit-btn">OK</button></form>`;
+      if(warn)h+=`<div class="rs warn-c">${zf(warn.v)} m ergäbe 1:${warn.n}, das ist kein üblicher Maßstab. Bitte die Zahl prüfen. Bei einem verkleinert gedruckten Plan kann es stimmen.</div><div class="add-row"><button onclick="Kette.apply(${warn.v},true)">Trotzdem übernehmen</button></div>`;
+    }
+    h+=`<div class="add-row alt"><button onclick="Kette.next()">Andere Strecke</button><button onclick="Kette.manual()">Selbst zwei Punkte setzen</button></div>`;
+    b.innerHTML=h;b.style.display='';loupe();
+  }
+  return{take,clear,restore,copyFrom,offer,next,place,end,manual,tap,apply,draw:drawAll,render,turn(){flip=!flip;loupe();},edit(){edit=true;render();$('kette-in').focus();},get on(){return on;},_k:()=>K};
 })();
 function updAutoButton(){
   const b=document.getElementById('btn-auto');if(!b)return;
@@ -3122,7 +3282,7 @@ function autoTap(x,y){
 function autoNext(){if(!autoRes)return;autoIdx=(autoIdx+1)%autoRes.length;autoShow();}
 
 // ── PDF LOAD ──────────────────────────────────────────────
-function handleDrop(e){e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')loadPDF(f);}
+function handleDrop(e){e.preventDefault();if(Modell.on)return;const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')loadPDF(f);}
 function loadFile(inp){
   if(!inp.files[0])return;
   const file=inp.files[0];
@@ -3159,6 +3319,7 @@ function loadFile(inp){
         }
         await savePlanSnapshot(dataUrl,isSchnitt,pageNum);
         updPageNav();draw();updToolbarLockState();updStatus();updSidebar();
+        Kette.copyFrom(src.id,isSchnitt?'schnitt':'grundriss');
       };
       i.src=dataUrl;
       return;
@@ -3218,6 +3379,7 @@ async function restoreSavedPlans(){
 async function showPage(pageNum,isSchnitt=false){
   // isSchnitt determined by current viewMode if not specified
   isSchnitt = isSchnitt || viewMode==='schnitt';
+  Kette.clear(isSchnitt?'schnitt':'grundriss');
   const dataUrl=await loadPageImage(pageNum);
   const i=new Image();
   await new Promise(res=>{i.onload=res;i.src=dataUrl;});
@@ -3229,6 +3391,7 @@ async function showPage(pageNum,isSchnitt=false){
   if(isSchnitt){
     schnittImg=i;schnittW=srcW*ratio;schnittH=srcH*ratio;
     schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+    if(pdfDoc){const id=currentFloor&&currentFloor.id;pdfDoc.getPage(pageNum).then(g=>Umriss.extract(g,pageNum)).then(d=>{if(pdfDoc)Kette.take(d,'schnitt',id);}).catch(e=>console.warn('Schnitt nicht lesbar',e));}
     await savePlanSnapshot(dataUrl,true,pageNum);
   } else {
     img=i;imgW=srcW*ratio;imgH=srcH*ratio;
@@ -3293,6 +3456,7 @@ async function loadPDF(file){
       await showPage(viewMode==='schnitt'?schnittPage:grundrissPage,viewMode==='schnitt');
     } else {
       // Image file
+      Kette.clear(viewMode==='schnitt'?'schnitt':'grundriss');
       pdfDoc=null;totalPages=1;pageImages={};
       const reader=new FileReader();
       reader.onload=async e=>{
@@ -3330,6 +3494,7 @@ async function loadPDF(file){
 }
 
 function setView(v){
+  Modell.close();Kette.end();
   viewMode=v;
   // Switch active scale and restore ref pts
   if(v==='schnitt'){
@@ -3390,6 +3555,7 @@ function setView(v){
   if(_sepRaum)_sepRaum.style.display=showRaum?'':'none';
   if(_lblRaum)_lblRaum.style.display=showRaum?'':'none';
   draw();updStatus();updSidebar();syncDebugState();updToolbarLockState();
+  Kette.offer();
 }
 
 function startSchnittDraw(){
@@ -3425,12 +3591,12 @@ async function deletePlan(){
   if(isSchnitt){
     schnittImg=null;schnittX=0;schnittY=0;schnittW=0;schnittH=0;
     schnittPts=[];schnittClosed=false;schnittDrawMode=false;scaleSchnitt=null;
-    clearPlanCache(true);
+    clearPlanCache(true);Kette.clear('schnitt');
   } else {
     img=null;imgX=0;imgY=0;imgW=0;imgH=0; // globale Canvas-Variable nullen
     grundrissImg=null;grundrissX=0;grundrissY=0;grundrissW=0;grundrissH=0;
     rooms=[];selRoom=null;curPts=[];scaleGrundriss=null;refPts=[];refConfirmed=false;
-    clearPlanCache(false);Umriss.clear();
+    clearPlanCache(false);Umriss.clear();Kette.clear('grundriss');
   }
   document.getElementById('drop-hint').style.display='';
   updStatus();updSidebar();updToolbarLockState();draw();scheduleSave();
@@ -3536,7 +3702,7 @@ async function rotatePlan(){
   }
   await saveFloorState();
   scheduleSave();
-  draw();
+  draw();Kette.render();
 }
 
 // ── SWIPE TO DELETE in sidebar ────────────────────────────
@@ -4102,7 +4268,7 @@ const Intro=(()=>{
     {h:'Projekt anlegen, Aufmaß wählen',p:'Ein Projekt je Auftrag. Darin legst du an, was du brauchst: Geschoss mit Grundriss, freie Skizze oder Fassade.',d:5.5,
      s:show(tile(22,'M4 5h26v24H4zM4 17h11M20 17h10M17 5v7M17 22v7','Geschoss'),.3,.4,'up')+show(tile(74,'M17 29H5V6h20v7M14 25l1.200-5L26 9.200a2.300 2.300 0 0 1 3.500 3.500L18.800 23.600z','Freie Skizze'),.7,.4,'up')+show(tile(126,'M5 30V14L17 4l12 10v16zM10 16h5v5h-5zM19 16h5v5h-5zM14.500 30v-5h5v5','Fassade'),1.1,.4,'up')
       +[22,74,126].map((y,i)=>`<rect x="78" y="${y}" width="164" height="42" rx="7" fill="none" ${G} data-a="blink" data-t="${2+i},.9"/>`).join('')},
-    {h:'Geschoss: mit Grundriss',p:'Plan laden und an einer bekannten Strecke den Maßstab setzen. Dann die Ecken der Räume antippen, die Flächen rechnet measup.',d:7.5,
+    {h:'Geschoss: mit Grundriss',p:'Plan laden und ein Maß aus der Maßkette bestätigen, damit steht der Maßstab. Dann die Ecken der Räume antippen, die Flächen rechnet measup.',d:7.5,
      s:show('<rect x="52" y="20" width="216" height="160" rx="3" fill="#fff" stroke="#d9dcdf"/><path d="M76 44H244V152H76ZM160 44V88M160 112V152" fill="none" stroke="#8d979f" stroke-width="5"/>',.2,.5,'up')
       +tap(76,166,1.1)+tap(244,166,1.6)+draw('M76 166H244',1.7,.6,'stroke="#1a7a3a" stroke-width="2"')+show(pill(160,166,'8,00 m'),2.3)
       +tap(79,47,3.1)+tap(157,47,3.6)+tap(157,149,4.1)+tap(79,149,4.6)+draw('M79 47H157V149H79Z',3.2,1.9,G)
@@ -5046,8 +5212,8 @@ const MODKEY=KEY+'-ansicht';let mode=null;
 try{mode=localStorage.getItem(MODKEY);}catch(e){}
 const small=()=>innerWidth<=820;
 const curMode=()=>{const m=mode||(small()?'skizze':'beide');return small()&&m==='beide'?'skizze':m;};
-function init3d(){
-  const gl=$('gl').getContext('webgl',{antialias:true,alpha:false});if(!gl)return null;
+function init3d(cv){
+  const gl=cv.getContext('webgl',{antialias:true,alpha:false});if(!gl)return null;
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;},p=gl.createProgram();
   gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec4 c;uniform mat4 m;varying vec4 v;void main(){v=c;gl_Position=m*vec4(p,1.);}'));
   gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec4 v;void main(){gl_FragColor=v;}'));
@@ -5074,13 +5240,14 @@ function placed(r,e,l,sg){
     let s=o.pos!=null&&o.n===1?(sg>0?o.pos:l-o.pos-b):l*(z+1)/(all.length+1)-b/2;
     s=Math.max(0,Math.min(l-b,s));return{o,s,e:s+b};});
 }
-function build3d(r,hot){
+function build3d(r,hot,cut){ // cut: Wände in dieser Höhe abschneiden, ohne Dach
   // Fehlende Angaben werden nur für die Ansicht angenommen und im Bild genannt.
   const guess=[],v={...r,edges:r.edges.map(e=>({...e,slope:e.slope&&{...e.slope}}))};
   if(!r.height){v.height=2.5;guess.push('Höhe 2,50 m');}
   let sg0=false;if(r.hasSlope)v.edges.forEach(e=>{const s=e.slope;if(!s)return;if(s.knie==null){s.knie=Math.min(1,v.height/2);sg0=true;}if(!s.val){s.mode='deg';s.val=45;sg0=true;}});
   if(sg0)guess.push('Verlauf der Schräge');
-  const c=compute(v),P=c.P,n=P.length,H=v.height,sg=Math.sign(signed(P))||1;
+  const c=compute(v);if(cut){c.tops=c.tops.map(t=>cutTops(t,cut));c.strips=[];c.sl=[];}
+  const P=c.P,n=P.length,H=v.height,sg=Math.sign(signed(P))||1;
   const xs=P.map(p=>p.x),ys=P.map(p=>p.y),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
   const W=(p,h)=>[p.x-cx,h,p.y-cy],rgb=(a,k=1,al=1)=>[a[0]*k,a[1]*k,a[2]*k,al];
   const S3={c,H,guess,walls:[],floor:[],roof:[],roofL:[],rad:Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),H)/2};
@@ -5119,15 +5286,26 @@ function build3d(r,hot){
       const K=[p(m-hw,s.d/2-hh),p(m+hw,s.d/2-hh),p(m+hw,s.d/2+hh),p(m-hw,s.d/2+hh)];quad(S3.roof,...K,[.55,.75,.88,.85]);K.forEach((x,j)=>S3.roofL.push(x,K[(j+1)%4]));});});
   return S3;
 }
+const cutTops=(t,h)=>t.flatMap(([u,a],i)=>{const o=[[u,Math.min(a,h)]],q=t[i+1];if(q&&(a-h)*(q[1]-h)<0)o.push([u+(q[0]-u)*(h-a)/(q[1]-a),h]);return o;});
+// Ein Raum aus fertigen Eckpunkten in Metern (Grundriss), mit Schrägen je Wand, Mittelpunkt o
+function room3d(P,H,slopes,o,cut){
+  const S3=build3d({verts:P.map((p,i)=>({id:'v'+i,x:p.x,y:p.y})),edges:P.map((_,i)=>({id:'g'+i,len:null,ort:null,slope:slopes[i]||null})),diags:[],openings:[],height:H,hasSlope:Object.keys(slopes).length>0},-1,cut);
+  const m=k=>{const a=P.map(p=>p[k]);return(Math.min(...a)+Math.max(...a))/2;},dx=m('x')-o.x,dz=m('y')-o.y,mv=q=>[q[0]+dx,q[1],q[2]+dz],mvc=v=>[mv(v[0]),v[1]];
+  S3.floor=S3.floor.map(mvc);S3.roof=S3.roof.map(mvc);S3.roofL=S3.roofL.map(mv);
+  S3.walls.forEach(w=>{w.fill=w.fill.map(mvc);w.line=w.line.map(mv);w.mid=mv(w.mid);w.foot=mv(w.foot);});
+  return S3;
+}
+function hitTri(E,d,a,b,c){ // Abstand entlang des Strahls oder null
+  const s=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],x=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],o=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2];
+  const u=s(b,a),v=s(c,a),h=x(d,v),k=o(u,h);if(Math.abs(k)<1e-12)return null;const w=s(E,a),m=o(w,h)/k,g=x(w,u),n=o(d,g)/k,t=o(v,g)/k;
+  return m>=-1e-6&&n>=-1e-6&&m+n<=1+1e-6&&t>0?t:null;
+}
 function draw3d(r,hot){if(r)scene=r.fas?build3dFas(r,hot):build3d(r,hot);paint3d();}
-function paint3d(){
-  const cv=$('gl'),w=cv.clientWidth,h=cv.clientHeight;if(!scene||!w||!h)return;
-  if(!G3)G3=init3d();
-  if(!G3){$('cap').textContent='Die 3D-Ansicht wird von diesem Browser nicht unterstützt.';return;}
-  const{gl,m}=G3,dp=Math.min(2,devicePixelRatio||1),S3=scene;
+function gl3(G,cv,cam,S3){ // zeichnet die Szene und gibt die Abbildung Raum -> Bildpunkt zurück
+  const{gl,m}=G,w=cv.clientWidth,h=cv.clientHeight,dp=Math.min(2,devicePixelRatio||1);
   if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){cv.width=Math.round(w*dp);cv.height=Math.round(h*dp);}
   const t=Math.tan(.17),asp=w/h,D=S3.rad/Math.sin(Math.atan(t*Math.min(1,asp)))*1.06/cam.zoom,cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
-  const f=[-sy*cp,-sp,-cy*cp],R3=[cy,0,-sy],U=[R3[1]*f[2]-R3[2]*f[1],R3[2]*f[0]-R3[0]*f[2],R3[0]*f[1]-R3[1]*f[0]],E=[-f[0]*D,S3.H/2-f[1]*D,-f[2]*D];
+  const f=[-sy*cp,-sp,-cy*cp],R3=[cy,0,-sy],U=[R3[1]*f[2]-R3[2]*f[1],R3[2]*f[0]-R3[0]*f[2],R3[0]*f[1]-R3[1]*f[0]],o=cam.o||[0,0,0],E=[o[0]-f[0]*D,o[1]+S3.H/2-f[1]*D,o[2]-f[2]*D];
   const N=D*.02,F=D+S3.rad*4,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],q=(F+N)/(F-N),fx=1/(t*asp),fy=1/t;
   const rows=[[R3[0]*fx,R3[1]*fx,R3[2]*fx,-dot(R3,E)*fx],[U[0]*fy,U[1]*fy,U[2]*fy,-dot(U,E)*fy],[f[0]*q,f[1]*q,f[2]*q,-dot(f,E)*q-2*F*N/(F-N)],[f[0],f[1],f[2],-dot(f,E)]];
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.925,.935,.945,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -5145,7 +5323,14 @@ function paint3d(){
   put(off.flatMap(x=>x.fill.map(([p,c])=>[p,[c[0],c[1],c[2],c[2]<.6?.45:.16]])),gl.TRIANGLES);put(ink(off.flatMap(x=>x.line),.45),gl.LINES);
   gl.depthMask(true);
   const pr=p=>{const z=rows.map(o=>o[0]*p[0]+o[1]*p[1]+o[2]*p[2]+o[3]);return{x:(z[0]/z[3]+1)*w/2,y:(1-z[1]/z[3])*h/2};};
-  S3.E=E;S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
+  S3.E=E;S3.pan=(dx,dy)=>{const k=2*t*D/h;cam.o=o.map((v,i)=>Math.max(-S3.rad,Math.min(S3.rad,v-R3[i]*dx*k+U[i]*dy*k)));};S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
+  return pr;
+}
+function paint3d(){
+  const cv=$('gl'),w=cv.clientWidth,h=cv.clientHeight;if(!scene||!w||!h)return;
+  if(!G3)G3=init3d($('gl'));
+  if(!G3){$('cap').textContent='Die 3D-Ansicht wird von diesem Browser nicht unterstützt.';return;}
+  const S3=scene,pr=gl3(G3,cv,cam,S3),E=S3.E;
   const r=R(),done=(S3.plus||[]).map(x=>pr(x.p)); // unter den Plus-Knöpfen keine Beschriftung
   $('lab3').innerHTML=[...(S3.tags||S3.walls)].filter(x=>!x.n||(E[0]-x.p[0])*x.n[0]+(E[2]-x.p[2])*x.n[1]>0).sort((a,b)=>b.l-a.l).map(x=>{const k=x.txt||S3.c.known[x.i],p=pr(x.p||(x.front?x.mid:x.foot)),s=x.txt?esc(x.txt):letter(x.i)+' '+(k?fmt(x.l):'?');
     const hit=done.some(d=>Math.abs(d.x-p.x)<58&&Math.abs(d.y-p.y)<22);if(done.some(d=>Math.abs(d.x-p.x)<40&&Math.abs(d.y-p.y)<18))return'';done.push(p);
@@ -5154,28 +5339,35 @@ function paint3d(){
     +(S3.close?'<button class="main close" data-do="closeHouse">Haus schließen</button>':'');
   $('cap').textContent=(S3.guess.length?'Angenommen: '+S3.guess.join(', ')+'. ':'')+(S3.c.areaKnown?'':'Proportionen noch aus der Skizze.');
 }
-const pos3=ev=>{const q=$('gl').getBoundingClientRect();return{x:ev.clientX-q.left,y:ev.clientY-q.top};};
-const gc=$('gl'),fing=new Map();let tap3=null;
+// Drehen mit einem Finger, Zoomen mit zweien, Antippen meldet die Stelle. Auch für das Geschoss-Modell.
+function orbit(gc,cam,paint,tap,pan){ // pan: zwei Finger oder rechte Maustaste verschieben
+const pos3=ev=>{const q=gc.getBoundingClientRect();return{x:ev.clientX-q.left,y:ev.clientY-q.top};};
+const fing=new Map();let tap3=null;
 gc.addEventListener('pointerdown',ev=>{try{gc.setPointerCapture(ev.pointerId);}catch(e){}fing.set(ev.pointerId,pos3(ev));tap3=fing.size===1?pos3(ev):null;});
 gc.addEventListener('pointermove',ev=>{
   const o=fing.get(ev.pointerId);if(!o)return;const p=pos3(ev);
   if(tap3&&dist(p,tap3)<8)return;tap3=null;
-  if(fing.size===1){cam.yaw-=(p.x-o.x)*.009;cam.pitch=Math.max(.1,Math.min(1.5,cam.pitch+(p.y-o.y)*.009));}
-  else{const z=[...fing].find(x=>x[0]!==ev.pointerId)[1],d0=dist(o,z),d1=dist(p,z);if(d0>10)zoom3(d1/d0);}
-  fing.set(ev.pointerId,p);paint3d();
+  if(pan&&ev.buttons===2)pan(p.x-o.x,p.y-o.y);
+  else if(fing.size===1){cam.yaw-=(p.x-o.x)*.009;cam.pitch=Math.max(.1,Math.min(1.5,cam.pitch+(p.y-o.y)*.009));}
+  else{const z=[...fing].find(x=>x[0]!==ev.pointerId)[1],d0=dist(o,z),d1=dist(p,z);if(d0>10)zoom3(d1/d0);if(pan)pan((p.x-o.x)/2,(p.y-o.y)/2);}
+  fing.set(ev.pointerId,p);paint();
 });
 const zoom3=k=>cam.zoom=Math.max(.5,Math.min(5,cam.zoom*k));
 gc.addEventListener('pointerup',ev=>{
-  fing.delete(ev.pointerId);if(!tap3||!scene||!scene.ray)return;tap3=null;
+  fing.delete(ev.pointerId);if(!tap3)return;tap3=null;tap(pos3(ev));
+});
+gc.addEventListener('pointercancel',ev=>{fing.delete(ev.pointerId);tap3=null;});
+gc.addEventListener('wheel',ev=>{ev.preventDefault();zoom3(Math.exp(-ev.deltaY*.0015));paint();},{passive:false});
+gc.addEventListener('keydown',ev=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[ev.key];if(k){ev.preventDefault();cam.yaw+=k[0];cam.pitch=Math.max(.1,Math.min(1.5,cam.pitch+k[1]));}else if(ev.key==='+')zoom3(1.15);else if(ev.key==='-')zoom3(1/1.15);else return;paint();});
+}
+const gc=$('gl');
+orbit(gc,cam,paint3d,q3=>{
   // Antippen wählt die vorderste sichtbare Wand
-  const q3=pos3(ev),d=scene.ray(q3.x,q3.y),E=scene.E;if(scene.hits){tapHaus(d,E);$('panel').scrollTop=0;requestRender();return;}let best=null,bt=Infinity;
+  if(!scene||!scene.ray)return;const d=scene.ray(q3.x,q3.y),E=scene.E;if(scene.hits){tapHaus(d,E);$('panel').scrollTop=0;requestRender();return;}let best=null,bt=Infinity;
   scene.walls.filter(x=>x.front).forEach(x=>{const k=d[0]*x.nx+d[2]*x.ny;if(Math.abs(k)<1e-9)return;const t=((x.mid[0]-E[0])*x.nx+(x.mid[2]-E[2])*x.ny)/k,p=[0,1,2].map(i=>E[i]+d[i]*t);
     const s=((p[0]-x.mid[0])*(x.b.x-x.a.x)+(p[2]-x.mid[2])*(x.b.y-x.a.y))/x.l;if(t>0&&t<bt&&Math.abs(s)<=x.l/2&&p[1]>=0&&p[1]<=scene.H){bt=t;best=x;}});
   sel=best?R().edges[best.i].id:null;$('panel').scrollTop=0;requestRender();
 });
-gc.addEventListener('pointercancel',ev=>{fing.delete(ev.pointerId);tap3=null;});
-gc.addEventListener('wheel',ev=>{ev.preventDefault();zoom3(Math.exp(-ev.deltaY*.0015));paint3d();},{passive:false});
-gc.addEventListener('keydown',ev=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[ev.key];if(k){ev.preventDefault();cam.yaw+=k[0];cam.pitch=Math.max(.1,Math.min(1.5,cam.pitch+k[1]));}else if(ev.key==='+')zoom3(1.15);else if(ev.key==='-')zoom3(1/1.15);else return;paint3d();});
 gc.addEventListener('webglcontextlost',ev=>{ev.preventDefault();G3=null;});
 gc.addEventListener('webglcontextrestored',()=>paint3d());
 
@@ -5272,7 +5464,89 @@ function exportRooms(f){
 }
 const count=f=>{const d=docOf(f);return d?d.rooms.filter(r=>r.verts.length>2).length:0;};
 window.addEventListener('pagehide',()=>{if(floor&&state!=='ok')push();});
-return{open,exportRooms,count};
+return{open,exportRooms,count,D3:{init:init3d,paint:gl3,room:room3d,orbit,hit:hitTri}};
+})();
+
+// ── 3D-Ansicht des Geschosses ──────────────────────────────
+// Setzt die im Grundriss eingezeichneten Räume lagerichtig zu einem Modell zusammen. Nur Ansicht:
+// Die Flächen kommen weiter aus roomStats. Zeichner und Fingerbedienung stammen aus dem Modul Skizze.
+const Modell=(()=>{
+const $=id=>document.getElementById(id),V=Skizze.D3,START={yaw:-.35,pitch:.95,zoom:1,o:null};
+const cam={...START},CUT=1.2;let on=false,low=false,G=null,S3=null,list=[];
+const can=()=>!!scaleGrundriss&&rooms.some(rm=>(rm.points||[]).length>=3);
+const dach=()=>{const d=currentFloor&&currentFloor.dach_config;return d&&d.aktiv?d:null;};
+// Punkt möglichst weit innen im Raum, dort steht der Name (auch bei L-Räumen)
+function inner(P){
+  const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;let best=P[0],bd=-1;
+  for(let i=1;i<16;i++)for(let j=1;j<16;j++){const x=x0+w*i/16,y=y0+h*j/16;if(!ptInPoly(x,y,P))continue;
+    const d=Math.min(...P.map((a,k)=>projSeg(x,y,a,P[(k+1)%P.length]).d));if(d>bd+1e-6){bd=d;best={x,y};}}
+  return best;
+}
+function build(){
+  const dc=dach(),k=scaleGrundriss,num=(v,d)=>Number.isFinite(v)&&v>0?v:d;
+  // Dieselben Werte wie in roomStats: Höhe aus dem Schnitt, Neigung je markierter Traufseite
+  const knie=dc&&num(dc.kniestockH,1.2),hDach=dc&&num(dc.deckeH,num(dc.firstH,2.5)),neig=dc&&num(dc.neigung,38);
+  list=rooms.map((rm,i)=>({rm,i})).filter(x=>(x.rm.points||[]).length>=3&&polyArea(x.rm.points)>1).map(({rm,i})=>{
+    const P=rm.points.map(p=>({x:p.x/k,y:p.y/k})),slopes={};
+    if(dc)(rm.traufKanten||[]).forEach(e=>{const s=(rm.traufSeiten||{})[e];slopes[e]={knie,mode:'deg',val:s==='left'?num(dc.neigungLeft,neig):s==='right'?num(dc.neigungRight,neig):neig};});
+    return{rm,i,P,slopes,H:dc?hDach:num(+rm.height,2.5)};
+  });
+  if(!list.length){S3=null;return;}
+  const all=list.flatMap(x=>x.P),xs=all.map(p=>p.x),ys=all.map(p=>p.y),mm=a=>[Math.min(...a),Math.max(...a)],[x0,x1]=mm(xs),[y0,y1]=mm(ys),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const H=Math.max(...list.map(x=>low?Math.min(CUT,x.H):x.H));
+  S3={H,walls:[],floor:[],roof:[],roofL:[],rad:Math.hypot(x1-x0,y1-y0,H)/2};
+  list.forEach(x=>{
+    const s=V.room(x.P,x.H,x.slopes,{x:cx,y:cy},low?CUT:0),hot=x.i===selRoom;
+    if(hot){s.floor.forEach(v=>v[1]=[.95,.80,.52,1]);s.walls.forEach(w=>w.fill.forEach(v=>v[1]=[v[1][0]*.99,v[1][1]*.93,v[1][2]*.78,1]));}
+    s.walls.forEach(w=>w.room=x.i);const p=inner(x.P);x.at=[p.x-cx,(low?Math.min(CUT,x.H):x.H)*.5,p.y-cy];x.floor=s.floor;
+    ['walls','floor','roof','roofL'].forEach(q=>S3[q].push(...s[q]));
+  });
+}
+function paint(){
+  if(!on||!S3)return;const cv=$('m3-gl'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  if(!G)G=V.init(cv);
+  if(!G){$('m3-cap').textContent='Die 3D-Ansicht wird von diesem Browser nicht unterstützt.';return;}
+  const pr=V.paint(G,cv,cam,S3),done=[],box=$('m3-lab');box.textContent='';
+  // Der gewählte Raum und große Räume zuerst, Beschriftungen überdecken sich nicht
+  [...list].sort((a,b)=>(b.i===selRoom)-(a.i===selRoom)||polyArea(b.P)-polyArea(a.P)).forEach(x=>{
+    const p=pr(x.at),e=document.createElement('span'),b=document.createElement('b');b.textContent=x.rm.name||'Raum';e.append(b,zf(polyArea(x.P))+' m²');
+    e.style.left=p.x.toFixed(1)+'px';e.style.top=p.y.toFixed(1)+'px';box.append(e);const r={x:p.x,y:p.y,w:e.offsetWidth/2,h:e.offsetHeight/2};
+    if(done.some(d=>Math.abs(d.x-r.x)<d.w+r.w&&Math.abs(d.y-r.y)<d.h+r.h))e.remove();else done.push(r);
+  });
+}
+function note(){
+  const dc=dach();if(!dc)return'';const t=[];
+  if(dc.kniestockH==null)t.push('Der Schnitt ist noch nicht ausgewertet, die Dachform ist angenommen.');
+  const o=list.filter(x=>!Object.keys(x.slopes).length).map(x=>x.rm.name);
+  if(o.length)t.push('Ohne markierte Traufseite, deshalb ohne Schräge: '+o.join(', ')+'.');
+  if(low)t.push('Dachschrägen erscheinen bei voller Wandhöhe.');
+  return t.join(' ');
+}
+// Nach jeder Änderung an Räumen, Maßstab oder Auswahl (aus updSidebar)
+function sync(){
+  const ok=can(),b=$('btn-3d');b.style.display=ok?'':'none';
+  if(on&&(!ok||viewMode!=='grundriss')){close();return;}
+  const g=$('btn-gdr');g.style.display=ok||dach()?'':'none';$('sep-views').style.display=g.style.display;
+  b.classList.toggle('active',on);g.classList.toggle('active',!on&&viewMode==='grundriss');
+  if(on){build();$('m3-cap').textContent=note();paint();}
+}
+function open(){if(on||!can())return;if(viewMode!=='grundriss')setView('grundriss');hideMag();on=true;Object.assign(cam,START);apply();}
+function close(){if(!on)return;on=false;S3=null;apply();}
+function apply(){$('app-screen').classList.toggle('m3',on);sync();updStatus();}
+function setLow(){low=!low;const b=$('btn-m3-low');b.classList.toggle('active',low);b.setAttribute('aria-pressed',low);sync();}
+function reset(){Object.assign(cam,START);paint();}
+function tap(p){ // vorderste Fläche unter dem Finger: Boden oder Innenseite einer Wand
+  if(!S3||!S3.ray)return;const d=S3.ray(p.x,p.y),E=S3.E;let bt=Infinity,hit=null;
+  const test=(vs,i)=>{for(let z=0;z+2<vs.length;z+=3){const t=V.hit(E,d,vs[z][0],vs[z+1][0],vs[z+2][0]);if(t!=null&&t<bt){bt=t;hit=i;}}};
+  list.forEach(x=>test(x.floor,x.i));S3.walls.filter(w=>w.front).forEach(w=>test(w.fill,w.room));
+  if(hit!==null||selRoom!==null)selR(hit===null?selRoom:hit);
+}
+V.orbit($('m3-gl'),cam,paint,tap,(dx,dy)=>S3&&S3.pan&&S3.pan(dx,dy));
+$('m3-gl').addEventListener('contextmenu',e=>e.preventDefault());
+$('m3-gl').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;});
+$('m3-gl').addEventListener('webglcontextrestored',paint);
+new ResizeObserver(paint).observe($('m3'));
+return{open,close,sync,setLow,reset,get on(){return on;}};
 })();
 </script>
 <!-- JSON Import Modal -->
