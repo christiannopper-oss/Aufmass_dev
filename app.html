@@ -1806,6 +1806,8 @@ function getSchnittGeometry(pts,scaleValue,fallbackDc=null){
 }
 
 function roomStats(rm){
+  // Räume liegen immer im Grundriss, auch wenn gerade der Schnitt mit eigenem Maßstab offen ist
+  const scale=scaleGrundriss;
   const a=scale?polyArea(rm.points)/(scale*scale):null;
   const per=scale?polyPerim(rm.points)/scale:null;
   let wG=a!==null?per*rm.height:null;
@@ -1853,7 +1855,6 @@ function roomStats(rm){
     // rechnen Giebel/Wand mit 2.50 m, waehrend die Decke bis zum First laeuft.
     const raumH = normH||rm.height;
     const wandHoeheUeberKnie = Math.max(0, raumH-knieH);
-    // wandSchraegeTiefe berechnet weiter unten als Durchschnitt L+R
 
     // Für Decken-/Schrägflächen bleibt die Schnittgeometrie maßgeblich.
     // Pro Kante wird die passende Neigung verwendet
@@ -1868,11 +1869,8 @@ function roomStats(rm){
       const schrH=normH-knieH;
       return Math.tan(nr)>0.01?schrH/Math.tan(nr):0;
     }
-    // Globaler Durchschnitt für wandSchraegeTiefe (Giebelwände)
     const schraegeHoehe=normH-knieH;
     const schraegeTiefe=Math.tan(neigRad)>0.01?schraegeHoehe/Math.tan(neigRad):0;
-    const wandSchraegeTiefeL=Math.tan(neigRadLeft)>0.01?(Math.max(0,raumH-knieH))/Math.tan(neigRadLeft):0;
-    const wandSchraegeTiefeR=Math.tan(neigRadRight)>0.01?(Math.max(0,raumH-knieH))/Math.tan(neigRadRight):0;
 
     // ── 3. Kanteneinteilung ──
     const pts=rm.points;
@@ -1893,8 +1891,6 @@ function roomStats(rm){
     // - NORMAL: opposite side, full height (normH)
     // - INNEN: any other edge (treated as full height)
 
-    // wandSchraegeTiefe als Durchschnitt für Giebelberechnung
-    const wandSchraegeTiefe=(wandSchraegeTiefeL+wandSchraegeTiefeR)/2;
     // Build adjacency: which edges share a vertex with a trauf edge
     const traufVertices=new Set();
     traufSet.forEach(ei=>{
@@ -1938,18 +1934,12 @@ function roomStats(rm){
         // Giebelflächen orientieren sich an der tatsächlichen Raumhöhe.
         if(raumH<=knieH){
           giebelFlaeche+=edgeLen*raumH;
-        } else if(traufCount>=2){
-          // Beide Seiten sind Traufseiten -> oben bleibt ein Trapez
-          const breitOben=Math.max(0,edgeLen-2*wandSchraegeTiefe);
-          const rechteck=edgeLen*knieH;
-          const trapez=(edgeLen+breitOben)/2*(raumH-knieH);
-          giebelFlaeche+=rechteck+trapez;
         } else {
-          // Eine Traufseite -> ein oberes Dreieck wird abgezogen
-          const rechteckNorm=edgeLen*knieH;
-          const dreieck=0.5*Math.min(edgeLen,wandSchraegeTiefe)*(raumH-knieH);
-          const rechteckUeberKnie=Math.max(0,edgeLen-wandSchraegeTiefe)*(raumH-knieH);
-          giebelFlaeche+=rechteckNorm+rechteckUeberKnie+dreieck;
+          // Über dem Kniestock bleibt ein Trapez: oben fehlt je angrenzender Traufseite
+          // deren eigene Schrägentiefe (links und rechts können verschieden geneigt sein)
+          const tiefe=[(i-1+n)%n,(i+1)%n].reduce((s,e)=>s+(traufSet.has(e)?schraegeTiefeForEdge(e):0),0);
+          const breitOben=Math.max(0,edgeLen-tiefe);
+          giebelFlaeche+=edgeLen*knieH+(edgeLen+breitOben)/2*(raumH-knieH);
         }
       } else if(t==='normal'){
         normalWand+=edgeLen*raumH;
@@ -2399,7 +2389,7 @@ function updSidebar(){
   list.innerHTML = schnittCard + refCard + roomHtml;
 
   const tot=document.getElementById('totals');
-  if(scale && rooms.length){
+  if(scaleGrundriss && rooms.length){
     const twN=rooms.reduce((s,rm)=>{const{wN}=roomStats(rm);return s+(wN||0);},0);
     const twG=rooms.reduce((s,rm)=>{const{wG}=roomStats(rm);return s+(wG||0);},0);
     tot.style.display='block';
