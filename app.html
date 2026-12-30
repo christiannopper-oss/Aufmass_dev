@@ -1805,6 +1805,41 @@ function getSchnittGeometry(pts,scaleValue,fallbackDc=null){
   };
 }
 
+// Wände und Decke unter Dachschrägen, alles in Metern. T: Traufwände {i: Kante, k: Kniestock, t: Steigung}.
+// An jeder Stelle gilt die niedrigste Schräge, höchstens die Deckenhöhe H. So stimmt es auch, wenn die Wand
+// gegenüber noch unter der Schräge steht. Eine Schräge gilt nur vor ihrem markierten Wandstück (Gauben bleiben frei).
+function dachFlaechen(P,H,T){
+  const n=P.length,sg=P.reduce((s,p,i)=>{const q=P[(i+1)%n];return s+p.x*q.y-q.x*p.y;},0)<0?-1:1;
+  const clip=(p,f)=>{const o=[];p.forEach((a,i)=>{const b=p[(i+1)%p.length],x=f(a),y=f(b);if(x>=0)o.push(a);if((x>=0)!==(y>=0)){const t=x/(x-y);o.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}});return o;};
+  const S=T.filter(s=>s.t>.01&&H>s.k).map(s=>{
+    const a=P[s.i],b=P[(s.i+1)%n],l=Math.hypot(b.x-a.x,b.y-a.y);if(l<1e-6)return null;
+    const dx=(b.x-a.x)/l,dy=(b.y-a.y)/l,u=p=>(p.x-a.x)*dx+(p.y-a.y)*dy,f=p=>((p.y-a.y)*dx-(p.x-a.x)*dy)*sg; // u entlang der Wand, f Abstand in den Raum
+    // Schräg nach außen laufende Giebelwände gehören noch dazu, Wandstücke in derselben Flucht nicht
+    const v=P[(s.i-1+n)%n],w=P[(s.i+2)%n],u0=f(v)>-u(v)*.5?Math.min(0,u(v)):0,u1=f(w)>(u(w)-l)*.5?Math.max(l,u(w)):l;
+    return{...s,u,f,u0,u1,h:p=>s.k+f(p)*s.t};
+  }).filter(Boolean);
+  const wand=P.map((a,i)=>{
+    const b=P[(i+1)%n],l=Math.hypot(b.x-a.x,b.y-a.y),at=t=>({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)}),ts=[0,1];
+    // Giebelwände stehen auf der Grenze der Schräge: ein paar Zentimeter Zeichenungenauigkeit zulassen
+    const A=S.map(s=>({s,e:Math.abs(s.u(b)-s.u(a))<Math.abs(s.f(b)-s.f(a))?.05:1e-6}));
+    const root=g=>{const x=g(a),y=g(b);if((x<0)!==(y<0))ts.push(x/(x-y));};
+    A.forEach(({s,e},j)=>{root(p=>s.u(p)-s.u0+e);root(p=>s.u(p)-s.u1-e);root(p=>s.f(p)+1e-6);root(p=>s.h(p)-H);A.slice(j+1).forEach(o=>root(p=>s.h(p)-o.s.h(p)));});
+    ts.sort((x,y)=>x-y);let F=0; // zwischen den Knickstellen verläuft die Oberkante gerade, die Mitte genügt
+    for(let k=1;k<ts.length;k++){const m=at((ts[k]+ts[k-1])/2);
+      F+=(ts[k]-ts[k-1])*l*Math.min(H,...A.filter(({s,e})=>s.u(m)>=s.u0-e&&s.u(m)<=s.u1+e&&s.f(m)>=-1e-6).map(({s})=>s.h(m)));}
+    return F;
+  });
+  let schraege=0,grund=0;
+  S.forEach((s,x)=>{
+    let q=[[p=>s.f(p),p=>H-s.h(p),p=>s.u(p)-s.u0,p=>s.u1-s.u(p)].reduce(clip,P)];
+    S.forEach((o,y)=>{if(o===s)return; // Teile abgeben, über denen eine andere Schräge niedriger liegt
+      q=q.flatMap(p=>{const m=clip(clip(p,z=>o.u(z)-o.u0),z=>o.u1-o.u(z));
+        return[clip(p,z=>o.u0-o.u(z)),clip(p,z=>o.u(z)-o.u1),clip(m,z=>-o.f(z)),clip(clip(m,z=>o.f(z)),z=>o.h(z)-s.h(z)-(y<x?1e-9:0))];}).filter(p=>p.length>2);});
+    const A=q.reduce((z,p)=>z+polyArea(p),0);grund+=A;schraege+=A*Math.sqrt(1+s.t*s.t);
+  });
+  return{wand,schraege,grund};
+}
+
 function roomStats(rm){
   // Räume liegen immer im Grundriss, auch wenn gerade der Schnitt mit eigenem Maßstab offen ist
   const scale=scaleGrundriss;
@@ -1854,21 +1889,7 @@ function roomStats(rm){
     // nur den Geschoss-Default. Massgeblich ist die Hoehe aus dem Schnitt - sonst
     // rechnen Giebel/Wand mit 2.50 m, waehrend die Decke bis zum First laeuft.
     const raumH = normH||rm.height;
-    const wandHoeheUeberKnie = Math.max(0, raumH-knieH);
 
-    // Für Decken-/Schrägflächen bleibt die Schnittgeometrie maßgeblich.
-    // Pro Kante wird die passende Neigung verwendet
-    function schraegeProMeterForEdge(ei){
-      const nr=neigRadForEdge(ei);
-      const schrH=normH-knieH;
-      const schrT=Math.tan(nr)>0.01?schrH/Math.tan(nr):0;
-      return Math.cos(nr)>0.01?schrT/Math.cos(nr):schrT;
-    }
-    function schraegeTiefeForEdge(ei){
-      const nr=neigRadForEdge(ei);
-      const schrH=normH-knieH;
-      return Math.tan(nr)>0.01?schrH/Math.tan(nr):0;
-    }
     const schraegeHoehe=normH-knieH;
     const schraegeTiefe=Math.tan(neigRad)>0.01?schraegeHoehe/Math.tan(neigRad):0;
 
@@ -1888,8 +1909,8 @@ function roomStats(rm){
     // For each edge, classify:
     // - TRAUF: marked by user → Kniestockwand
     // - GIEBEL: touches a trauf edge at either endpoint
-    // - NORMAL: opposite side, full height (normH)
-    // - INNEN: any other edge (treated as full height)
+    // - NORMAL: any other edge
+    // Nur für die Aufschlüsselung, die Höhen kommen aus dachFlaechen
 
     // Build adjacency: which edges share a vertex with a trauf edge
     const traufVertices=new Set();
@@ -1899,7 +1920,7 @@ function roomStats(rm){
     });
 
     // Classify each edge
-    const edgeTypes=[]; // 'trauf'|'giebel'|'normal'|'innen'
+    const edgeTypes=[]; // 'trauf'|'giebel'|'normal'
     for(let i=0;i<n;i++){
       if(traufSet.has(i)){
         edgeTypes.push('trauf');
@@ -1911,54 +1932,19 @@ function roomStats(rm){
       }
     }
 
-    // Count trauf edges to detect double-trauf (both sides)
     const traufCount=traufSet.size;
 
     // ── 4. Flächenberechnungen ──
-    let kniestockWand=0;   // senkrechte Wand an Traufe: Länge × knieH
-    let schraegeFlaeche=0; // geneigte Dachfläche: Länge × schraegeProMeter
-    let giebelFlaeche=0;   // Giebelwände: komplex
-    let normalWand=0;      // gegenüberliegende Wände: Länge × normH
-    let innenWand=0;       // Innenwände volle Höhe
-
-    for(let i=0;i<n;i++){
-      const va=pts[i],vb=pts[(i+1)%n];
-      if(!va||!vb)continue;
-      const edgeLen=Math.hypot(vb.x-va.x,vb.y-va.y)/scale;
-      const t=edgeTypes[i];
-
-      if(t==='trauf'){
-        kniestockWand+=edgeLen*Math.min(raumH,knieH);
-        schraegeFlaeche+=edgeLen*schraegeProMeterForEdge(i);
-      } else if(t==='giebel'){
-        // Giebelflächen orientieren sich an der tatsächlichen Raumhöhe.
-        if(raumH<=knieH){
-          giebelFlaeche+=edgeLen*raumH;
-        } else {
-          // Über dem Kniestock bleibt ein Trapez: oben fehlt je angrenzender Traufseite
-          // deren eigene Schrägentiefe (links und rechts können verschieden geneigt sein)
-          const tiefe=[(i-1+n)%n,(i+1)%n].reduce((s,e)=>s+(traufSet.has(e)?schraegeTiefeForEdge(e):0),0);
-          const breitOben=Math.max(0,edgeLen-tiefe);
-          giebelFlaeche+=edgeLen*knieH+(edgeLen+breitOben)/2*(raumH-knieH);
-        }
-      } else if(t==='normal'){
-        normalWand+=edgeLen*raumH;
-      } else {
-        innenWand+=edgeLen*raumH;
-      }
-    }
+    const F=dachFlaechen(pts.map(p=>({x:p.x/scale,y:p.y/scale})),raumH,[...traufSet].filter(i=>i>=0&&i<n).map(i=>({i,k:knieH,t:Math.tan(neigRadForEdge(i))})));
+    const wandArt=t=>F.wand.reduce((s,w,i)=>s+(edgeTypes[i]===t?w:0),0);
+    const kniestockWand=wandArt('trauf');  // senkrechte Wand an der Traufe
+    const giebelFlaeche=wandArt('giebel'); // Wände, die an eine Traufwand stoßen
+    const normalWand=wandArt('normal');    // alle übrigen Wände
+    const schraegeFlaeche=F.schraege;      // geneigte Dachfläche
 
     // ── 5. Deckenflächen ──
-    // Schrägfläche der Decke bereits in schraegeFlaeche (von Traufkanten)
-    // Flache Decke = Grundfläche minus projizierte Schrägfläche(n)
-    let schraegeGrundProj=0;
-    traufSet.forEach(ei=>{
-      const va=pts[ei],vb=pts[(ei+1)%n];
-      if(!va||!vb)return;
-      const edgeLen=Math.hypot(vb.x-va.x,vb.y-va.y)/scale;
-      schraegeGrundProj+=edgeLen*schraegeTiefeForEdge(ei);
-    });
-    const deckeFlach=a!==null?Math.max(0,a-schraegeGrundProj):0;
+    // Flache Decke = Grundfläche ohne die Fläche unter den Schrägen
+    const deckeFlach=a!==null?Math.max(0,a-F.grund):0;
 
     // ── 6. Zusammenfassung ──
     const traufLm=Array.from(traufSet).reduce((s,ei)=>{
@@ -1968,7 +1954,7 @@ function roomStats(rm){
     },0);
 
     const deckeGesamt=(deckeFlach||0)+(schraegeFlaeche||0);
-    const wandDachBrutto=kniestockWand+giebelFlaeche+normalWand+innenWand;
+    const wandDachBrutto=kniestockWand+giebelFlaeche+normalWand;
     const wandVollBrutto = per!==null ? per*raumH : 0;
     const wandAbzugDurchSchraege = Math.max(0, wandVollBrutto - wandDachBrutto);
     dachStats={
@@ -1976,7 +1962,6 @@ function roomStats(rm){
       schraegeFlaeche,
       giebelFlaeche,
       normalWand,
-      innenWand,
       wandVollBrutto,
       wandAbzugDurchSchraege,
       wandDachBrutto,
@@ -2368,7 +2353,7 @@ function updSidebar(){
       +(cs.hasDach?row('Decke flach',q(cs.deckeFlach))+row('Dachschräge',q(cs.schraege))+row('Decke gesamt',q(cs.deckeGesamt)):row('Decke',q(a)))
       +row('Wand brutto',q(wG))+(abzSum>0?row('Abzüge','− '+q(abzSum)):'')+(zusSum>0?row('Zusatzflächen','+ '+q(zusSum)):'')+row('Wand netto',q(wN),'sum')
       +head('Laufende Meter')+row('Sockelleisten',lm(sockel))+row('Acryl Wand/Decke',lm(acrylWD))+row('Acryl Wand/Wand',lm(acrylWW))
-      +(d?head('Wände im Dachgeschoss')+row('Kniestockwand',q(d.kniestockWand))+row('Giebelwände',q(d.giebelFlaeche))+row('Volle Wände',q(d.normalWand+d.innenWand))+row('Wand voll brutto',q(d.wandVollBrutto))+row('Abzug durch Schräge',q(d.wandAbzugDurchSchraege))+row('Wand Dach brutto',q(d.wandDachBrutto)):'')+'</table>';
+      +(d?head('Wände im Dachgeschoss')+row('Kniestockwand',q(d.kniestockWand))+row('Giebelwände',q(d.giebelFlaeche))+row('Volle Wände',q(d.normalWand))+row('Wand voll brutto',q(d.wandVollBrutto))+row('Abzug durch Schräge',q(d.wandAbzugDurchSchraege))+row('Wand Dach brutto',q(d.wandDachBrutto)):'')+'</table>';
     return`<div class="rc tap${sel?' sel':''}" data-room="${i}" onclick="selR(${i})">
       <div class="rn"><span>${rm.name}</span><span class="rv">${a===null?'':q(wN)}</span></div>
       <div class="rs">${a===null?'Maßstab fehlt':sel?'Höhe '+raumHoeheLabel(rm,d).replace(/(\d)\.(\d)/g,'$1,$2'):'Wand netto · Boden '+q(a)}</div>
@@ -2404,7 +2389,7 @@ function updSidebar(){
         tKnie+=ds.kniestockWand;
         tSchraege+=ds.schraegeFlaeche;
         tGiebel+=ds.giebelFlaeche;
-        tNorm+=ds.normalWand+ds.innenWand;
+        tNorm+=ds.normalWand;
         tFlachD+=ds.deckeFlach;
       }
     });
