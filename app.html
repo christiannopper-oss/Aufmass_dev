@@ -112,6 +112,9 @@ button:focus:not(:focus-visible){outline:none;}
 .m3 #m3{display:block}
 .m3 #grp-3d{display:flex}
 .m3 #tb-tools>:not(#grp-3d),.m3 #btn-load,.m3 #btn-rotate,.m3 #btn-del-plan,.m3 #st-z{display:none!important}
+#cwrap .pt-b{position:absolute;z-index:90;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);font:inherit;font-size:15px;white-space:nowrap;box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation}
+#pt-del{color:var(--red)!important;font-weight:600!important}#pt-del:disabled{color:var(--ink)!important;font-weight:400!important;cursor:default}#pt-undo{top:12px;left:12px}
+.m3 .pt-b{display:none!important}
 #page-nav{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:4px;display:flex;align-items:center;gap:4px;z-index:100;box-shadow:var(--shadow)}
 #page-nav button{background:none;border:0;color:var(--txt);cursor:pointer;font:inherit;font-size:22px;min-width:44px;min-height:44px}
 #page-info{font-size:15px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
@@ -138,7 +141,8 @@ button:focus:not(:focus-visible){outline:none;}
 .edit-btn.danger{color:var(--red)}
 .entry-list{margin-top:8px}
 .entry-item{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt2);border-top:1px solid var(--border);min-height:44px}
-.entry-item span:first-child{flex:1}
+.entry-ed{flex:1;font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;min-height:44px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:4px}
+.seg2{display:flex;gap:8px;margin-bottom:14px}.seg2 button{flex:1;min-height:44px;font:inherit;font-size:15px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);cursor:pointer}.seg2 button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .entry-item .ev{color:var(--txt);white-space:nowrap;font-variant-numeric:tabular-nums}
 .entry-del{font:inherit;cursor:pointer;color:var(--red);background:none;border:0;min-height:44px;padding:0 0 0 8px}
 .add-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -149,6 +153,7 @@ button:focus:not(:focus-visible){outline:none;}
 #kette-cv{width:100%;height:96px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;touch-action:manipulation}
 .add-row button.go{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 #kette .add-row{margin-top:8px}#kette .rs{margin-top:8px}
+@media(max-width:820px){#mw-entry{position:fixed;left:10px!important;right:10px;min-width:0;max-height:calc(100vh - 20px);overflow:auto}}
 @media(max-width:820px){#kette{padding:10px 12px 14px}#kette-cv{height:72px;margin-bottom:6px}#kette .add-row{gap:6px}#kette .add-row button{padding:0 10px}}
 #kette .alt{margin-top:12px!important;border-top:1px solid var(--border);padding-top:12px}
 .sb-empty{padding:16px;border-radius:var(--radius);background:var(--bg2);font-size:15px;color:var(--txt2);line-height:1.5}
@@ -463,6 +468,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div id="main">
     <div id="cwrap" ondrop="handleDrop(event)" ondragover="event.preventDefault()">
       <canvas id="cv"></canvas>
+      <button class="pt-b" id="pt-del" style="display:none" onclick="delPt()">Punkt löschen</button>
+      <button class="pt-b" id="pt-undo" style="display:none" onclick="undoPt()">Rückgängig</button>
       <div id="m3"><canvas id="m3-gl" tabindex="0" role="img" aria-label="3D-Modell des Geschosses. Drehen mit den Pfeiltasten, Zoom mit Plus und Minus."></canvas><div id="m3-lab"></div><div id="m3-cap" role="status"></div></div>
       <div id="magnifier"><canvas id="mag-cv" width="140" height="140"></canvas><div id="mag-cross"></div></div>
       <!-- Page navigation -->
@@ -501,16 +508,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div class="mwrap" id="mw-entry" style="display:none;left:40px;top:60px">
         <div class="modal"><div class="mdrag" id="md-entry"><span class="mtitle" id="entry-modal-title">Abzug</span></div>
         <div class="mbody">
+          <div class="seg2" id="e-art" style="display:none"><button type="button" data-art="Tür" onclick="setArt('Tür')">Tür</button><button type="button" data-art="Durchgang" onclick="setArt('Durchgang')">Durchgang</button></div>
           <label>Bezeichnung</label><input id="e-name" placeholder="z.B. Tür, Fenster, Stichwand">
           <div class="row2">
             <div><label>Breite (m)</label><input id="e-b" type="number" value="0.90" step="0.01" min="0.01"></div>
             <div><label>Höhe (m)</label><input id="e-h" type="number" value="2.00" step="0.01" min="0.01"></div>
           </div>
-          <div class="row2"><div><label>Anzahl</label><input id="e-n" type="number" value="1" step="1" min="1"></div><div></div></div>
+          <div class="row2"><div><label>Anzahl</label><input id="e-n" type="number" value="1" step="1" min="1"></div><div id="e-d-box"><label>Wandstärke (cm)</label><input id="e-d" type="number" step="0.5" min="1"></div></div>
+          <p id="e-both" style="font-size:14px;color:var(--txt2);margin-bottom:12px;line-height:1.4"></p>
           <label class="vob-row" id="vob-row" for="e-vob">
             <input type="checkbox" id="e-vob"><span>VOB: unter 2,5 m² nicht abziehen</span>
           </label>
-          <div class="mbtns"><button class="bcl" onclick="closeEntry(false)">Abbrechen</button><button class="bok" onclick="closeEntry(true)">Hinzufügen</button></div>
+          <div class="mbtns"><button class="bcl" onclick="closeEntry(false)">Abbrechen</button><button class="bok" id="e-ok" onclick="closeEntry(true)">Hinzufügen</button></div>
         </div></div>
       </div>
 
@@ -524,7 +533,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <div id="totals" style="display:none"></div>
       </div>
       <button id="hint-header" onclick="toggleHint()" aria-expanded="false"><span>Hilfe</span><span id="hint-arrow"></span></button>
-      <div id="hint" style="display:none"><p><b>Maßstab:</b> zwei Punkte auf eine bekannte Strecke setzen, bestätigen und die Länge eingeben.</p><p><b>Punkte ändern:</b> Punkt ziehen. Auf einer Kante entsteht ein neuer Punkt.</p><p><b>Genau setzen:</b> lange drücken, dann erscheint die Lupe.</p><p><b>Bewegen:</b> mit zwei Fingern schieben und zoomen, am Mac scrollen oder mit Leertaste ziehen.</p></div>
+      <div id="hint" style="display:none"><p><b>Maßstab:</b> zwei Punkte auf eine bekannte Strecke setzen, bestätigen und die Länge eingeben.</p><p><b>Punkte ändern:</b> Punkt ziehen. Punkt antippen und „Punkt löschen“ entfernt ihn. Auf einer Kante entsteht ein neuer Punkt.</p><p><b>Genau setzen:</b> lange drücken, dann erscheint die Lupe.</p><p><b>Bewegen:</b> mit zwei Fingern schieben und zoomen, am Mac scrollen oder mit Leertaste ziehen.</p></div>
     </div>
   </div>
 </div>
@@ -842,6 +851,7 @@ function renderFloors(){
 }
 
 async function openFloor(id){
+  selPt=null;ptUndo=[];drag=null;
   currentFloor=floors.find(f=>f.id===id);
   if(isSkizze(currentFloor)){
     rooms=[];selRoom=null;curPts=[];tool='select'; // sonst wirken Tastenkürzel der Plan-Ansicht weiter
@@ -1176,8 +1186,8 @@ function generateProjectPDF(project,allFloorRooms,opts={}){
       pdfText(doc,'  Raumhöhe: '+(rm.hoeheText||raumHoeheLabel(rm,ds)),ML+2,y+4,CW-4);y+=6;
       (rm.notes||[]).forEach(t=>{doc.splitTextToSize('  '+t,CW-6).forEach(z=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(130,120,100);doc.text(z,ML+2,y+4);y+=6;});});
       if(a!==null && (slope>0 || deckeFlat!==a)){checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(120,100,60);doc.text('  Decke flach: '+deckeFlat.toFixed(2)+' m² · Schräge: '+slope.toFixed(2)+' m² · Decke gesamt: '+deckeGes.toFixed(2)+' m²',ML+2,y+4);y+=6;}
-      (rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=(e.vob&&e.b*e.h<2.5)?0:e.b*e.h*e.n;doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  - '+e.name+': '+e.b.toFixed(2)+'×'+e.h.toFixed(2)+' m × '+e.n+(e.vob?' (VOB)':''+(eff===0?', nicht abgezogen':'')),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',ML+145,y+4);y+=6;});
-      (rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+e.b.toFixed(2)+'×'+e.h.toFixed(2)+' m × '+e.n,ML+2,y+4);doc.text('+'+(e.b*e.h*e.n).toFixed(2)+' m²',ML+145,y+4);y+=6;});
+      (rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=(e.vob&&e.b*e.h<2.5)?0:e.b*e.h*e.n;doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  - '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?', nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',ML+145,y+4);y+=6;});
+      (rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n,ML+2,y+4);doc.text('+'+(e.b*e.h*e.n).toFixed(2)+' m²',ML+145,y+4);y+=6;});
       y+=2;
     });
     // Floor subtotal
@@ -1315,6 +1325,7 @@ async function saveFloorState(){
     currentFloor.img_rotation=imgRotationGrundriss;
     currentFloor.schnitt_rotation=imgRotationSchnitt;
     currentFloor.schnitt_pts=normSchnittPts;
+    currentFloor.plan_w=imgW||null;currentFloor.plan_h=imgH||null; // Seitenverhältnis fürs Gesamt-PDF
     currentFloor.scale_px_per_m=scaleGrundriss;
     currentFloor.scale_schnitt=scaleSchnitt;
     currentFloor.ref_length_grundriss_m=refLengthGrundrissM;
@@ -1520,14 +1531,88 @@ function getSnap(wx,wy){
 }
 function projSeg(px,py,a,b){const abx=b.x-a.x,aby=b.y-a.y,len2=abx*abx+aby*aby;if(len2<.0001)return{x:a.x,y:a.y,d:Math.hypot(px-a.x,py-a.y)};const t=Math.max(0,Math.min(1,((px-a.x)*abx+(py-a.y)*aby)/len2));return{x:a.x+t*abx,y:a.y+t*aby,d:Math.hypot(px-(a.x+t*abx),py-(a.y+t*aby))};}
 function isClosing(wx,wy){return curPts.length>=3&&Math.hypot(wx-curPts[0].x,wy-curPts[0].y)<SNAP_CLOSE/zoom;}
-function hitPoint(wx,wy){if(tool!=='select')return null;const r=PT_HIT/zoom;const order=selRoom!==null?[selRoom,...rooms.map((_,i)=>i).filter(i=>i!==selRoom)]:rooms.map((_,i)=>i);for(const ri of order){const pts=rooms[ri].points;for(let i=0;i<pts.length;i++){if(Math.hypot(wx-pts[i].x,wy-pts[i].y)<r)return{roomIdx:ri,ptIdx:i};}}return null;}
-function hitEdge(wx,wy){if(tool!=='select')return null;const r=EDGE_HIT/zoom;const order=selRoom!==null?[selRoom,...rooms.map((_,i)=>i).filter(i=>i!==selRoom)]:rooms.map((_,i)=>i);for(const ri of order){const pts=rooms[ri].points,n=pts.length;for(let i=0;i<n;i++){const s=projSeg(wx,wy,pts[i],pts[(i+1)%n]);if(s.d<r&&Math.hypot(wx-pts[i].x,wy-pts[i].y)>PT_HIT/zoom&&Math.hypot(wx-pts[(i+1)%n].x,wy-pts[(i+1)%n].y)>PT_HIT/zoom)return{roomIdx:ri,edgeIdx:i,x:s.x,y:s.y};}}return null;}
+function hitPoint(wx,wy){
+  const near=pts=>{let b=-1,bd=PT_HIT/zoom;pts.forEach((p,i)=>{const d=Math.hypot(wx-p.x,wy-p.y);if(d<bd){bd=d;b=i;}});return b;};
+  if(tool==='auto'&&autoRes){const i=near(curPts);return i<0?null:{roomIdx:-1,ptIdx:i};}
+  if(tool!=='select'||viewMode==='schnitt')return null;
+  const order=selRoom!==null?[selRoom,...rooms.map((_,i)=>i).filter(i=>i!==selRoom)]:rooms.map((_,i)=>i);
+  for(const ri of order){const i=near(rooms[ri].points);if(i>=0)return{roomIdx:ri,ptIdx:i};}
+  return null;
+}
+function hitEdge(wx,wy){if(tool!=='select'||viewMode==='schnitt')return null;const r=EDGE_HIT/zoom;const order=selRoom!==null?[selRoom,...rooms.map((_,i)=>i).filter(i=>i!==selRoom)]:rooms.map((_,i)=>i);for(const ri of order){const pts=rooms[ri].points,n=pts.length;for(let i=0;i<n;i++){const s=projSeg(wx,wy,pts[i],pts[(i+1)%n]);if(s.d<r&&Math.hypot(wx-pts[i].x,wy-pts[i].y)>PT_HIT/zoom&&Math.hypot(wx-pts[(i+1)%n].x,wy-pts[(i+1)%n].y)>PT_HIT/zoom)return{roomIdx:ri,edgeIdx:i,x:s.x,y:s.y};}}return null;}
 function hitSchnittPoint(wx,wy){const r=PT_HIT/zoom;for(let i=0;i<schnittPts.length;i++){if(Math.hypot(wx-schnittPts[i].x,wy-schnittPts[i].y)<r)return i;}return null;}
+
+// ── PUNKTE BEARBEITEN (roomIdx -1 = Vorschlag von „Raum erkennen“) ──
+let selPt=null,ptUndo=[];
+const ptsOf=h=>h.roomIdx<0?curPts:rooms[h.roomIdx].points;
+const ptOk=ri=>ri<0?tool==='auto'&&!!autoRes:tool==='select'&&viewMode!=='schnitt'&&selRoom===ri&&!!rooms[ri];
+function keepPts(ri){ // Stand vor einer Änderung für „Rückgängig“
+  const rm=rooms[ri];
+  ptUndo.push(ri<0?{ri,pts:curPts.map(p=>({...p}))}:{ri,pts:normalizePtsForView(rm.points,'grundriss'),k:[...(rm.traufKanten||[])],s:{...(rm.traufSeiten||{})}});
+  if(ptUndo.length>30)ptUndo.shift();
+}
+function moveTrauf(rm,to){ // Traufmarkierungen hängen an der Kantennummer und müssen mitwandern
+  const k=[],s={};(rm.traufKanten||[]).forEach(e=>to(e).forEach(n=>{if(k.includes(n))return;k.push(n);const v=(rm.traufSeiten||{})[e];if(v)s[n]=v;}));
+  rm.traufKanten=k;rm.traufSeiten=s;
+}
+function ptsChanged(ri){
+  if(ri<0)autoMsg=zf(polyArea(curPts)/scaleGrundriss/scaleGrundriss)+' m² nach deiner Änderung. „Raum speichern“, wenn der Umriss passt.';
+  else{updSidebar();saveRoom(rooms[ri]);}
+  hoverPt=null;hoverEdge=null;updStatus();draw();
+}
+function insertPt(ed){
+  const rm=rooms[ed.roomIdx],i=ed.edgeIdx;selRoom=ed.roomIdx;if(ptUndo.length&&ptUndo[0].ri!==ed.roomIdx)ptUndo=[];keepPts(ed.roomIdx);
+  rm.points.splice(i+1,0,{x:ed.x,y:ed.y});moveTrauf(rm,e=>e<i?[e]:e===i?[i,i+1]:[e+1]);
+  return{roomIdx:ed.roomIdx,ptIdx:i+1};
+}
+function delPt(){
+  const h=selPt;if(!h||!ptOk(h.roomIdx))return;const pts=ptsOf(h),n=pts.length,p=h.ptIdx,v=(p-1+n)%n;if(n<=3)return;
+  keepPts(h.roomIdx);
+  if(h.roomIdx>=0){ // aus zwei Kanten wird eine, die längere gibt die Traufmarkierung vor
+    const l=i=>Math.hypot(pts[(i+1)%n].x-pts[i].x,pts[(i+1)%n].y-pts[i].y),w=l(p)>l(v)?p:v;
+    moveTrauf(rooms[h.roomIdx],e=>e===p||e===v?(e===w?[p?p-1:n-2]:[]):[e>p?e-1:e]);
+  }
+  pts.splice(p,1);selPt=null;ptsChanged(h.roomIdx);
+}
+function undoPt(){
+  const u=ptUndo.pop();if(!u||!ptOk(u.ri))return;selPt=null;
+  if(u.ri<0)curPts=u.pts;else Object.assign(rooms[u.ri],{points:denormalizePtsForView(u.pts,'grundriss'),traufKanten:u.k,traufSeiten:u.s});
+  ptsChanged(u.ri);
+}
+function startDrag(h,e,neu){drag={...h,sx:e.clientX,sy:e.clientY,moved:false,neu};}
+function moveDrag(e){
+  const d=drag;
+  if(!d.moved){
+    if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<(e.pointerType&&e.pointerType!=='mouse'?MOVE_THR:3))return;
+    d.moved=true;selPt=null;if(d.roomIdx>=0)selRoom=d.roomIdx;
+    if(!d.neu){if(ptUndo.length&&ptUndo[0].ri!==d.roomIdx)ptUndo=[];keepPts(d.roomIdx);}
+  }
+  const w=toW(e.clientX,e.clientY);ptsOf(d)[d.ptIdx]={x:w.x,y:w.y};if(d.roomIdx>=0)updSidebar();draw();
+}
+function endDrag(){ // ohne Bewegung war es ein Antippen: Punkt auswählen
+  const d=drag;drag=null;
+  if(d.moved){ptsChanged(d.roomIdx);return;}
+  const same=selPt&&selPt.roomIdx===d.roomIdx&&selPt.ptIdx===d.ptIdx;
+  if(d.roomIdx>=0)selRoom=d.roomIdx;selPt=same?null:{roomIdx:d.roomIdx,ptIdx:d.ptIdx};
+  if(d.neu)ptsChanged(d.roomIdx);else{updStatus();if(d.roomIdx>=0)updSidebar();draw();}
+}
+function dropDrag(){const d=drag;drag=null;if(d&&d.roomIdx>=0&&(d.moved||d.neu))saveRoom(rooms[d.roomIdx]);}
+function placePtUi(){
+  if(selPt&&(!ptOk(selPt.roomIdx)||selPt.ptIdx>=ptsOf(selPt).length))selPt=null;
+  if(ptUndo.length&&!ptOk(ptUndo[0].ri))ptUndo=[];
+  const b=document.getElementById('pt-del');document.getElementById('pt-undo').style.display=ptUndo.length?'':'none';
+  if(!selPt||drag){b.style.display='none';return;}
+  const pts=ptsOf(selPt),p=pts[selPt.ptIdx],x=p.x*zoom+panX,y=p.y*zoom+panY;
+  b.disabled=pts.length<=3;b.textContent=b.disabled?'Mindestens 3 Punkte nötig':'Punkt löschen';b.style.display='';
+  const w=b.offsetWidth,h=b.offsetHeight;
+  b.style.left=Math.max(8,Math.min(cv.width-w-8,x-w/2))+'px';b.style.top=Math.max(8,Math.min(cv.height-h-8,y-h-22<8?y+22:y-h-22))+'px';
+}
 
 // ── GEOMETRY ───────────────────────────────────────────────
 function polyArea(pts){let a=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n;a+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;}return Math.abs(a/2);}
 function polyPerim(pts){let p=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n;p+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}return p;}
 function ptInPoly(px,py,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){if(((pts[i].y>py)!==(pts[j].y>py))&&(px<(pts[j].x-pts[i].x)*(py-pts[i].y)/(pts[j].y-pts[i].y)+pts[i].x))ins=!ins;}return ins;}
+const mz=v=>v.toFixed(Math.abs(v*100-Math.round(v*100))>.01?3:2); // Rohbaumaße wie 0,885 nicht runden
 function calcAbzug(e){const a=e.b*e.h;return(e.vob&&a<2.5)?0:a*e.n;}
 function calcZusatz(e){return e.b*e.h*e.n;}
 // Beschriftung der Raumhoehe. Im Dachgeschoss ist rm.height nur der ausgeblendete
@@ -1692,7 +1777,7 @@ function roomStats(rm){
   const zusSum=(rm.zusaetze||[]).reduce((s,e)=>s+calcZusatz(e),0);
   let wN=wG!==null?Math.max(0,wG-abzSum)+zusSum:null;
   // laufende Meter
-  const tuerBreite=(rm.abzuege||[]).filter(e=>e.typ==='Tür'||e.name?.toLowerCase().includes('tür')).reduce((s,e)=>s+e.b*e.n,0);
+  const tuerBreite=(rm.abzuege||[]).filter(e=>e.typ==='Tür'||e.tuer||/tür|durchgang/i.test(e.name||'')).reduce((s,e)=>s+e.b*e.n,0);
   const sockel=per!==null?Math.max(0,per-tuerBreite):null;
   const acrylWD=per; // Wand-Decke = Umfang
   const innenecken=rm.points.length>=3?calcInnenecken(rm.points):0;
@@ -1885,7 +1970,7 @@ function roomStats(rm){
 
 // ── DRAW ───────────────────────────────────────────────────
 function draw(){
-  Kette.place();
+  Kette.place();placePtUi();
   const activeRotation=viewMode==='schnitt'?imgRotationSchnitt:imgRotationGrundriss;
   ctx.clearRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(panX,panY);ctx.scale(zoom,zoom);
   if(viewMode==='schnitt'){
@@ -2012,12 +2097,14 @@ function draw(){
         ctx.fillText(lbl,mx,my-7/zoom);
       });
     }
-    pts.forEach((p,pi)=>{const isDrag=drag&&drag.roomIdx===i&&drag.ptIdx===pi,isHov=hoverPt&&hoverPt.roomIdx===i&&hoverPt.ptIdx===pi;ctx.beginPath();ctx.arc(p.x,p.y,(isDrag||isHov?6:3.5)/zoom,0,Math.PI*2);ctx.fillStyle=isDrag?'#1a1a1a':sel?'#b8914a':'#3a7ab8';ctx.fill();if(isDrag||isHov){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
+    pts.forEach((p,pi)=>{const isDrag=drag&&drag.roomIdx===i&&drag.ptIdx===pi,isHov=(hoverPt&&hoverPt.roomIdx===i&&hoverPt.ptIdx===pi)||(selPt&&selPt.roomIdx===i&&selPt.ptIdx===pi);ctx.beginPath();ctx.arc(p.x,p.y,(isDrag||isHov?6:3.5)/zoom,0,Math.PI*2);ctx.fillStyle=isDrag?'#1a1a1a':sel?'#b8914a':'#3a7ab8';ctx.fill();if(isDrag||isHov){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
     if(hoverEdge&&hoverEdge.roomIdx===i){ctx.beginPath();ctx.arc(hoverEdge.x,hoverEdge.y,5/zoom,0,Math.PI*2);ctx.fillStyle='#a8e6cf';ctx.fill();}
   });
+  Tueren.draw();
   if(autoRes&&curPts.length>2){
     ctx.beginPath();curPts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
     ctx.fillStyle='rgba(200,136,10,.22)';ctx.fill();ctx.strokeStyle='#C8880A';ctx.lineWidth=2.5/zoom;ctx.stroke();
+    curPts.forEach((p,i)=>{const h=(selPt&&selPt.ptIdx===i)||(hoverPt&&hoverPt.ptIdx===i);ctx.beginPath();ctx.arc(p.x,p.y,(h?6:4)/zoom,0,Math.PI*2);ctx.fillStyle=h?'#1a1a1a':'#b0740a';ctx.fill();if(h){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
   } else if(curPts.length>0){
     // Die Linie zum Cursor nur im Zeichenmodus. Sonst haengt sie auch dann noch
     // am Mauszeiger, wenn der Raum-Dialog offen ist (tool==='none') - der Umriss
@@ -2117,7 +2204,7 @@ function updStatus(){
   const plan=viewMode==='schnitt'?schnittImg:img,dachF=!!(currentFloor?.dach_config?.aktiv);
   const refMsg=Kette.on?'Maß prüfen und übernehmen. Andere Strecken lassen sich antippen.':refPts.length===0?'Ersten Punkt einer bekannten Strecke antippen. Lange drücken zeigt die Lupe.':refPts.length===1?'Zweiten Punkt antippen.':refConfirmed?'Der Maßstab ist gesetzt.':'Beide Punkte prüfen, dann „Bestätigen“ antippen.';
   const msgs={
-    select:!plan?'Zuerst den Grundriss laden.':!scale?'Als Nächstes den Maßstab setzen.':dachF&&!scaleSchnitt?'Als Nächstes unter „Schnitt“ die Dachform erfassen.':!rooms.length?(Umriss.ready()?'Bereit: „Raum erkennen“ oder „Raum zeichnen“ antippen.':'Bereit: „Raum zeichnen“ antippen.'):'Raum antippen, um ihn zu bearbeiten. Punkte lassen sich verschieben.',
+    select:!plan?'Zuerst den Grundriss laden.':!scale?'Als Nächstes den Maßstab setzen.':dachF&&!scaleSchnitt?'Als Nächstes unter „Schnitt“ die Dachform erfassen.':!rooms.length?(Umriss.ready()?'Bereit: „Raum erkennen“ oder „Raum zeichnen“ antippen.':'Bereit: „Raum zeichnen“ antippen.'):selPt?'Punkt ausgewählt: löschen oder an eine andere Stelle ziehen.':selRoom!==null?'Punkt antippen zum Löschen, ziehen zum Verschieben.':'Raum antippen, um ihn zu bearbeiten.',
     ref:refMsg,
     draw:!curPts.length?'Die Ecken des Raums nacheinander antippen.':!can3?(curPts.length===1?'1 Punkt':curPts.length+' Punkte')+' gesetzt, mindestens 3 sind nötig.':'Zum Abschließen den roten Punkt antippen oder „Raum speichern“.',
     auto:autoMsg||'In einen Raum tippen, measup zeichnet den Umriss.',
@@ -2246,8 +2333,8 @@ function updSidebar(){
 
   const roomHtml = rooms.map((rm,i)=>{
     const sel=selRoom===i;
-    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><span>${e.n>1?e.n+' × ':''}${e.name||(art==='abzuege'?'Abzug':'Zusatzfläche')} ${zf(e.b)} × ${zf(e.h)} m${e.vob?' (VOB)':''}</span><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei});event.stopPropagation()">Entfernen</button></div>`;
-    const abzHtml=(rm.abzuege||[]).map((e,ei)=>eintrag(e,ei,'abzuege','− '+q(calcAbzug(e)))).join('');
+    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><button class="entry-ed" onclick="openEntry(${i},'${art==='abzuege'?'abzug':'zusatz'}',${ei});event.stopPropagation()" aria-label="${e.name||'Eintrag'} ändern">${e.n>1?e.n+' × ':''}${e.name||(art==='abzuege'?'Abzug':'Zusatzfläche')} ${mz(e.b).replace('.',',')} ×&nbsp;${mz(e.h).replace('.',',')}&nbsp;m</button><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei});event.stopPropagation()">Entfernen</button></div>`;
+    const abzHtml=(rm.abzuege||[]).map((e,ei)=>eintrag(e,ei,'abzuege',calcAbzug(e)?'− '+q(calcAbzug(e)):'durchgerechnet')).join('');
     const zusHtml=(rm.zusaetze||[]).map((e,ei)=>eintrag(e,ei,'zusaetze','+ '+q(calcZusatz(e)))).join('');
     const{a,wG,abzSum,zusSum,wN,sockel,acrylWD,acrylWW,dachStats:d}=roomStats(rm),cs=getCeilingStatsForRoom(rm);
     const werte=a===null?'':`<table class="st-t">${row('Boden',q(a))}`
@@ -2262,6 +2349,7 @@ function updSidebar(){
       <div class="add-row" onclick="event.stopPropagation()">
         <button onclick="openEntry(${i},'abzug')">+ Abzug</button>
         <button onclick="openEntry(${i},'zusatz')">+ Zusatzfläche</button>
+        ${viewMode!=='schnitt'&&Tueren.can(rm)?`<button onclick="Tueren.find(rooms[${i}].id,true)">Türen suchen</button>`:''}
         <button onclick="openEditRoom(${i})">Name und Höhe</button>
         <button onclick="activateSelectForRoom(${i})">Punkte ändern</button>
         <button class="edit-btn danger" onclick="delRoomByIdx(${i})">Löschen</button>
@@ -2302,7 +2390,7 @@ function activateDraw(){
   if(!scale){alert('Bitte zuerst das Maßstab setzen!');setTool('ref');return;}
   setTool('draw');
 }
-function setTool(t){if(t!=='ref')Kette.end();tool=t;autoRes=null;
+function setTool(t){if(t!=='ref')Kette.end();tool=t;autoRes=null;selPt=null;ptUndo=[];
   ['ref','auto'].forEach(id=>{const b=document.getElementById('btn-'+id);if(b)b.classList.toggle('active',id===t);});
   const addBtn=document.getElementById('btn-add-room');
   if(addBtn)addBtn.style.display=t==='draw'?'none':'';
@@ -2347,7 +2435,7 @@ async function resetRef(){
   await saveFloorState();
   setTool('ref');updStatus();updSidebar();syncDebugState();draw();updToolbarLockState();scheduleSave();
 }
-async function delEntry(ri,key,ei){rooms[ri][key].splice(ei,1);await saveRoom(rooms[ri]);updSidebar();updStatus();}
+async function delEntry(ri,key,ei){const t=rooms[ri][key][ei];if(key==='abzuege'&&t&&t.tuer){await Tueren.remove(t);return;}rooms[ri][key].splice(ei,1);await saveRoom(rooms[ri]);updSidebar();updStatus();}
 
 // ref confirm — new flow
 function confirmRef(){
@@ -2387,7 +2475,7 @@ function openRoomModal(){
   // setTool() waere hier falsch (es wuerde curPts leeren und damit den Umriss
   // ausblenden), die Toolbar muss aber trotzdem aus dem Zeichenmodus:
   const _ind=document.getElementById('btn-draw-active'); if(_ind)_ind.style.display='none';
-  updStatus();
+  updStatus();placePtUi();
   document.getElementById('room-modal-title').textContent='Raum erfassen';
   document.getElementById('m-name').value=autoRes&&autoRes[autoIdx].labels.length===1?autoRes[autoIdx].labels[0].name:'';
   document.getElementById('m-ok').disabled=false;
@@ -2424,7 +2512,7 @@ async function closeRoom(ok){
   editRoomIdx=null;pendingPts=null;mouseW=null;snapInfo=null;
   autoMsg='';setTool(autoRes?'auto':'select'); // leert curPts; beim Erkennen gleich weiter zum nächsten Raum
   updStatus();updSidebar();syncDebugState();draw();
-  if(target)await saveRoom(target);
+  if(target){await saveRoom(target);if(idx===null)Tueren.find(target.id);}
 }
 async function closeRef(ok){
   document.getElementById('mw-ref').style.display='none';
@@ -2468,11 +2556,31 @@ async function closeRef(ok){
   }
   updStatus();updSidebar();syncDebugState();draw();updToolbarLockState();
 }
-function openEntry(ri,mode){entryTarget={roomIdx:ri,mode};document.getElementById('entry-modal-title').textContent=mode==='abzug'?'Abzug hinzufügen':'Zusatzfläche hinzufügen';document.getElementById('e-name').value=mode==='abzug'?'Tür':'Stichwand';document.getElementById('e-b').value=mode==='abzug'?'0.90':'1.00';document.getElementById('e-h').value=mode==='abzug'?'2.00':'1.20';document.getElementById('e-n').value='1';document.getElementById('e-vob').checked=false;document.getElementById('vob-row').style.display=mode==='abzug'?'flex':'none';centerModal('mw-entry');setTimeout(()=>document.getElementById('e-name').focus(),50);}
+function openEntry(ri,mode,ei){
+  const ab=mode==='abzug',$=id=>document.getElementById(id),e=ei==null?null:rooms[ri][ab?'abzuege':'zusaetze'][ei],t=e&&ab&&e.tuer;
+  entryTarget={roomIdx:ri,mode,ei,art:t?t.art:null};
+  $('entry-modal-title').textContent=t?'Tür oder Durchgang':(ab?'Abzug ':'Zusatzfläche ')+(e?'ändern':'hinzufügen');$('e-ok').textContent=e?'Übernehmen':'Hinzufügen';
+  $('e-name').value=e?e.name:ab?'Tür':'Stichwand';$('e-b').value=e?e.b:ab?'0.90':'1.00';$('e-h').value=e?e.h:ab?'2.00':'1.20';$('e-n').value=e?e.n:'1';
+  $('e-vob').checked=!!(e&&e.vob);$('vob-row').style.display=ab?'flex':'none';$('e-art').style.display=t?'':'none';$('e-d').value=t?+(t.d*100).toFixed(1):'';
+  setArt(t?t.art:null);centerModal('mw-entry');if(!t)setTimeout(()=>$('e-name').focus(),50);
+}
+function setArt(a){
+  const $=id=>document.getElementById(id);if(!entryTarget)return;
+  if(a&&['Tür','Durchgang'].includes($('e-name').value.trim()))$('e-name').value=a;
+  entryTarget.art=a;document.querySelectorAll('#e-art button').forEach(b=>{b.classList.toggle('on',b.dataset.art===a);b.setAttribute('aria-pressed',b.dataset.art===a);});
+  $('e-d-box').style.visibility=a==='Durchgang'?'':'hidden';
+  $('e-both').style.display=a?'':'none';$('e-both').textContent=a==='Durchgang'?'Die Laibung kommt in Wandstärke dazu, je zur Hälfte in beiden Räumen. Änderungen gelten für beide Räume.':'Ohne Laibung gerechnet. Änderungen gelten für beide Räume.';
+}
 async function closeEntry(ok){
   document.getElementById('mw-entry').style.display='none';
-  if(ok&&entryTarget){const{roomIdx,mode}=entryTarget;const name=document.getElementById('e-name').value.trim()||(mode==='abzug'?'Öffnung':'Zusatz');const b=parseFloat(document.getElementById('e-b').value)||0.9,h=parseFloat(document.getElementById('e-h').value)||2,n=parseInt(document.getElementById('e-n').value)||1,vob=document.getElementById('e-vob').checked,key=mode==='abzug'?'abzuege':'zusaetze';if(!rooms[roomIdx][key])rooms[roomIdx][key]=[];rooms[roomIdx][key].push({name,b,h,n,vob:mode==='abzug'?vob:false});await saveRoom(rooms[roomIdx]);}
-  entryTarget=null;updSidebar();
+  const T=entryTarget;entryTarget=null;
+  if(ok&&T&&rooms[T.roomIdx]){
+    const val=id=>document.getElementById(id).value,ab=T.mode==='abzug',key=ab?'abzuege':'zusaetze',rm=rooms[T.roomIdx],old=T.ei==null?null:rm[key][T.ei];
+    const e={...(old||{}),name:val('e-name').trim()||(ab?'Öffnung':'Zusatz'),b:parseFloat(val('e-b'))||(old?old.b:.9),h:parseFloat(val('e-h'))||(old?old.h:2),n:parseInt(val('e-n'))||1,vob:ab&&document.getElementById('e-vob').checked};
+    if(!rm[key])rm[key]=[];if(old)rm[key][T.ei]=e;else rm[key].push(e);
+    if(ab&&e.tuer){e.tuer={...e.tuer,art:T.art,d:Math.min(1,parseFloat(val('e-d'))/100||e.tuer.d)};await Tueren.changed(rm,e);}else await saveRoom(rm);
+  }
+  updSidebar();draw();
 }
 
 // ── EXPORT ─────────────────────────────────────────────────
@@ -2587,8 +2695,8 @@ async function generatePDF(project,client,author,opts={}) {
     doc.setDrawColor(220,218,212);doc.line(ML,y+10,ML+CW,y+10);y+=11;
     if(opts.raumhoehe!==false){checkPage(6);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(130,120,100);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.text('  Raumhöhe: '+raumHoeheLabel(rm,dachStats),ML+2,y+4);y+=6;}
     if(dachStats&&opts.dach){checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(120,100,60);doc.text('  Decke flach: '+dachStats.deckeFlach.toFixed(2)+' m² · Schräge: '+dachStats.schraegeFlaeche.toFixed(2)+' m² · Decke gesamt: '+dachStats.deckeGesamt.toFixed(2)+' m²',ML+2,y+4);y+=6;}
-    if(opts.abzuege!==false)(rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=calcAbzug(e);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  − '+e.name+': '+e.b.toFixed(2)+'×'+e.h.toFixed(2)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?' → nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',colX.delta,y+4);y+=6;});
-    if(opts.abzuege!==false)(rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+e.b.toFixed(2)+'×'+e.h.toFixed(2)+' m × '+e.n,ML+2,y+4);doc.text('+'+calcZusatz(e).toFixed(2)+' m²',colX.delta,y+4);y+=6;});
+    if(opts.abzuege!==false)(rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=calcAbzug(e);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  − '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?' → nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',colX.delta,y+4);y+=6;});
+    if(opts.abzuege!==false)(rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n,ML+2,y+4);doc.text('+'+calcZusatz(e).toFixed(2)+' m²',colX.delta,y+4);y+=6;});
     // Laufende Meter: Sockelleisten
     if(opts.sockel!==false&&a!==null){
       const{sockel:sk,per:pr}=roomStats(rm);
@@ -2643,9 +2751,12 @@ document.addEventListener('keydown',e=>{
     spaceDown=true;cv.style.cursor='grab';e.preventDefault();return;
   }
   const tag=document.activeElement.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag))return;
+  if(e.key==='Escape'&&selPt){selPt=null;updStatus();draw();return;}
   if(e.key==='Escape'&&(tool==='draw'||tool==='auto')){cancelDraw();return;}
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){if(tool==='draw')undoPoint();else undoPt();e.preventDefault();return;}
   if((e.key==='Backspace'||e.key==='Delete')&&tool==='draw'&&curPts.length>0){undoPoint();e.preventDefault();}
-  else if((e.key==='Backspace'||e.key==='Delete')&&selRoom!==null){deleteSelected();e.preventDefault();}
+  else if((e.key==='Backspace'||e.key==='Delete')&&selPt){delPt();e.preventDefault();}
+  else if((e.key==='Backspace'||e.key==='Delete')&&selRoom!==null){delRoomByIdx(selRoom);e.preventDefault();}
 });
 
 document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;cv.style.cursor=tool==='draw'?'crosshair':tool==='ref'?'cell':schnittDrawMode?'crosshair':'default';}});
@@ -2724,7 +2835,7 @@ function handleTap(wx,wy){
     return;
   }
   if(tool==='select'){
-    let found=-1;rooms.forEach((rm,i)=>{if(ptInPoly(wx,wy,rm.points))found=i;});
+    selPt=null;let found=-1;rooms.forEach((rm,i)=>{if(ptInPoly(wx,wy,rm.points))found=i;});
     selRoom=found>=0?found:null;
     updStatus();updSidebar();syncDebugState();draw();
     if(selRoom!==null){
@@ -2763,7 +2874,7 @@ cv.addEventListener('mousemove',e=>{
   if(dragRefIdx!==null){const w=toW(e.clientX,e.clientY);refPts[dragRefIdx]={x:w.x,y:w.y};draw();return;}
   if(dragSchnittIdx!==null){const w=toW(e.clientX,e.clientY);schnittPts[dragSchnittIdx]={x:w.x,y:w.y};draw();return;}
   if(drawDragIdx!==null){const w=toW(e.clientX,e.clientY);curPts[drawDragIdx]={x:w.x,y:w.y};draw();return;}
-  if(drag){const w=toW(e.clientX,e.clientY);rooms[drag.roomIdx].points[drag.ptIdx]={x:w.x,y:w.y};updSidebar();draw();return;}
+  if(drag){moveDrag(e);return;}
   if(isPanning){panX+=e.clientX-lastPX;panY+=e.clientY-lastPY;lastPX=e.clientX;lastPY=e.clientY;draw();updStatus();return;}
   const w=toW(e.clientX,e.clientY);mouseW=w;
   snapInfo=((tool==='draw'&&curPts.length>0)||tool==='ref')?getSnap(w.x,w.y):null;
@@ -2802,7 +2913,7 @@ cv.addEventListener('mousedown',e=>{
   const w=toW(e.clientX,e.clientY);
   const ri=hitRefPoint(w.x,w.y);if(ri!==null){dragRefIdx=ri;cv.style.cursor='grabbing';return;}
   if(viewMode==='schnitt'&&schnittPts.length>0){const si=hitSchnittPoint(w.x,w.y);if(si!==null){dragSchnittIdx=si;cv.style.cursor='grabbing';return;}}
-  if(tool==='select'){const pt=hitPoint(w.x,w.y);if(pt){drag=pt;cv.style.cursor='grabbing';return;}const ed=hitEdge(w.x,w.y);if(ed){rooms[ed.roomIdx].points.splice(ed.edgeIdx+1,0,{x:ed.x,y:ed.y});drag={roomIdx:ed.roomIdx,ptIdx:ed.edgeIdx+1};cv.style.cursor='grabbing';updSidebar();draw();return;}}
+  const pt=hitPoint(w.x,w.y);if(pt){startDrag(pt,e);cv.style.cursor='grabbing';return;}const ed=hitEdge(w.x,w.y);if(ed){startDrag(insertPt(ed),e,true);cv.style.cursor='grabbing';updSidebar();draw();return;}
   handleTap(w.x,w.y);
 });
 cv.addEventListener('mouseup',async e=>{
@@ -2813,7 +2924,7 @@ cv.addEventListener('mouseup',async e=>{
   }
   if(dragSchnittIdx!==null){dragSchnittIdx=null;schnittClosed=schnittPts.length>=5;scheduleSave();draw();cv.style.cursor='default';return;}
   if(drawDragIdx!==null){drawDragIdx=null;draw();return;}
-  if(drag){const rm=rooms[drag.roomIdx];await saveRoom(rm);drag=null;updSidebar();draw();}
+  if(drag)endDrag();
   isPanning=false;
 });
 // dblclick removed: closing via isClosing() snap or 'Raum speichern' button
@@ -2822,7 +2933,7 @@ cv.addEventListener('wheel',e=>{
   e.preventDefault();
   // Zoom/Pan bricht laufendes Panning und Drag ab
   isPanning=false;
-  drag=null;
+  dropDrag();
   const isPinch=e.ctrlKey; // ctrlKey = trackpad pinch or Ctrl+scroll = zoom
   if(!isPinch){
     // Two-finger trackpad scroll OR regular scroll wheel → pan the canvas
@@ -2846,7 +2957,7 @@ cv.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse')return;e.preventDefault();cv.setPointerCapture(e.pointerId);activePtr[e.pointerId]=e;
   const ptrs=Object.values(activePtr);
   if(ptrs.length===2){
-    clearLp();hideMag();drag=null;dragRefIdx=null;isPanning=false;
+    clearLp();hideMag();dropDrag();dragRefIdx=null;isPanning=false;
     const t0=ptrs[0],t1=ptrs[1];
     pinchDist=Math.hypot(t1.clientX-t0.clientX,t1.clientY-t0.clientY);
     pinchMidX=(t0.clientX+t1.clientX)/2;pinchMidY=(t0.clientY+t1.clientY)/2;
@@ -2859,7 +2970,7 @@ cv.addEventListener('pointerdown',e=>{
   const w=toW(e.clientX,e.clientY);
   const ri=hitRefPoint(w.x,w.y);if(ri!==null){dragRefIdx=ri;return;}
   if(viewMode==='schnitt'&&schnittPts.length>0){const si=hitSchnittPoint(w.x,w.y);if(si!==null){dragSchnittIdx=si;return;}}
-  if(tool==='select'){const pt=hitPoint(w.x,w.y);if(pt){drag=pt;return;}}
+  const pt=hitPoint(w.x,w.y);if(pt){startDrag(pt,e);return;}
   // Panning nur im select-Modus ohne Drag-Ziel und ohne aktiven Zeichen-Modus
   if((tool==='select'||tool==='auto')&&drag===null&&dragRefIdx===null&&dragSchnittIdx===null&&!schnittDrawMode){
     isPanning=true;
@@ -2876,7 +2987,7 @@ cv.addEventListener('pointermove',e=>{
   if(dragRefIdx!==null){refPts[dragRefIdx]={x:w.x,y:w.y};draw();return;}
   if(!isPanning)mouseW=w; // Touch-Preview nur wenn nicht am Navigieren
   if(dragSchnittIdx!==null){schnittPts[dragSchnittIdx]={x:w.x,y:w.y};draw();return;}
-  if(drag){rooms[drag.roomIdx].points[drag.ptIdx]={x:w.x,y:w.y};updSidebar();draw();return;}
+  if(drag){moveDrag(e);return;}
   if(magActive){const s=getSnap(w.x,w.y);magWorldPos={x:s.x,y:s.y};showMag(e.clientX,e.clientY,s.x,s.y);draw();return;}
   if(lpTimer&&moved>MOVE_THR){clearLp();isPanning=true;}
   if(isPanning){panX+=e.clientX-lastPX;panY+=e.clientY-lastPY;lastPX=e.clientX;lastPY=e.clientY;draw();updStatus();}
@@ -2900,13 +3011,13 @@ cv.addEventListener('pointerup',async e=>{
     dragRefIdx=null;updSidebar();draw();isPanning=false;saveFloorState();scheduleSave();return;
   }
   if(dragSchnittIdx!==null){dragSchnittIdx=null;schnittClosed=schnittPts.length>=5;scheduleSave();draw();return;}
-  if(drag){const rm=rooms[drag.roomIdx];await saveRoom(rm);drag=null;updSidebar();draw();isPanning=false;return;}
+  if(drag){endDrag();isPanning=false;return;}
   isPanning=false;
   if(hadMag){const pos=magWorldPos;hideMag();if(pos)handleTap(pos.x,pos.y);return;}
   const moved=Math.hypot(e.clientX-lpStartX,e.clientY-lpStartY);
-  if(moved<MOVE_THR){const w=toW(e.clientX,e.clientY);if(tool==='select'){const ed=hitEdge(w.x,w.y);if(ed){rooms[ed.roomIdx].points.splice(ed.edgeIdx+1,0,{x:ed.x,y:ed.y});updSidebar();draw();return;}}handleTap(w.x,w.y);}
+  if(moved<MOVE_THR){const w=toW(e.clientX,e.clientY);if(tool==='select'){const ed=hitEdge(w.x,w.y);if(ed){selPt=insertPt(ed);ptsChanged(ed.roomIdx);return;}}handleTap(w.x,w.y);}
 },{passive:false});
-cv.addEventListener('pointercancel',e=>{delete activePtr[e.pointerId];clearLp();hideMag();drag=null;dragRefIdx=null;dragSchnittIdx=null;drawDragIdx=null;isPanning=false;pinchDist=null;mouseW=null;snapInfo=null;draw();});
+cv.addEventListener('pointercancel',e=>{delete activePtr[e.pointerId];clearLp();hideMag();dropDrag();dragRefIdx=null;dragSchnittIdx=null;drawDragIdx=null;isPanning=false;pinchDist=null;mouseW=null;snapInfo=null;draw();});
 // Track last touch end to suppress iOS synthetic mouse events
 let lastTouchEnd=0;
 cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')lastTouchEnd=Date.now();},{passive:true,capture:true});
@@ -2993,7 +3104,7 @@ const Umriss=(()=>{
   async function copyFrom(id){const me=++job,to=currentFloor.id;D=null;const r=await db('readonly',o=>o.get(id));if(me!==job)return;D=r;db('readwrite',o=>r?o.put(r,to):o.delete(to));refresh();}
 
   // ── Kleinste geschlossene Fläche um den Nullpunkt; Maße in Metern ──
-  function face(S){
+  function walls(S){
     // 1. Kollineare Stücke zusammenfassen: Gerade (Richtung d, Abstand q), Bereich lo..hi
     const T=[];
     for(const [x1,y1,x2,y2] of S){
@@ -3008,7 +3119,7 @@ const Umriss=(()=>{
     const pt=(t,u,q=t.q)=>[t.c*u-t.d*q,t.d*u+t.c*q],seg=(t,lo,hi,q=t.q)=>[...pt(t,lo,q),...pt(t,hi,q)];
     const near=(m,x,y)=>{const u=m.c*x+m.d*y,q=-m.d*x+m.c*y,o=u<m.lo?m.lo-u:u>m.hi?u-m.hi:0;return Math.hypot(o,q-m.q);};
     const crosses=(m,s)=>{const q1=-m.d*s[0]+m.c*s[1]-m.q,q2=-m.d*s[2]+m.c*s[3]-m.q;if(q1*q2>0||q1===q2)return false;const f=q1/(q1-q2),u=m.c*(s[0]+f*(s[2]-s[0]))+m.d*(s[1]+f*(s[3]-s[1]));return u>=m.lo-.01&&u<=m.hi+.01;};
-    const free=s=>!M.some(m=>crosses(m,s)),B=[];
+    const free=s=>!M.some(m=>crosses(m,s)),B=[],O=[]; // O: Öffnungen als Mittellinie, w = Breite, d = Wandstärke
     // 2. Öffnungen: zwei echte Wandenden (Laibungen), die sich gegenüberstehen
     const J=M.filter(m=>m.hi-m.lo>=.08&&m.hi-m.lo<=.56).map(m=>{
       // Zu welcher Seite laufen die Wandflächen vom Ende weg? Nur dort liegt die Wand.
@@ -3022,7 +3133,7 @@ const Umriss=(()=>{
       if(g<.5||g>4.2||hi-lo<.07||!a.minus||!b.plus)continue;
       const line=(u,e)=>[...pt(a.m,u,a.m.q-e),...pt(a.m,u,b.m.q+e)];
       if(!free(line((lo+hi)/2,-.03)))continue;
-      B.push(line(lo,.012),line(hi,.012));
+      B.push(line(lo,.012),line(hi,.012));O.push({l:line((lo+hi)/2,0),w:g,d:hi-lo});
     }
     // 3. Wandflächen, die ohne Laibungslinie enden: gerade Fortsetzung suchen
     const loose=(m,u)=>{const p=pt(m,u);return!M.some(o=>o.a!==m.a&&o.hi-o.lo>.05&&near(o,p[0],p[1])<.02);};
@@ -3030,8 +3141,12 @@ const Umriss=(()=>{
       const x=M[i],y=M[k];if(i===k||x.a!==y.a||Math.abs(x.q-y.q)>.015)continue;
       const g=y.lo-x.hi;if(g<=.1||g>3.2||x.hi-x.lo<.05||y.hi-y.lo<.05)continue;
       if(!(loose(x,x.hi)||loose(y,y.lo))||!free(seg(x,x.hi+.03,y.lo-.03)))continue;
-      B.push(seg(x,x.hi-.02,y.lo+.02));
+      B.push(seg(x,x.hi-.02,y.lo+.02));O.push({l:seg(x,x.hi,y.lo),w:g,d:0});
     }
+    return{M,B,O,seg};
+  }
+  function face(S){
+    const {M,B,seg}=walls(S);
     // 4. Netz aus allen Schnittpunkten, offene Enden abschneiden
     const E=M.map(m=>seg(m,m.lo-.012,m.hi+.012)).concat(B),cut=E.map(()=>[0,1]);
     for(let i=0;i<E.length;i++){
@@ -3070,18 +3185,29 @@ const Umriss=(()=>{
     if(!best)return null;
     // 6. Hin-und-zurück-Kanten und Punkte auf gerader Strecke entfernen
     let P=best.P,go=true;
-    while(go&&P.length>3){
+    const clean=()=>{go=true;while(go&&P.length>3){
       go=false;
       for(let k=0;k<P.length;k++){
         const a=P[(k+P.length-1)%P.length],b=P[k],c=P[(k+1)%P.length],l=Math.hypot(c.x-a.x,c.y-a.y);
         if(l<.004||Math.hypot(b.x-a.x,b.y-a.y)<.006||Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))/l<.006){P.splice(k,1);go=true;break;}
       }
+    }};
+    clean();
+    // 7. Offene Türblätter: dünne Zacke (unter 7 cm, 0,5 bis 1,4 m lang) in den Raum. So dünn ist keine Wand.
+    for(let k=0;k<P.length&&P.length>5;k++){
+      const n=P.length,[a,b,c,d]=[0,1,2,3].map(i=>P[(k+i)%n]),ab=Math.hypot(b.x-a.x,b.y-a.y),bc=Math.hypot(c.x-b.x,c.y-b.y),cd=Math.hypot(d.x-c.x,d.y-c.y),l=Math.min(ab,cd);
+      if(bc>.07||l<.5||l>1.4||((b.x-a.x)*(d.x-c.x)+(b.y-a.y)*(d.y-c.y))/ab/cd>-.995)continue;
+      const f=l/ab,g=l/cd,Q=P.filter(p=>p!==b&&p!==c),at=Q.indexOf(a)+1;
+      const u={x:b.x+(a.x-b.x)*f,y:b.y+(a.y-b.y)*f},v={x:c.x+(d.x-c.x)*g,y:c.y+(d.y-c.y)*g};
+      if([u,v].some(p=>projSeg(p.x,p.y,a,d).d>.04))Q.splice(at,0,u,v); // sonst schließt die Wand gerade
+      if(polyArea(Q)<=polyArea(P))continue; // Nische statt Zacke
+      P=Q;clean();k=-1;
     }
     return P.length>2?{pts:P,area:polyArea(P)}:null;
   }
 
   // x,y in PDF-Punkten, m = PDF-Punkte je Meter
-  function find(x,y,m){
+  function near(x,y,m){
     const S=[],R=16;
     for(let i=0;i<D.w.length;i++){
       const a=(D.s[4*i]-x)/m,b=(D.s[4*i+1]-y)/m,c=(D.s[4*i+2]-x)/m,d=(D.s[4*i+3]-y)/m;
@@ -3089,11 +3215,14 @@ const Umriss=(()=>{
       const l=Math.hypot(c-a,d-b);if(l>=.004)S.push({s:[a,b,c,d],l,w:D.w[i]});
     }
     const len=new Map();for(const e of S)if(e.l>=.5)len.set(e.w,(len.get(e.w)||0)+e.l);
-    const pens=[...len].filter(e=>e[1]>=8).map(e=>e[0]).sort((a,b)=>b-a).slice(0,3),out=[];
-    for(const p of pens){
-      let L=S.filter(e=>e.w>=p-.001);if(L.length>5000)L=L.filter(e=>e.l>=.08);
+    const pens=[...len].filter(e=>e[1]>=8).map(e=>e[0]).sort((a,b)=>b-a).slice(0,3);
+    return pens.map(p=>{let L=S.filter(e=>e.w>=p-.001);if(L.length>5000)L=L.filter(e=>e.l>=.08);return L.map(e=>e.s);});
+  }
+  function find(x,y,m){
+    const out=[];
+    for(const L of near(x,y,m)){
       if(L.length>5000)break; // zu viele Linien: das sind Möbel und Schraffuren, keine Wände
-      const r=face(L.map(e=>e.s));
+      const r=face(L);
       if(r&&!out.some(o=>Math.abs(o.area/r.area-1)<.015))out.push({area:r.area,pts:r.pts.map(q=>({x:q.x*m+x,y:q.y*m+y}))});
     }
     // Ganze Hausumrisse aussortieren, wenn es einen plausiblen Raum gibt
@@ -3121,13 +3250,62 @@ const Umriss=(()=>{
     const [px,py]=toPage(x,y),m=perM();
     return find(px,py,m).map(r=>({area:r.area,labels:labels(r.pts,m),pts:r.pts.map(toWorld)}));
   }
+  // Öffnungen in den Wänden eines Raums, hinter denen ein weiterer Raum liegt. others() liefert die
+  // schon gezeichneten Räume; wo noch keiner ist, wird die Fläche hinter der Öffnung gesucht.
+  const DMAX=.42; // dickere Wände sind Außen- oder Haustrennwände
+  const STDB=[.51,.635,.76,.885,1.01,1.135,1.26,1.385,1.51,1.635,1.76,1.885,2.01];
+  async function doors(pts,others){
+    const m=perM(),me=job,W=pts.map(p=>toPage(p.x,p.y)),xs=W.map(p=>p[0]),ys=W.map(p=>p[1]),pp=W.map(p=>({x:p[0],y:p[1]}));
+    let c=null,cd=-1; // Punkt im Raum mit dem größten Abstand zur Wand
+    for(let i=1;i<12;i++)for(let k=1;k<12;k++){const x=Math.min(...xs)+(Math.max(...xs)-Math.min(...xs))*i/12,y=Math.min(...ys)+(Math.max(...ys)-Math.min(...ys))*k/12;if(!ptInPoly(x,y,pp))continue;const d=Math.min(...pp.map((p,q)=>projSeg(x,y,p,pp[(q+1)%pp.length]).d));if(d>cd){cd=d;c=[x,y];}}
+    if(!c)return[];
+    const rel=q=>q.map(p=>({x:(p.x-c[0])/m,y:(p.y-c[1])/m})),P=rel(pp),area=polyArea(P),out=[];
+    const pause=()=>new Promise(r=>setTimeout(r,0)),hit=(Q,x,y,e)=>Q.some((a,i)=>{const b=Q[(i+1)%Q.length],l=Math.hypot(b.x-a.x,b.y-a.y);return l>.3&&projSeg(x,y,a,b).d<e.tol&&Math.abs((b.x-a.x)*e.nx+(b.y-a.y)*e.ny)<.08*l;});
+    // Quer durch die Öffnung laufende Linien: Türen haben höchstens die Schwelle an den Wandkanten,
+    // Fenster dagegen Rahmen und Glas in der Wand. Auch eine Brüstungshöhe daneben spricht für ein Fenster.
+    const window_=(mx,my,ux,uy,w,d)=>{
+      const a=c[0]+(mx-ux*w/2)*m,b=c[1]+(my-uy*w/2)*m,V=[];
+      for(let k=0;k<D.w.length;k++){
+        const x1=(D.s[4*k]-a)/m,y1=(D.s[4*k+1]-b)/m,x2=(D.s[4*k+2]-a)/m,y2=(D.s[4*k+3]-b)/m,v1=-x1*uy+y1*ux,v2=-x2*uy+y2*ux;
+        if(Math.abs(v1)>d/2+.03||Math.abs(v1-v2)>.02)continue;
+        const u1=x1*ux+y1*uy,u2=x2*ux+y2*uy;if(Math.min(u1,u2)<.06&&Math.max(u1,u2)>w-.06&&!V.some(v=>Math.abs(v-v1)<.004))V.push(v1);
+      }
+      return V.length>2||V.some(v=>Math.abs(v)<d/2-.03)||D.t.some(t=>/^BRH?\b/.test(t.s)&&Math.hypot((t.x-c[0])/m-mx,(t.y-c[1])/m-my)<.6);
+    };
+    const LL=near(c[0],c[1],m);
+    for(const [pi,L] of LL.entries()){
+      if(L.length>5000)break;
+      await pause();if(me!==job)return[];
+      for(const o of walls(L).O){
+        if(o.w<.55||o.w>3.6||o.d>DMAX)continue;
+        const [x1,y1,x2,y2]=o.l,mx=(x1+x2)/2,my=(y1+y2)/2,ux=(x2-x1)/o.w,uy=(y2-y1)/o.w;let s=0,fx,fy;
+        for(const g of [1,-1]){const nx=-uy*g,ny=ux*g;fx=mx-nx*o.d/2;fy=my-ny*o.d/2;if(hit(P,fx,fy,{nx,ny,tol:.1})&&ptInPoly(fx-nx*.15,fy-ny*.15,P)&&!ptInPoly(mx+nx*(o.d/2+.12),my+ny*(o.d/2+.12),P)){s=g;break;}}
+        if(!s||out.some(q=>Math.hypot(q.mx-fx,q.my-fy)<.3))continue;
+        const nx=-uy*s,ny=ux*s,e={nx,ny,tol:.05},Q=others().map(p=>rel(p.map(v=>{const [x,y]=toPage(v.x,v.y);return{x,y};})));
+        // Abstand bis zur gegenüberliegenden Wandfläche = Wandstärke
+        const depth=R=>{for(let t=.04;t<=.62;t+=.01)if(ptInPoly(fx+nx*t,fy+ny*t,R))return hit(R,fx+nx*t,fy+ny*t,e)?t-.005:0;return 0;};
+        let d=0;for(const R of Q){d=depth(R);if(d)break;}
+        if(!d)for(const t of o.d?[o.d+.2]:[.35,.6]){ // noch kein Raum gezeichnet: ist dahinter einer?
+          await pause();if(me!==job)return[];
+          const qx=fx+nx*t,qy=fy+ny*t;if(ptInPoly(qx,qy,P))break;
+          for(const K of [near(c[0]+qx*m,c[1]+qy*m,m)[pi]]){if(!K||K.length>5000)break;const r=face(K);if(!r||r.area<1||r.area>120)continue;const R=r.pts.map(p=>({x:p.x+qx,y:p.y+qy}));if(ptInPoly(0,0,R))continue;d=depth(R);if(d)break;}
+          if(d)break;
+        }
+        if(d<.06||d>DMAX||window_(fx+nx*d/2,fy+ny*d/2,ux,uy,o.w,d))continue; // Glaswand, Außenwand, Fenster
+        const b=STDB.find(v=>Math.abs(v-o.w)<.015)||Math.round(o.w*100)/100,cx=fx+nx*d/2,cy=fy+ny*d/2,pg=k=>[(c[0]+(cx+ux*b/2*k)*m)/D.W,(c[1]+(cy+uy*b/2*k)*m)/D.H];
+        out.push({mx:fx,my:fy,b,d:Math.round(d*200)/200,p:[...pg(-1),...pg(1)].map(v=>+v.toFixed(5))});
+      }
+      const r=face(L);if(r&&Math.abs(r.area/area-1)<.1)break; // dieser Stift zeichnet die Wände
+    }
+    return out;
+  }
   // Liegt der gemessene Maßstab dicht an einem üblichen, gilt der übliche
   function paperScale(sc){
     if(!D||!imgW)return null;
     const n=1/(sc*D.W/(turned()?imgH:imgW)*.0254/72);
     return[20,25,50,75,100,200,250,500].filter(s=>Math.abs(n/s-1)<.015).map(s=>({n:s,scale:sc*n/s}))[0]||null;
   }
-  return{fromPage,restore,copyFrom,clear,at,paperScale,extract,db,ready:()=>!!D,_data:()=>D};
+  return{fromPage,restore,copyFrom,clear,at,doors,paperScale,extract,db,ready:()=>!!D,_face:face,_data:()=>D};
 })();
 
 // ── MASSSTAB AUS DER MASSKETTE ─────────────────────────────
@@ -3253,6 +3431,80 @@ const Kette=(()=>{
   }
   return{take,clear,restore,copyFrom,offer,next,place,end,manual,tap,apply,draw:drawAll,render,turn(){flip=!flip;loupe();},edit(){edit=true;render();$('kette-in').focus();},get on(){return on;},_k:()=>K};
 })();
+// ── TÜREN AUS DEM PLAN ─────────────────────────────────────
+// Öffnungen zwischen zwei Räumen kommen beim Speichern als Abzug „Tür“ in die Liste, in beiden Räumen
+// mit derselben Kennung (e.tuer.id). Ändern und Entfernen wirken deshalb immer auf beide Seiten.
+// Die Lage liegt in Anteilen der ungedrehten Planseite, damit sie das Drehen des Plans übersteht.
+const Tueren=(()=>{
+  const H=2.01; // übliches Rohbaumaß, im Plan steht die Höhe nicht lesbar
+  const turnIn=(a,b)=>{const r=imgRotationGrundriss;return r===90?[1-b,a]:r===180?[1-a,1-b]:r===270?[b,1-a]:[a,b];};
+  const world=p=>[[p[0],p[1]],[p[2],p[3]]].map(([a,b])=>{const [u,v]=turnIn(a,b);return{x:imgX+u*imgW,y:imgY+v*imgH};});
+  const mid=p=>{const [a,b]=world(p);return{x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
+  const same=(p,q)=>{const a=mid(p),b=mid(q);return Math.hypot(a.x-b.x,a.y-b.y)<.3*scaleGrundriss;};
+  const own=rm=>(rm.abzuege||[]).filter(e=>e.tuer),hand=rm=>(rm.abzuege||[]).some(e=>!e.tuer&&/tür|durchgang/i.test(e.name||''));
+  const has=(rm,p)=>own(rm).some(e=>same(e.tuer.p,p));
+  const copy=e=>({...e,tuer:{...e.tuer,p:[...e.tuer.p]}});
+  const goneKey=()=>'measup-tueren-weg-'+currentFloor.id,gone=()=>{try{return JSON.parse(localStorage.getItem(goneKey()))||[];}catch(e){return[];}};
+  // Durchgang ohne Zarge: Laibung in Wandstärke, je zur Hälfte in beiden Räumen
+  function laib(rm,e){
+    rm.zusaetze=(rm.zusaetze||[]).filter(z=>z.tuer!==e.tuer.id);
+    if(e.tuer.art==='Durchgang')rm.zusaetze.push({name:'Laibung Durchgang',b:+(e.b+2*e.h).toFixed(3),h:+(e.tuer.d/2).toFixed(4),n:e.n,vob:false,tuer:e.tuer.id});
+  }
+  function put(rm,e){if(!rm.abzuege)rm.abzuege=[];const n=copy(e);rm.abzuege.push(n);laib(rm,n);}
+  // Liegt die Tür an einer Wand dieses Raums? Beide Enden müssen vor derselben Kante liegen.
+  function touches(rm,t){
+    const E=world(t.p),lim=(t.d/2+.12)*scaleGrundriss,P=rm.points,c=mid(t.p);if(ptInPoly(c.x,c.y,P))return false;
+    return P.some((a,i)=>{const b=P[(i+1)%P.length];return E.every(p=>projSeg(p.x,p.y,a,b).d<lim);});
+  }
+  async function find(id,byHand){
+    const fl=currentFloor&&currentFloor.id,get=()=>currentFloor&&currentFloor.id===fl?rooms.find(r=>r.id===id):null;
+    let rm=get(),n=0,wide=0;if(!rm||!id||!scaleGrundriss)return;
+    const dirty=new Set();
+    // 1. Türen, die ein Nachbarraum schon kennt (geht auch ohne Planlinien)
+    for(const o of rooms)if(o!==rm)for(const e of own(o))if(!has(rm,e.tuer.p)&&touches(rm,e.tuer)&&rooms.filter(r=>own(r).some(x=>x.tuer.id===e.tuer.id)).length<2){put(rm,e);dirty.add(rm.id);n++;}
+    // 2. Öffnungen aus den Planlinien
+    if(Umriss.ready()){
+      let L=[];try{L=await Umriss.doors(rm.points,()=>rooms.filter(r=>r.id!==id).map(r=>r.points));}catch(e){console.warn('Türen nicht lesbar',e);}
+      rm=get();if(!rm)return;const weg=gone();
+      for(const o of L){
+        if(has(rm,o.p)||(!byHand&&weg.some(p=>same(p,o.p))))continue;
+        if(o.b>2.1){wide++;continue;}
+        const e={name:'Tür',b:o.b,h:Math.min(H,rm.height||H),n:1,vob:true,tuer:{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),p:o.p,d:o.d,art:'Tür'}};
+        const da=rooms.flatMap(r=>r===rm?[]:own(r)).find(x=>same(x.tuer.p,o.p)&&rooms.filter(r=>own(r).some(y=>y.tuer.id===x.tuer.id)).length<2);
+        if(da){put(rm,da);dirty.add(rm.id);n++;continue;} // der Nachbar war schneller
+        put(rm,e);dirty.add(rm.id);n++;
+        const nb=rooms.find(r=>r!==rm&&!has(r,o.p)&&!hand(r)&&touches(r,e.tuer));if(nb){put(nb,e);dirty.add(nb.id);}
+      }
+    }
+    const msg=(n?(n===1?'1 Tür':n+' Türen')+' eingetragen, Höhe 2,01 m angenommen. ':'')+(wide?(wide===1?'Eine breite Öffnung':wide+' breite Öffnungen')+' über 2,10 m bitte selbst prüfen. ':'');
+    if(msg&&tool==='auto'&&!autoRes)autoMsg='„'+rm.name+'“: '+msg+'Nächsten Raum antippen.';
+    else if(byHand)alert(msg||'An diesem Raum ist keine Tür zu einem Nachbarraum zu finden.');
+    updStatus();updSidebar();draw();
+    for(const r of rooms.filter(r=>dirty.has(r.id)))await saveRoom(r);
+  }
+  // Nach einer Änderung: gleiche Tür in den anderen Räumen nachziehen
+  async function changed(rm,e){
+    laib(rm,e);const D=[rm];
+    for(const r of rooms)if(r!==rm)r.abzuege=(r.abzuege||[]).map(x=>{if(!x.tuer||x.tuer.id!==e.tuer.id)return x;D.push(r);return copy(e);});
+    D.slice(1).forEach(r=>laib(r,e));for(const r of D)await saveRoom(r);
+  }
+  async function remove(e){
+    const id=e.tuer.id,D=rooms.filter(r=>own(r).some(x=>x.tuer.id===id));
+    try{localStorage.setItem(goneKey(),JSON.stringify([...gone(),e.tuer.p].slice(-60)));}catch(x){}
+    D.forEach(r=>{r.abzuege=r.abzuege.filter(x=>!x.tuer||x.tuer.id!==id);r.zusaetze=(r.zusaetze||[]).filter(z=>z.tuer!==id);});
+    updSidebar();updStatus();draw();for(const r of D)await saveRoom(r);
+  }
+  function drawAll(){ // Lage im Plan zeigen, damit falsche Treffer auffallen
+    if(!scaleGrundriss)return;const seen=new Set();
+    rooms.forEach((rm,i)=>own(rm).forEach(e=>{
+      if(seen.has(e.tuer.id))return;seen.add(e.tuer.id);
+      const [a,b]=world(e.tuer.p),hot=selRoom!==null&&rooms[selRoom]&&own(rooms[selRoom]).some(x=>x.tuer.id===e.tuer.id);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot?'rgba(176,116,10,.75)':'rgba(28,43,58,.45)';ctx.stroke();
+    }));
+  }
+  const can=rm=>Umriss.ready()&&!!scaleGrundriss&&!own(rm).length&&!hand(rm);
+  return{find,changed,remove,draw:drawAll,can};
+})();
 function updAutoButton(){
   const b=document.getElementById('btn-auto');if(!b)return;
   b.style.display=Umriss.ready()?'':'none';
@@ -3263,14 +3515,14 @@ function activateAuto(){
   autoMsg='';setTool('auto');
 }
 function autoShow(){
-  const r=autoRes[autoIdx];curPts=r.pts.map(p=>({...p}));
+  const r=autoRes[autoIdx];curPts=r.pts.map(p=>({...p}));selPt=null;ptUndo=[];
   const f=a=>a.toFixed(2).replace('.',',')+' m²',L=r.labels,ab=L.length===1&&Math.abs(r.area/L[0].area-1)>.08;
   autoMsg=f(r.area)+' erkannt'+(L.length===1?' (im Plan: '+(L[0].name?L[0].name+', ':'')+f(L[0].area)+')':'')+'. '+
-    (L.length>1?'Im Plan sind das '+L.length+' Räume ohne Tür dazwischen. „Raum speichern“ oder einzeln zeichnen.':ab?'Weicht vom Plan ab: Umriss bitte prüfen.':'„Raum speichern“ oder neu antippen.');
+    (L.length>1?'Im Plan sind das '+L.length+' Räume ohne Tür dazwischen. „Raum speichern“ oder einzeln zeichnen.':ab?'Weicht vom Plan ab: Umriss prüfen, Punkte lassen sich ziehen und löschen.':'„Raum speichern“ oder neu antippen.');
   updStatus();draw();
 }
 function autoTap(x,y){
-  autoRes=null;curPts=[];
+  autoRes=null;curPts=[];selPt=null;ptUndo=[];
   if(rooms.some(r=>ptInPoly(x,y,r.points)))autoMsg='Dieser Raum ist schon erfasst.';
   else{
     let r=[];try{r=Umriss.at(x,y);}catch(e){console.error('Raum erkennen',e);}
@@ -3494,7 +3746,7 @@ async function loadPDF(file){
 }
 
 function setView(v){
-  Modell.close();Kette.end();
+  Modell.close();Kette.end();selPt=null;ptUndo=[];
   viewMode=v;
   // Switch active scale and restore ref pts
   if(v==='schnitt'){
@@ -3683,13 +3935,15 @@ function fitSchnitt(){
 }
 
 async function rotatePlan(){
-  if(viewMode==='grundriss'&&rooms.length>0){
-    alert('Bitte zuerst alle Räume löschen bevor der Plan gedreht wird – sonst stimmen die Koordinaten nicht mehr.');return;
-  }
+  const v=viewMode,activeImg=v==='schnitt'?schnittImg:img;
+  if(!activeImg)return;
+  if(tool==='draw'||tool==='auto')cancelDraw(); // angefangener Umriss
+  selPt=null;ptUndo=[];drag=null;
+  // Alles, was auf dem Plan liegt, relativ zum Plan merken und mitdrehen
+  const f0=getFrameForView(v),turn=pts=>normalizePtsForView(pts,v).map(p=>({rx:1-p.ry,ry:p.rx}));
+  const ref=turn(v==='schnitt'?refPtsSchnitt:refPtsGrundriss),cur=turn(refPts),sp=v==='schnitt'?turn(schnittPts):null,rp=v==='schnitt'?[]:rooms.map(rm=>turn(rm.points));
   const newRot=(getCurrentRotation()+90)%360;
   setCurrentRotation(newRot);
-  const activeImg=viewMode==='schnitt'?schnittImg:img;
-  if(!activeImg)return;
   const r=wrap.getBoundingClientRect();
   const odd=newRot===90||newRot===270;
   const srcW=odd?activeImg.height:activeImg.width, srcH=odd?activeImg.width:activeImg.height;
@@ -3700,9 +3954,19 @@ async function rotatePlan(){
   } else {
     imgW=srcW*ratio;imgH=srcH*ratio;imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
   }
-  await saveFloorState();
+  const back=pts=>denormalizePtsForView(pts,v),k=getFrameForView(v).w/f0.h; // der Plan ist nach dem Drehen anders groß
+  refPts=back(cur);
+  if(v==='schnitt'){
+    refPtsSchnitt=back(ref);persistedRefPtsSchnittRaw=ref;schnittPts=back(sp);persistedSchnittPtsRaw=sp;
+    if(scaleSchnitt)scale=scaleSchnitt=scaleSchnitt*k;
+  }else{
+    refPtsGrundriss=back(ref);persistedRefPtsGrundrissRaw=ref;rooms.forEach((rm,i)=>{rm.points=back(rp[i]);rm.pointsNorm=rp[i];});
+    if(scaleGrundriss)scale=scaleGrundriss=scaleGrundriss*k;
+  }
+  zoom=1;panX=0;panY=0;
+  updStatus();updSidebar();syncDebugState();draw();Kette.render();
+  await Promise.all([saveFloorState(),...(v==='schnitt'?[]:rooms.map(rm=>saveRoom(rm)))]);
   scheduleSave();
-  draw();Kette.render();
 }
 
 // ── SWIPE TO DELETE in sidebar ────────────────────────────
