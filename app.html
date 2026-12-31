@@ -118,6 +118,15 @@ button:focus:not(:focus-visible){outline:none;}
 #mag-cross::before{content:'';position:absolute;width:1px;height:100%;left:calc(50% - .5px);top:0;background:rgba(200,169,110,.7)}
 #mag-cross::after{content:'';position:absolute;height:1px;width:100%;top:calc(50% - .5px);left:0;background:rgba(200,169,110,.7)}
 #m3{position:absolute;inset:0;display:none;background:#eceff1;z-index:110}
+#summe{position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}#summe .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
+#su-body{flex:1;overflow-y:auto;padding:16px 20px 28px;-webkit-overflow-scrolling:touch}#su-body>*{max-width:760px;margin-left:auto;margin-right:auto}#su-body .au-hint .tbtn{margin-left:6px}
+#su-foot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}#su-foot .btn-new{flex:1}
+.su-seg{display:flex;gap:8px;margin-bottom:14px}#su-body section{background:var(--bg2);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+.su-z{display:flex;align-items:center;gap:12px;padding-left:14px;min-height:48px}.su-z+.su-z{border-top:1px solid var(--border)}.su-2{padding-left:34px}.su-3{padding-left:54px}
+.su-z input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ink);cursor:pointer}
+.su-z>button,.su-z>div{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 14px 6px 0;border:0;background:none;font:inherit;font-size:16px;color:var(--txt);text-align:left}.su-z>button{cursor:pointer}.su-z>div{padding-right:38px}
+.su-z span{flex:1;min-width:0;overflow-wrap:anywhere}.su-z b{font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}.su-1 span,.su-1 b{font-weight:600}.su-z svg{width:12px;height:12px;flex-shrink:0;fill:none;stroke:var(--txt2);stroke-width:1.6}.su-z [aria-expanded=true] svg{transform:rotate(180deg)}
+.su-z.raus span,.su-z.raus b{color:var(--txt2);text-decoration:line-through}
 #haus{position:fixed;inset:0;z-index:20;background:var(--bg2);flex-direction:column}#haus .tb-row{flex-shrink:0;scrollbar-width:none}#haus .tb-row>*{flex-shrink:0}#hs-title{flex:1 1 60px!important;min-width:60px;max-width:none}
 #hs-bild{flex:1;position:relative;min-height:0;background:#eceff1}#hs-gl{width:100%;height:100%;cursor:grab}#hs-gl:active{cursor:grabbing}#hs-gl:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 #hs-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#hs-lab span{position:absolute;transform:translate(-50%,-50%);font-size:14px;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}#hs-lab b{display:block;font-weight:600}
@@ -420,7 +429,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div id="floor-list"></div>
   <div id="floor-bottom" style="padding:12px 16px;border-top:1px solid #e0ddd8;display:flex;gap:8px;flex-shrink:0;background:#ffffff;position:sticky;bottom:0;z-index:10">
     <button class="tbtn" id="btn-haus" style="display:none;flex:1" onclick="Haus.open()">3D-Haus</button>
-    <button class="btn-new" id="btn-project-export" style="display:none;flex:1" onclick="exportProject()">Gesamtes Projekt als PDF</button>
+    <button class="btn-new" id="btn-project-export" style="display:none;flex:1" onclick="Summe.open()">Zusammenfassung und PDF</button>
   </div>
 </div>
 
@@ -430,6 +439,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="floor-header"><button class="back-btn" onclick="Auto.back()">Abbrechen</button><span class="floor-project-name" id="auto-title"></span></div>
   <div id="auto-body"></div>
   <div id="auto-foot" style="display:none"><button class="btn-new" id="auto-go" onclick="Auto.create()"></button></div>
+</div>
+
+<!-- ── ZUSAMMENFASSUNG ── -->
+<div id="summe" style="display:none">
+  <div class="floor-header"><button class="back-btn" onclick="showScreen('floor')">← Zurück</button><span class="floor-project-name" id="su-title"></span></div>
+  <div id="su-body"></div>
+  <div id="su-foot" style="display:none"><button class="btn-new" onclick="exportProject()">PDF erstellen</button></div>
 </div>
 
 <!-- ── 3D-HAUS: alle Geschosse übereinander ── -->
@@ -927,6 +943,7 @@ function showScreen(name){
   document.getElementById('skizze').style.display=name==='skizze'?'flex':'none';
   document.getElementById('auto-screen').style.display=name==='auto'?'flex':'none';
   document.getElementById('haus').style.display=name==='haus'?'flex':'none';
+  document.getElementById('summe').style.display=name==='summe'?'flex':'none';
   if(name==='project'){
     const s=document.getElementById('proj-search');
     if(s)s.value='';
@@ -1223,16 +1240,18 @@ async function raeumeInMetern(fl){ // Räume eines Geschosses, sc = Punkte je Me
   });
   return{sc:metricScale,rooms:fRooms};
 }
-async function _doExportProject(){
-  const opts=window._exportOpts||{};
+async function flaechenDaten(was){ // Räume aller Geschosse in Metern, null ohne Verbindung
   // Load all rooms for all floors
   const allFloorRooms=[];
   for(const fl of floors){
     if(isSkizze(fl)){allFloorRooms.push({floor:{...fl,scale_px_per_m:1},rooms:Skizze.exportRooms(fl)});continue;}
-    let m;try{m=await raeumeInMetern(fl);}catch(e){ohneNetz(e,'Das Gesamt-PDF');return;}
+    let m;try{m=await raeumeInMetern(fl);}catch(e){ohneNetz(e,was);return null;}
     allFloorRooms.push({floor:{...fl,scale_px_per_m:m.sc,scale_schnitt:m.sc},rooms:m.rooms});
   }
-  await generateProjectPDF(opts.kopf,allFloorRooms,opts);
+  return allFloorRooms;
+}
+async function _doExportProject(){
+  const opts=window._exportOpts||{},L=await flaechenDaten('Das Gesamt-PDF');if(L)await generateProjectPDF(opts.kopf,L,opts);
 }
 
 // ── OVERLAY (project/floor create) ────────────────────────
@@ -2582,6 +2601,7 @@ function closeExport(ok){
     acryl:        document.getElementById('exp-acryl')?.checked!==false,
     dach:         document.getElementById('exp-dach')?.checked===true,
     grundriss:    document.getElementById('exp-grundriss')?.checked!==false,
+    einzeln:      document.getElementById('exp-einzeln')?.checked===true,
   };
   const v=id=>document.getElementById(id).value.trim(),kopf={project:v('exp-project')||'Aufmaß',client:v('exp-client'),author:v('exp-author')},projekt=window._exportMode==='project';
   window._exportMode=null;
@@ -2603,15 +2623,26 @@ const Bericht=(()=>{
     const a=currentFloor,b=scale,c=scaleGrundriss,d=scaleSchnitt;
     try{currentFloor=fl;scale=scaleGrundriss=scaleSchnitt=sc;return fn();}finally{currentFloor=a;scale=b;scaleGrundriss=c;scaleSchnitt=d;}
   }
-  function raum(rm,sc){
-    const z={name:rm.name,notes:rm.notes||[],abz:rm.abzuege||[],zus:rm.zusaetze||[]};
+  const ART={decke:'Decken',schraege:'Dachschrägen',wand:'Wände netto',boden:'Böden',sockel:'Sockelleisten',acryl:'Acryl',fas:'Fassade netto',fassockel:'Fassadensockel netto'};
+  function arten(r){ // was sich einzeln herausnehmen lässt: [Art, Wert, Einheit]
+    if(r.f)return[['fas',r.f.net,'m²'],...(r.f.sock?[['fassockel',r.f.sock,'m²']]:[])];if(!r.s)return[];const s=r.s;
+    return[['decke',s.flach,'m²'],['schraege',s.schraege,'m²'],['wand',s.wN,'m²'],['boden',s.a,'m²'],['sockel',s.sockel,'m'],['acryl',s.wd==null?null:s.wd+(s.ww||0),'m']].filter(([k,v])=>v!=null&&(v>.005||k==='wand'));
+  }
+  function ohne(r){ // herausgenommene Werte sind null, die Summen lassen sie dadurch aus
+    const x=r.raus;if(!x||!x.size||!(r.s||r.f))return r.s?{...r,s:{...r.s,flaeche:r.s.a}}:r;
+    if(r.f){const f={...r.f};if(x.has('fas'))f.brutto=f.abz=f.lb=f.net=null;if(x.has('fassockel'))f.sock=null;return{...r,f};}
+    const s={...r.s,flaeche:r.s.a};if(x.has('boden'))s.a=null;if(x.has('wand'))s.wG=s.delta=s.wN=null;if(x.has('sockel'))s.sockel=null;if(x.has('acryl'))s.wd=s.ww=null;
+    if(x.has('decke'))s.flach=null;if(x.has('schraege'))s.schraege=null;s.decke=s.flach==null&&!(s.schraege>.005)?null:(s.flach||0)+(s.schraege||0);return{...r,s};
+  }
+  function raum(rm,sc,raus){
+    const z={id:rm.id,raus:new Set(raus||[]),name:rm.name,notes:rm.notes||[],abz:rm.abzuege||[],zus:rm.zusaetze||[]};
     if(rm.stats){const s=rm.stats;return{...z,hoehe:rm.hoeheText,s:{a:s.a,decke:s.deckeGes,flach:s.deckeFlat,schraege:s.slope,wG:s.wG,delta:s.zusSum-s.abzSum,wN:s.wN,sockel:s.sockel}};} // freie Skizze: fertig gerechnet
     if(rm.fehlt||!sc||!rm.points||rm.points.length<3)return{...z,hoehe:rm.hoeheText||lm(rm.height),fehlt:rm.fehlt||'Maßstab fehlt'};
     const s=roomStats(rm),d=s.dachStats;
     return{...z,hoehe:komma(raumHoeheLabel(rm,d)),offen:rm.offen&&rm.offen.length?offenLm(rm,sc):0,dach:d&&(rm.traufKanten||[]).length?d:null,
       s:{a:s.a,decke:d?d.deckeGesamt:s.a,flach:d?d.deckeFlach:s.a,schraege:d?d.schraegeFlaeche:0,wG:s.wG,delta:s.zusSum-s.abzSum,wN:s.wN,sockel:s.sockel,wd:s.acrylWD,ww:s.acrylWW}};
   }
-  const block=(fl,rooms,sc,plan)=>isFassade(fl)?{name:fl.name,fas:true,rows:rooms}:{name:fl.name,plan,rows:imGeschoss(fl,sc,()=>rooms.map(r=>raum(r,sc)))};
+  const block=(fl,rooms,sc,plan)=>isFassade(fl)?{name:fl.name,fas:true,rows:rooms.map(r=>({...r,raus:new Set(r.raus||[])}))}:{name:fl.name,plan,rows:imGeschoss(fl,sc,()=>rooms.map(r=>raum(r,sc,r.raus||(fl.dach_config&&fl.dach_config.raus||{})[r.id])))};
 
   // ── Plan mit Räumen ──
   const laden=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Plan nicht lesbar'));i.src=u;});
@@ -2630,7 +2661,7 @@ const Bericht=(()=>{
     const R=p.pts.map(P=>P.map(q=>({x:q.rx*W,y:q.ry*H})));
     R.forEach(P=>{if(P.length<3)return;x.beginPath();P.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.closePath();x.fillStyle='rgba(58,122,184,.16)';x.fill();x.strokeStyle='#2f6ea5';x.lineWidth=.35*mm;x.lineJoin='round';x.stroke();});
     x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
-    R.forEach((P,i)=>{if(P.length<3)return;const m=innen(P);if(!m)return;const r=rows[i],T=[r.name,...(r.s?[q(r.s.a)]:[])];
+    R.forEach((P,i)=>{if(P.length<3)return;const m=innen(P);if(!m)return;const r=rows[i],T=[r.name,...(r.s?[q(r.s.flaeche)]:[])];
       const put=(t,y,f,b)=>{x.font=(b?'600 ':'')+f*mm+'px system-ui,-apple-system,sans-serif';x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=.9*mm;x.strokeText(t,m.x,y);x.fillStyle='#1c2b3a';x.fillText(t,m.x,y);};
       for(const f of[3,2.6,2.2,1.9]){x.font='600 '+f*mm+'px system-ui,-apple-system,sans-serif';if(Math.max(...T.map(t=>x.measureText(t).width))>m.w*.94||f*1.25*T.length*mm>Math.max(m.h,f*mm)*1.6)continue;T.forEach((t,j)=>put(t,m.y+(j-(T.length-1)/2)*f*1.25*mm,f,!j));return;}
       put(String(i+1),m.y,2.6,true);}); // zu eng: Nummer aus der Raumliste
@@ -2638,7 +2669,8 @@ const Bericht=(()=>{
   }
 
   // ── Aufbau ──
-  async function bauen({project,client,author},B,o){
+  async function bauen({project,client,author},B0,o){
+    const B=B0.map(b=>({...b,rows:b.rows.map(ohne)}));
     const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});let y=OBEN;
     const font=(g,f,b)=>{doc.setFontSize(g);doc.setFont('helvetica',b?'bold':'normal');doc.setTextColor(...f);};
     const text=(t,x,yy,a)=>doc.text(rein(t),x,yy,a?{align:a}:undefined);
@@ -2657,28 +2689,43 @@ const Bericht=(()=>{
     M.forEach(([a,b],i)=>{font(8.5,GRAU);text(a,ML+i*sw,y);font(10.5,INK);doc.splitTextToSize(rein(b),sw-4).slice(0,2).forEach((z,j)=>doc.text(z,ML+i*sw,y+5+j*4.6));});y+=14;
 
     // Spalten nach Auswahl, rechtsbündig
-    const SP=[['Boden',r=>q(r.a),'a',o.grundflaeche],['Decke',r=>q(r.decke),'decke',o.decke],['Wand brutto',r=>q(r.wG),'wG',o.wandBrutto],['Abzüge/Zusätze',r=>Math.abs(r.delta)<.005?'':(r.delta>0?'+':'-')+q(Math.abs(r.delta)),'delta',o.abzuege],['Wand netto',r=>q(r.wN),'wN',o.wandNetto]].filter(c=>c[3]!==false);
+    const SP=[['Boden',r=>q(r.a),'a',o.grundflaeche],['Decke',r=>q(r.decke),'decke',o.decke],['Wand brutto',r=>q(r.wG),'wG',o.wandBrutto],['Abzüge/Zusätze',r=>Math.abs(r.delta||0)<.005?'':(r.delta>0?'+':'-')+q(Math.abs(r.delta)),'delta',o.abzuege],['Wand netto',r=>q(r.wN),'wN',o.wandNetto]].filter(c=>c[3]!==false);
     const FS=[['Brutto',r=>q(r.brutto),'brutto'],['Abzüge',r=>r.abz?'-'+q(r.abz):'','abz'],['Laibungen',r=>r.lb?'+'+q(r.lb):'','lb'],['Sockel netto',r=>r.sock?q(r.sock):'','sock'],['Fassade netto',r=>q(r.net),'net']];
     const xOf=(C,i)=>RE-2-(C.length-1-i)*25,nameB=C=>CW-4-C.length*25;
     const kopf=(t,C)=>{doc.setFillColor(...FL);doc.rect(ML,y,CW,7,'F');font(8.5,GRAU);text(t,ML+2,y+4.7);C.forEach((c,i)=>text(c[0],xOf(C,i),y+4.7,'right'));y+=7;};
-    const werte=(C,r,yy,b)=>C.forEach((c,i)=>{font(9.5,INK,b||i===C.length-1&&/netto/.test(c[0]));text(c[1](r),xOf(C,i),yy,'right');});
+    const werte=(C,r,yy,b)=>C.forEach((c,i)=>{font(9.5,INK,b||i===C.length-1&&/netto/.test(c[0]));text(r[c[2]]===null&&c[2]!=='delta'?'–':c[1](r),xOf(C,i),yy,'right');});
     const sum=(L,C)=>Object.fromEntries(C.map(c=>[c[2],summe(L,r=>r[c[2]])]));
 
     // Ergebnis
     const IN=B.filter(b=>!b.fas),AU=B.filter(b=>b.fas),gut=b=>b.rows.map(r=>b.fas?r.f:r.s).filter(Boolean);
-    const ergebnis=(titel,L,C)=>{
-      if(!L.length||!C.length)return;const alle=L.flatMap(gut),weg=summe(L,b=>b.rows.length)-alle.length,mehr=L.length>1;
-      if(y+26>UNTEN)seite();font(13,INK,true);text(titel,ML,y+4);y+=7;kopf(mehr?(C===FS?'Ansicht':'Geschoss'):'',C);
-      if(mehr)L.forEach(b=>{if(y+8>UNTEN){seite();kopf('Geschoss',C);}font(9.5,INK);text(kurz(b.name,nameB(C)),ML+2,y+5);C.forEach((c,i)=>{font(9.5,INK);text(c[1](sum(gut(b),C)),xOf(C,i),y+5,'right');});y+=7.5;linie(y);});
-      if(y+9>UNTEN)seite();linie(y,INK,.4);font(10,INK,true);text('Gesamt',ML+2,y+5.6);werte(C,sum(alle,C),y+5.6,true);y+=9;
-      const N=[];
-      if(C!==FS){const sl=summe(alle,r=>r.schraege),sk=summe(alle,r=>r.sockel),ac=summe(alle,r=>(r.wd||0)+(r.ww||0));
-        if(sl>.005&&o.decke!==false)N.push('In der Decke enthalten: Dachschrägen '+q(sl));if(o.sockel!==false&&sk)N.push('Sockelleisten '+lm(sk));if(o.acryl!==false&&ac)N.push('Acryl '+lm(ac));}
-      if(N.length){font(9,GRAU);doc.splitTextToSize(rein(N.join('  ·  ')),CW-4).forEach(z=>{doc.text(z,ML+2,y+3.5);y+=4.6;});}
-      if(weg){font(9,ROT);text((weg===1?'Eine Position':weg+' Positionen')+' ohne vollständige Maße, in der Summe nicht enthalten.',ML+2,y+3.5);y+=4.6;}
-      y+=7;
+    const alleR=B.flatMap((b,i)=>b.rows.map((r,k)=>({b,r,roh:B0[i].rows[k]}))),da=(L,k)=>L.map(x=>({n:(B.length>1?x.b.name+', ':'')+x.r.name,w:arten(x.roh).find(a=>a[0]===k),x:x.roh.raus&&x.roh.raus.has(k)})).filter(x=>x.w);
+    const gruppe=(titel,keys,ok,einheit,zusatz)=>{
+      if(ok===false)return;const L=keys.flatMap(k=>da(alleR,k).map(x=>({...x,k}))).filter(x=>!x.x);if(!L.length)return;
+      if(y+12>UNTEN)seite();font(11,INK,true);text(titel,ML+2,y+5.4);text(zf(summe(L,x=>x.w[1]))+' '+einheit,RE-2,y+5.4,'right');const z=zusatz(L);if(z){font(9,GRAU);text(z,ML+62,y+5.4);}y+=8;
+      if(o.einzeln){const R=new Map();L.forEach(x=>R.set(x.n+(keys.length>1&&x.k==='schraege'?' (Dachschräge)':''),(R.get(x.n+(keys.length>1&&x.k==='schraege'?' (Dachschräge)':''))||[]).concat(x.w[1])));
+        R.forEach((V,n)=>V.forEach(v=>{if(y+5>UNTEN)seite();font(9,GRAU);text(kurz(n,130),ML+6,y+2.6);text(zf(v)+' '+einheit,RE-2,y+2.6,'right');y+=4.6;}));y+=1.5;}
+      linie(y);
     };
-    ergebnis(AU.length?'Ergebnis Innenräume':'Ergebnis',IN,SP);ergebnis(IN.length?'Ergebnis Fassade':'Ergebnis',AU,FS);
+    font(13,INK,true);text('Zusammenfassung',ML,y+4);y+=7;linie(y,INK,.4);
+    const inn=IN.flatMap(gut),teil=(L,k)=>summe(L.filter(x=>x.k===k),x=>x.w[1]);
+    gruppe('Deckenflächen',['decke','schraege'],o.decke,'m²',L=>{const s=teil(L,'schraege');return s>.005?'flach '+q(teil(L,'decke'))+'  ·  Dachschrägen '+q(s):'';});
+    gruppe('Wandflächen netto',['wand'],o.wandNetto===false&&o.wandBrutto===false?false:true,'m²',()=>{const g=summe(inn,r=>r.wG),d=summe(inn,r=>r.delta);return o.wandBrutto===false||Math.abs(d)<.005?'':'brutto '+q(g)+'  ·  Abzüge/Zusätze '+(d>0?'+':'-')+q(Math.abs(d));});
+    gruppe('Bodenflächen',['boden'],o.grundflaeche,'m²',()=>'');gruppe('Sockelleisten',['sockel'],o.sockel,'m',()=>'');
+    gruppe('Acryl',['acryl'],o.acryl,'m',()=>'Wand/Decke '+lm(summe(inn,r=>r.wd))+'  ·  Wand/Wand '+lm(summe(inn,r=>r.ww)));
+    gruppe('Fassadenflächen netto',['fas'],true,'m²',()=>'');gruppe('Fassadensockel netto',['fassockel'],true,'m²',()=>'');
+    const offenR=alleR.filter(x=>!(x.roh.s||x.roh.f)).length;y+=2;
+    if(offenR){if(y+6>UNTEN)seite();font(9,ROT);text((offenR===1?'Eine Position':offenR+' Positionen')+' ohne vollständige Maße, in den Summen nicht enthalten.',ML+2,y+3);y+=5;}
+    // Was herausgenommen ist, steht offen im PDF
+    const zeigt={decke:o.decke,schraege:o.decke,wand:o.wandNetto===false&&o.wandBrutto===false?false:true,boden:o.grundflaeche,sockel:o.sockel,acryl:o.acryl},X=Object.keys(ART).filter(k=>zeigt[k]!==false).map(k=>[k,da(alleR,k).filter(x=>x.x)]).filter(x=>x[1].length);
+    if(X.length){if(y+14>UNTEN)seite();y+=3;font(10,INK,true);text('Nicht enthalten',ML+2,y+2);y+=5;
+      X.forEach(([k,L])=>{font(9,GRAU);doc.splitTextToSize(rein(ART[k].replace(' netto','')+': '+L.map(x=>x.n+' '+zf(x.w[1])+' '+x.w[2]).join('; ')),CW-4).forEach(z=>{if(y+5>UNTEN)seite();font(9,GRAU);doc.text(z,ML+2,y+2);y+=4.4;});});}
+    y+=6;
+    const jeGeschoss=(titel,L,C)=>{
+      if(L.length<2||!C.length)return;if(y+17+Math.min(L.length,4)*7.5>UNTEN)seite();font(13,INK,true);text(titel,ML,y+4);y+=7;const h=C===FS?'Ansicht':'Geschoss';kopf(h,C);
+      L.forEach(b=>{if(y+8>UNTEN){seite();kopf(h,C);}font(9.5,INK);text(kurz(b.name,nameB(C)),ML+2,y+5);werte(C,sum(gut(b),C),y+5);y+=7.5;linie(y);});
+      if(y+9>UNTEN)seite();linie(y,INK,.4);font(10,INK,true);text('Gesamt',ML+2,y+5.6);werte(C,sum(L.flatMap(gut),C),y+5.6,true);y+=14;
+    };
+    jeGeschoss('Nach Geschossen',IN,SP);jeGeschoss('Nach Ansichten',AU,FS);
 
     // Geschosse
     for(const[bi,b]of B.entries()){
@@ -2698,10 +2745,11 @@ const Bericht=(()=>{
           const D=[];if(o.raumhoehe!==false&&r.hoehe)D.push((/^(Kniestock|Decke|First)/.test(r.hoehe)?'':'Höhe ')+r.hoehe);
           if(r.s){if(o.sockel!==false&&r.s.sockel!=null)D.push('Sockelleisten '+lm(r.s.sockel));if(o.acryl!==false&&r.s.wd!=null)D.push('Acryl Wand/Decke '+lm(r.s.wd),'Acryl Wand/Wand '+lm(r.s.ww||0));if(r.offen)D.push('offene Seite ohne Wand '+lm(r.offen));}
           if(D.length)z(D.join('  ·  '));
-          if(r.s&&r.s.schraege>.005&&o.decke!==false)z('Decke flach '+q(r.s.flach)+'  ·  Dachschräge '+q(r.s.schraege));
-          if(r.dach&&o.dach)z('Kniestockwand '+q(r.dach.kniestockWand)+'  ·  Giebelwände '+q(r.dach.giebelFlaeche)+'  ·  volle Wände '+q(r.dach.normalWand));
+          if(r.s&&o.decke!==false&&r.raus.has('decke'))z('Decke nicht enthalten');if(r.s&&o.decke!==false&&r.raus.has('schraege'))z('Dachschräge nicht enthalten');
+          if(r.s&&r.s.schraege>.005&&r.s.flach!=null&&o.decke!==false)z('Decke flach '+q(r.s.flach)+'  ·  Dachschräge '+q(r.s.schraege));
+          if(r.dach&&o.dach&&!r.raus.has('wand'))z('Kniestockwand '+q(r.dach.kniestockWand)+'  ·  Giebelwände '+q(r.dach.giebelFlaeche)+'  ·  volle Wände '+q(r.dach.normalWand));
           r.notes.forEach(t=>z(t));
-          if(o.abzuege!==false){
+          if(o.abzuege!==false&&!r.raus.has('wand')){
             r.abz.forEach(e=>{const v=calcAbzug(e);z(e.name+' '+mass(e.b)+' × '+mass(e.h)+' m'+(e.n>1?' × '+e.n:'')+(v?'':', übermessen nach VOB'),GRAU,v?'-'+q(v):'');});
             r.zus.forEach(e=>z(e.name+' '+mass(e.b)+' × '+mass(e.h)+' m'+(e.n>1?' × '+e.n:''),GRAU,'+'+q(calcZusatz(e))));
           }
@@ -2714,6 +2762,7 @@ const Bericht=(()=>{
         Z.forEach(([t,f,v])=>{if(y+5>UNTEN)neu();font(8.5,f);doc.text(t,ML+6,y+2.6);if(v&&ax>=0)text(v,xOf(C,ax),y+2.6,'right');y+=4.4;});
         y+=2;linie(y);
       });
+      if(gut(b).length>1&&C.length){if(y+9>UNTEN)seite();linie(y,INK,.4);font(10,INK,true);text('Summe',ML+2,y+5.6);werte(C,sum(gut(b),C),y+5.6,true);y+=9;}
       y+=10;
     }
     const n=doc.getNumberOfPages();
@@ -2741,7 +2790,55 @@ const Bericht=(()=>{
     B=B.filter(b=>b.rows.length);if(!B.length){alert('Es gibt noch keine Räume für das PDF.');return;}
     try{ausgeben(await bauen(kopf,B,o),kopf.project);}catch(e){console.error('PDF',e);alert('Das PDF konnte nicht erstellt werden. Bitte versuche es noch einmal.');}
   }
-  return{start,block,laden,bauen};
+  return{start,block,laden,bauen,arten,ART};
+})();
+// ── ZUSAMMENFASSUNG: alle Flächen des Projekts, einzeln abwählbar ──
+// Gespeichert wird nur, was herausgenommen ist: floors.dach_config.raus = {Raum-ID:[Arten]}, bei Skizze und Fassade am Raum im Dokument.
+const Summe=(()=>{
+  const $=id=>document.getElementById(id),esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),summe=B=>B.reduce((s,b)=>s+(b.r.raus.has(b.k)?0:b.v),0);
+  let D=[],fehlt=[],N=[],nach='art',auf=new Set(),lauf=0;
+  async function open(){
+    if(!currentProject||!floors.length)return;const me=++lauf,p=currentProject;showScreen('summe');nach='art';auf=new Set();D=[];fehlt=[];
+    $('su-title').textContent=p.name;$('su-foot').style.display='none';$('su-body').innerHTML='<div class="empty-state">Flächen werden geladen …</div>';
+    const L=await flaechenDaten('Die Zusammenfassung');if(me!==lauf||$('summe').style.display==='none')return;if(!L){showScreen('floor');return;}
+    L.forEach(({floor:f,rooms:R})=>{const b=Bericht.block(f,R,f.scale_px_per_m);if(Auto.info(f))fehlt.push(f.name+' (noch nicht übernommen)');
+      b.rows.forEach((r,i)=>{const w=Bericht.arten(r);if(!w.length)fehlt.push(f.name+', '+r.name+' ('+(r.fehlt||'ohne Maße')+')');w.forEach(([k,v,e])=>D.push({f,i,r,k,v,e}));});});
+    render();
+  }
+  function render(){
+    const el=$('su-body'),A=Bericht.ART,mehr=new Set(D.map(b=>b.f.id)).size>1,akt=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.p:null;N=[];
+    if(!D.length){el.innerHTML='<div class="empty-state">Noch keine Räume mit vollständigen Maßen.'+(fehlt.length?'<br>'+esc(fehlt.join(', ')):'')+'</div>';$('su-foot').style.display='none';return;}
+    const gr=(B,key)=>{const M=new Map();B.forEach(b=>{const k=key(b);M.has(k)?M.get(k).push(b):M.set(k,[b]);});return[...M];};
+    const wert=B=>new Set(B.map(b=>b.k)).size>1?'':zf(summe(B))+' '+B[0].e;
+    const zeile=(B,name,p,st,kind)=>{const n=N.push(B)-1,offen=auf.has(p),ein=B.some(b=>!b.r.raus.has(b.k));
+      return`<div class="su-z su-${st}${ein?'':' raus'}"><input type="checkbox" data-n="${n}" data-p="c${esc(p)}" aria-label="${esc(name)} mitrechnen">${kind?`<button data-a="${esc(p)}" data-p="b${esc(p)}" aria-expanded="${offen}"><span>${esc(name)}</span><b>${wert(B)}</b><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>`:`<div><span>${esc(name)}</span><b>${zf(B[0].v)} ${B[0].e}</b></div>`}</div>${kind&&offen?kind():''}`;};
+    const raum=b=>b.f.id+'|'+b.i;
+    let h='';
+    if(nach==='art')Object.keys(A).forEach(k=>{const B=D.filter(b=>b.k===k);if(!B.length)return;
+      h+='<section>'+zeile(B,A[k],k,1,()=>gr(B,b=>b.f.id).map(([id,C])=>{const R=(st)=>C.map(b=>zeile([b],b.r.name,k+raum(b),st)).join('');return mehr?zeile(C,C[0].f.name,k+id,2,()=>R(3)):R(2);}).join(''))+'</section>';});
+    else gr(D,b=>b.f.id).forEach(([id,B])=>{h+='<section>'+zeile(B,B[0].f.name,id,1,()=>gr(B,raum).map(([q,C])=>zeile(C,C[0].r.name,q,2,()=>C.map(b=>zeile([b],A[b.k],q+b.k,3)).join(''))).join(''))+'</section>';});
+    const weg=D.filter(b=>b.r.raus.has(b.k)).length;
+    el.innerHTML=`<p class="au-hint">Nimm den Haken weg, wenn eine Fläche nicht mitgerechnet werden soll. Das gilt auch für das PDF.</p>
+      <div class="su-seg" role="group" aria-label="Sortierung"><button class="tbtn${nach==='art'?' active':''}" data-s="art" data-p="s1" aria-pressed="${nach==='art'}">Nach Flächenart</button><button class="tbtn${nach==='raum'?' active':''}" data-s="raum" data-p="s2" aria-pressed="${nach==='raum'}">Nach Raum</button></div>${h}
+      ${weg?`<p class="au-hint">${weg===1?'Eine Fläche ist':weg+' Flächen sind'} herausgenommen. <button class="tbtn" data-alle data-p="alle">Alle wieder mitrechnen</button></p>`:''}${fehlt.length?`<p class="au-hint">Nicht enthalten, weil Angaben fehlen: ${esc(fehlt.join(', '))}.</p>`:''}`;
+    el.querySelectorAll('input[data-n]').forEach(c=>{const B=N[c.dataset.n],n=B.filter(b=>!b.r.raus.has(b.k)).length;c.checked=n>0;c.indeterminate=n>0&&n<B.length;});
+    if(akt){const e=[...el.querySelectorAll('[data-p]')].find(e=>e.dataset.p===akt);if(e)e.focus({preventScroll:true});}
+    $('su-foot').style.display='flex';
+  }
+  function setze(B,ein){
+    B.forEach(b=>ein?b.r.raus.delete(b.k):b.r.raus.add(b.k));
+    new Set(B.map(b=>b.f.id)).forEach(id=>{
+      const f=floors.find(f=>f.id===id);if(!f)return;const R=new Map();B.forEach(b=>{if(b.f.id===id)R.set(b.r.id,[...b.r.raus]);});
+      if(isSkizze(f)){Skizze.raus(f,R);return;}
+      const raus={...(f.dach_config&&f.dach_config.raus||{})};R.forEach((k,r)=>{if(k.length)raus[r]=k;else delete raus[r];});
+      f.dach_config={...(f.dach_config||{aktiv:false}),raus};if(!Object.keys(raus).length)delete f.dach_config.raus;Sync.floor(id,{dach_config:f.dach_config});});
+    render();
+  }
+  $('su-body').addEventListener('change',e=>{const n=e.target.dataset.n;if(n===undefined)return;const B=N[n];setze(B,!B.every(b=>!b.r.raus.has(b.k)));}); // teilweise gewählt: erst alles aufnehmen
+  $('su-body').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.a!==undefined){auf.has(b.dataset.a)?auf.delete(b.dataset.a):auf.add(b.dataset.a);render();}
+    else if(b.dataset.s){nach=b.dataset.s;render();}else if('alle' in b.dataset)setze(D.filter(b=>b.r.raus.has(b.k)),true);});
+  return{open,get D(){return D;}};
 })();
 async function generatePDF(project,client,author,opts={}){ // offenes Geschoss
   const rot=imgRotationGrundriss||0,plan=opts.grundriss!==false&&img?{img,rot,pts:rooms.map(r=>normalizePtsForView(r.points,'grundriss'))}:null;
@@ -6501,11 +6598,11 @@ let wasSmall=small();window.addEventListener('resize',()=>{if(floor&&small()!==w
 // ── Übergabe an das Gesamt-PDF ─────────────────────────────
 function exportRooms(f){
   const doc=docOf(f);if(!doc)return[];
-  return doc.rooms.filter(r=>r.verts.length>2).map(r=>{
-    if(r.fas)return exportF(r);
+  return doc.rooms.map((r,id)=>({r,id})).filter(x=>x.r.verts.length>2).map(({r,id})=>{
+    if(r.fas)return{...exportF(r),id,raus:r.raus};
     const c=compute(r),open=issues(r,c),slopeOpen=r.hasSlope&&(open.some(x=>/slopeW|knie|sval/.test(x.kind))||r.edges.some(e=>e.slope&&e.slope.val&&!slopeDepth(e.slope,r.height)));
     const ok=c.areaKnown&&!c.bad&&!!r.height&&!slopeOpen,wall=o=>letter(r.edges.findIndex(e=>e.id===o.edge)),W=r.openings.filter(o=>o.typ!=='Dachfenster');
-    const out={name:r.name,height:r.height||0,points:[],
+    const out={id,raus:r.raus||[],name:r.name,height:r.height||0,points:[],
       abzuege:W.map(o=>({name:o.typ+' Wand '+wall(o),b:o.b,h:o.h,n:o.n,vob:r.vob})),
       zusaetze:W.filter(o=>o.tief).map(o=>({name:'Laibung '+o.typ+' Wand '+wall(o),b:laibLm(o)/o.n,h:o.tief,n:o.n})),
       hoeheText:r.height?fmt(r.height)+' m':'fehlt',notes:[]};
@@ -6520,9 +6617,25 @@ function exportRooms(f){
     return out;
   });
 }
+// Zusammenfassung: M = Raumnummer im Dokument -> herausgenommene Arten. Geht denselben Weg wie jede Änderung an der Skizze:
+// zuerst aufs Gerät, dann in die Datenbank; ohne Netz bleibt es liegen und wird beim nächsten Öffnen gesendet
+const rausT=new Map();let rausK=Promise.resolve();
+function raus(f,M){
+  const d=docOf(f);if(!d||floor)return;const c=readCache(f.id),alt=f.dach_config.skizze,doc=JSON.parse(JSON.stringify(d));
+  M.forEach((k,i)=>{const r=doc.rooms[i];if(!r)return;if(k.length)r.raus=k;else delete r.raus;});doc.at=new Date().toISOString();
+  try{localStorage.setItem(cacheKey(f.id),JSON.stringify({base:c&&c.doc===d?c.base:alt?alt.at:null,doc}));}catch(e){console.warn(e);}
+  clearTimeout(rausT.get(f.id));rausT.set(f.id,setTimeout(()=>{rausK=rausK.then(()=>nachsenden(f.id));},600));
+}
+async function nachsenden(id){
+  const f=floors.find(f=>f.id===id),c=readCache(id);if(!f||!c||!c.doc||(floor&&floor.id===id)||docOf(f).at!==c.doc.at)return;
+  const cfg={...f.dach_config,skizze:c.doc};
+  try{await sb.patch('floors',{dach_config:cfg},'?id=eq.'+id);}catch(e){console.warn('Auswahl noch nicht gesendet',e);rausT.set(id,setTimeout(()=>{rausK=rausK.then(()=>nachsenden(id));},15000));return;}
+  const g=floors.find(f=>f.id===id);if(g)g.dach_config=cfg;if(floor&&floor.id===id)return;
+  const n=readCache(id);try{if(n&&n.doc.at===c.doc.at)localStorage.removeItem(cacheKey(id));else if(n)localStorage.setItem(cacheKey(id),JSON.stringify({base:c.doc.at,doc:n.doc}));}catch(e){}
+}
 const count=f=>{const d=docOf(f);return d?d.rooms.filter(r=>r.verts.length>2).length:0;};
 window.addEventListener('pagehide',()=>{if(floor&&state!=='ok')push();});
-return{open,exportRooms,count,D3:{init:init3d,paint:gl3,room:room3d,tri:triangulate,orbit,hit:hitTri}};
+return{open,exportRooms,count,raus,D3:{init:init3d,paint:gl3,room:room3d,tri:triangulate,orbit,hit:hitTri}};
 })();
 
 // ── 3D-Ansicht des Geschosses ──────────────────────────────
@@ -6936,6 +7049,7 @@ return{open,close,kann,zeig,stellen,huelle,lage,stufe,
             <label class="exp-check-row"><input type="checkbox" id="exp-dach"><span>Dach-Detailwerte</span></label>
           </div>
           <label class="exp-check-row" style="margin-bottom:14px"><input type="checkbox" id="exp-grundriss" checked><span>Grundriss-Übersicht</span></label>
+          <label class="exp-check-row" style="margin-bottom:14px"><input type="checkbox" id="exp-einzeln"><span>Räume je Flächenart auflisten</span></label>
         </div><div class="mbtns" style="padding:12px 14px;border-top:1px solid var(--border);flex-shrink:0;background:var(--bg2)">
             <button class="bcl" onclick="closeExport(false)">Abbrechen</button>
             <button class="bok" onclick="closeExport(true)">PDF erstellen</button>
