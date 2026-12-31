@@ -729,6 +729,7 @@ const Sync=(()=>{
   function flush(){
     if(job)return job;clearTimeout(timer);
     return job=(async()=>{
+      await null; // sonst endet ein Lauf mit leerer Liste vor der Zuweisung, und job bleibt für immer gesetzt
       const weg=new Set();let err='';
       for(;;){
         const q=load(),K=Object.keys(q).filter(k=>!weg.has(k)),k=K.find(k=>q[k].t!=='p')||K[0];if(!k)break; // Planbilder zuletzt, sie dauern
