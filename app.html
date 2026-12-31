@@ -882,7 +882,9 @@ function renderFloors(){
     </div>`).join('');
 }
 
+let openLauf=0;
 async function openFloor(id){
+  const lauf=openLauf=(openLauf||0)+1,alt=()=>lauf!==openLauf; // schnell hintereinander getippt: nur das letzte Geschoss laden
   selPt=null;ptUndo=[];drag=null;
   currentFloor=floors.find(f=>f.id===id);
   if(isSkizze(currentFloor)){
@@ -925,19 +927,9 @@ async function openFloor(id){
   scale=scaleGrundriss;
 
   // load rooms
-  const rawRooms=await sb.get('rooms','?floor_id=eq.'+currentFloor.id+'&order=created_at.asc')||[];
+  const rawRooms=await sb.get('rooms','?floor_id=eq.'+currentFloor.id+'&order=created_at.asc')||[];if(alt())return;
   rooms=rawRooms.map(rm=>{
-    // trauf_kanten may be old format (array of numbers) or new format (array of {idx,side})
-    const raw=rm.trauf_kanten||[];
-    let traufKanten=[],traufSeiten={};
-    raw.forEach(item=>{
-      if(typeof item==='number'){traufKanten.push(item);}
-      else if(item&&typeof item==='object'&&'idx' in item){
-        traufKanten.push(item.idx);
-        if(item.side)traufSeiten[item.idx]=item.side;
-      }
-    });
-    return {...rm,pointsNorm:(rm.points||[]),points:[],traufKanten,traufSeiten};
+    return {...rm,pointsNorm:(rm.points||[]),points:[],...decTrauf(rm.trauf_kanten)};
   });
 
   // reset visible plans; restore after the app screen is visible
@@ -965,12 +957,14 @@ async function openFloor(id){
     };
     check();
   });
+  if(alt())return;
   cv.width=wrap.getBoundingClientRect().width;
   cv.height=wrap.getBoundingClientRect().height;
   if(tool==='auto')setTool('select');autoMsg='';
   const linien=Umriss.restore(currentFloor.id,grundrissPage);
   const ketten=Kette.restore(currentFloor.id);
   await restoreSavedPlans();       // sets imgX/imgY/imgW/imgH first
+  if(alt())return;
   applyPersistedGeometry();        // denormalizes ref/schnitt pts – imgW/imgH now valid
   // Fix 4: denormalize room points only after the image frame is established
   rooms=rooms.map(rm=>({
@@ -1006,8 +1000,8 @@ async function openFloor(id){
   if(_grpRaum)_grpRaum.style.display=_showRaum?'flex':'none';
   if(_sepRaum)_sepRaum.style.display=_showRaum?'':'none';
   if(_lblRaum)_lblRaum.style.display=_showRaum?'':'none';
-  await linien;Auto.open();
-  await ketten;Kette.offer();
+  await linien;if(alt())return;Auto.open();
+  await ketten;if(alt())return;Kette.offer();
 }
 
 async function deleteFloor(id){
@@ -1068,16 +1062,7 @@ async function _doExportProject(){
         metricScale=fl.scale_px_per_m; // Altbestand in Pixelkoordinaten
       }
       // trauf_kanten sind als [{idx,side}] kodiert - idx und Traufseite trennen
-      let traufKanten=[],traufSeiten={};
-      const raw=rm.trauf_kanten||[];
-      raw.forEach(item=>{
-        if(typeof item==='number'){traufKanten.push(item);}
-        else if(item&&typeof item==='object'&&'idx' in item){
-          traufKanten.push(item.idx);
-          if(item.side)traufSeiten[item.idx]=item.side;
-        }
-      });
-      return{...rm,points:pts,traufKanten,traufSeiten};
+      return{...rm,points:pts,...decTrauf(rm.trauf_kanten)};
     });
     allFloorRooms.push({floor:{...fl,scale_px_per_m:metricScale,scale_schnitt:metricScale},rooms:fRooms});
   }
@@ -1375,11 +1360,11 @@ async function saveRoom(room){
   if(room.vor){Auto.keep();return;} // Vorschlag, wird erst mit „Geschoss übernehmen“ gespeichert
   if(!room.id){
     // Encode traufSeiten into trauf_kanten as [{idx,side}] to avoid extra DB column
-  const traufKantenEncoded=(room.traufKanten||[]).map(idx=>({idx,side:(room.traufSeiten||{})[idx]||null}));
+  const traufKantenEncoded=encTrauf(room);
   const res=await sb.post('rooms',{floor_id:currentFloor.id,name:room.name,height:room.height,points:normalizedPoints,abzuege:room.abzuege||[],zusaetze:room.zusaetze||[],trauf_kanten:traufKantenEncoded,user_id:auth.getUserId()});
     if(res&&res[0])room.id=res[0].id;
   } else {
-    const traufKantenEncoded2=(room.traufKanten||[]).map(idx=>({idx,side:(room.traufSeiten||{})[idx]||null}));
+    const traufKantenEncoded2=encTrauf(room);
   await sb.patch('rooms',{name:room.name,height:room.height,points:normalizedPoints,abzuege:room.abzuege||[],zusaetze:room.zusaetze||[],trauf_kanten:traufKantenEncoded2},'?id=eq.'+room.id);
   }
   showSaveIndicator();
@@ -1584,12 +1569,22 @@ const ptsOf=h=>h.roomIdx<0?curPts:rooms[h.roomIdx].points;
 const ptOk=ri=>ri<0?tool==='auto'&&!!autoRes:tool==='select'&&viewMode!=='schnitt'&&selRoom===ri&&!!rooms[ri];
 function keepPts(ri){ // Stand vor einer Änderung für „Rückgängig“
   const rm=rooms[ri];
-  ptUndo.push(ri<0?{ri,pts:curPts.map(p=>({...p}))}:{ri,pts:normalizePtsForView(rm.points,'grundriss'),k:[...(rm.traufKanten||[])],s:{...(rm.traufSeiten||{})}});
+  ptUndo.push(ri<0?{ri,pts:curPts.map(p=>({...p}))}:{ri,pts:normalizePtsForView(rm.points,'grundriss'),k:[...(rm.traufKanten||[])],s:{...(rm.traufSeiten||{})},v:{...(rm.traufVor||{})}});
   if(ptUndo.length>30)ptUndo.shift();
 }
+// trauf_kanten: [{idx,side,v}] (ganz alt: nur Zahlen). v = Abstand der Wand zur Außenwand in Metern, steht nur bei
+// Wänden, die weiter innen unter der Schräge stehen (Abseitenwand) und deshalb höher sind als der Kniestock
+function encTrauf(rm){return(rm.traufKanten||[]).map(idx=>{const v=(rm.traufVor||{})[idx];return{idx,side:(rm.traufSeiten||{})[idx]||null,...(v?{v}:{})};});}
+function decTrauf(raw){
+  const traufKanten=[],traufSeiten={},traufVor={};
+  (raw||[]).forEach(o=>{if(typeof o==='number')traufKanten.push(o);else if(o&&typeof o==='object'&&'idx' in o){traufKanten.push(o.idx);if(o.side)traufSeiten[o.idx]=o.side;if(o.v)traufVor[o.idx]=o.v;}});
+  return{traufKanten,traufSeiten,traufVor};
+}
+function traufNeigung(rm,dc,e){const s=(rm.traufSeiten||{})[e];return(s==='left'&&dc.neigungLeft)||(s==='right'&&dc.neigungRight)||dc.neigung||38;}
+function traufHoehe(rm,dc,e){return Math.max(0,(dc.kniestockH||1.2)+((rm.traufVor||{})[e]||0)*Math.tan(traufNeigung(rm,dc,e)*Math.PI/180));}
 function moveTrauf(rm,to){ // Traufmarkierungen hängen an der Kantennummer und müssen mitwandern
-  const k=[],s={};(rm.traufKanten||[]).forEach(e=>to(e).forEach(n=>{if(k.includes(n))return;k.push(n);const v=(rm.traufSeiten||{})[e];if(v)s[n]=v;}));
-  rm.traufKanten=k;rm.traufSeiten=s;
+  const k=[],s={},w={};(rm.traufKanten||[]).forEach(e=>to(e).forEach(n=>{if(k.includes(n))return;k.push(n);const v=(rm.traufSeiten||{})[e],d=(rm.traufVor||{})[e];if(v)s[n]=v;if(d)w[n]=d;}));
+  rm.traufKanten=k;rm.traufSeiten=s;rm.traufVor=w;
 }
 function ptsChanged(ri){
   if(ri<0)autoMsg=zf(polyArea(curPts)/scaleGrundriss/scaleGrundriss)+' m² nach deiner Änderung. „Raum speichern“, wenn der Umriss passt.';
@@ -1612,7 +1607,7 @@ function delPt(){
 }
 function undoPt(){
   const u=ptUndo.pop();if(!u||!ptOk(u.ri))return;selPt=null;
-  if(u.ri<0)curPts=u.pts;else Object.assign(rooms[u.ri],{points:denormalizePtsForView(u.pts,'grundriss'),traufKanten:u.k,traufSeiten:u.s});
+  if(u.ri<0)curPts=u.pts;else Object.assign(rooms[u.ri],{points:denormalizePtsForView(u.pts,'grundriss'),traufKanten:u.k,traufSeiten:u.s,traufVor:u.v});
   ptsChanged(u.ri);
 }
 function startDrag(h,e,neu){drag={...h,sx:e.clientX,sy:e.clientY,moved:false,neu};}
@@ -1656,7 +1651,8 @@ function calcZusatz(e){return e.b*e.h*e.n;}
 // muss die Anzeige das auch sagen statt eine einzelne, falsche Zahl zu nennen.
 function raumHoeheLabel(rm,ds){
   if(!ds||!Number.isFinite(ds.knieH)||!Number.isFinite(ds.normH))return rm.height.toFixed(2)+' m';
-  const oben=(Number.isFinite(ds.firstH)&&Math.abs(ds.normH-ds.firstH)>0.005)?'Decke':'First';
+  const oben=ds.flach||(Number.isFinite(ds.firstH)&&Math.abs(ds.normH-ds.firstH)>0.005)?'Decke':'First';
+  if(!ds.traufCount)return oben+' '+ds.normH.toFixed(2)+' m';
   return 'Kniestock '+ds.knieH.toFixed(2)+' m · '+oben+' '+ds.normH.toFixed(2)+' m';
 }
 function calcInnenecken(pts){
@@ -1698,7 +1694,7 @@ function calcAcrylWandWand(pts, raumH, traufKanten, knieH){
     const edgeIn=prev;  // edge prev→i
     const edgeOut=i;    // edge i→next
     const touchesTrauf=traufSet.has(edgeIn)||traufSet.has(edgeOut);
-    const h=touchesTrauf?Math.min(raumH,knieH!=null?knieH:raumH):raumH;
+    const h=touchesTrauf?Math.min(raumH,...[edgeIn,edgeOut].filter(e=>traufSet.has(e)).map(knieH)):raumH;
     total+=h;
   }
   return total;
@@ -1859,7 +1855,7 @@ function roomStats(rm){
   const _isDachRm=!!(rm.traufKanten&&rm.traufKanten.length>0&&_dc?.aktiv);
   const acrylWW=rm.points.length>=3
     ?(_isDachRm
-      ?calcAcrylWandWand(rm.points,rm.height,rm.traufKanten,_dc?.kniestockH||rm.height)
+      ?calcAcrylWandWand(rm.points,rm.height,rm.traufKanten,e=>traufHoehe(rm,_dc,e))
       :innenecken*rm.height)
     :0;
   // ── Dachschräge: vollständige Berechnung ──────────────────
@@ -1933,9 +1929,12 @@ function roomStats(rm){
     }
 
     const traufCount=traufSet.size;
+    // Kniestock dieses Raums: Höhe an seiner längsten Traufwand
+    const lang=[...traufSet].filter(i=>i>=0&&i<n).sort((a,b)=>Math.hypot(pts[(b+1)%n].x-pts[b].x,pts[(b+1)%n].y-pts[b].y)-Math.hypot(pts[(a+1)%n].x-pts[a].x,pts[(a+1)%n].y-pts[a].y))[0];
+    const knieRaum=lang===undefined?knieH:traufHoehe(rm,dc,lang);
 
     // ── 4. Flächenberechnungen ──
-    const F=dachFlaechen(pts.map(p=>({x:p.x/scale,y:p.y/scale})),raumH,[...traufSet].filter(i=>i>=0&&i<n).map(i=>({i,k:knieH,t:Math.tan(neigRadForEdge(i))})));
+    const F=dachFlaechen(pts.map(p=>({x:p.x/scale,y:p.y/scale})),raumH,[...traufSet].filter(i=>i>=0&&i<n).map(i=>({i,k:traufHoehe(rm,dc,i),t:Math.tan(neigRadForEdge(i))})));
     const wandArt=t=>F.wand.reduce((s,w,i)=>s+(edgeTypes[i]===t?w:0),0);
     const kniestockWand=wandArt('trauf');  // senkrechte Wand an der Traufe
     const giebelFlaeche=wandArt('giebel'); // Wände, die an eine Traufwand stoßen
@@ -1968,7 +1967,7 @@ function roomStats(rm){
       deckeFlach,
       deckeGesamt,
       traufLm,
-      knieH,firstH,normH,
+      knieH:knieRaum,flach:dc.deckeH>0,firstH,normH,
       neigGrad:neigRad*180/Math.PI,
       schraegeTiefe,
       traufCount
@@ -2094,6 +2093,7 @@ function draw(){
         const lbl=side==='left'?'◁ Traufe L':side==='right'?'▷ Traufe R':'Traufe ?';
         ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
         ctx.strokeStyle=col;ctx.lineWidth=4/zoom;ctx.stroke();
+        if(scale&&Math.hypot(b.x-a.x,b.y-a.y)<.6*scale)return;
         const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
         // Label mit weißem Hintergrund für bessere Lesbarkeit
         const fs=13/zoom;
@@ -2320,8 +2320,8 @@ function updSidebar(){
       const nl=dc.neigungLeft||dc.neigung||0,nr=dc.neigungRight||dc.neigung||0;
       schnittCard=`<div class="rc"><div class="rn"><span>Dachform aus dem Schnitt</span></div>
         <div class="dz"><span>Kniestock</span><input type="number" value="${dc.kniestockH.toFixed(2)}" step="0.05" min="0.1" max="5" aria-label="Kniestock in Metern" onchange="updSchnittParam('kniestockH',parseFloat(this.value))"><span>m</span></div>
-        <div class="dz"><span>First</span><input type="number" value="${dc.firstH.toFixed(2)}" step="0.05" min="0.1" max="20" aria-label="First in Metern" onchange="updSchnittParam('firstH',parseFloat(this.value))"><span>m</span></div>
-        <table class="st-t">${Math.abs(nl-nr)>0.5?row('Neigung links',zf(nl,1)+'°')+row('Neigung rechts',zf(nr,1)+'°'):row('Neigung',zf(dc.neigung||0,1)+'°')}${row('Dachbreite',zf(dc.dachbreite||0)+' m')}${dc.hasKehlbalken?row('Kehlbalken',zf(dc.deckeH||0)+' m'):''}</table>
+        <div class="dz"><span>${dc.deckeH>0?'Decke':'First'}</span><input type="number" value="${(dc.deckeH>0?dc.deckeH:dc.firstH).toFixed(2)}" step="0.05" min="0.1" max="20" aria-label="Deckenhöhe in Metern" onchange="updSchnittParam('firstH',parseFloat(this.value))"><span>m</span></div>
+        <table class="st-t">${Math.abs(nl-nr)>0.5?row('Neigung links',zf(nl,1)+'°')+row('Neigung rechts',zf(nr,1)+'°'):row('Neigung',zf(dc.neigung||0,1)+'°')}${row('Dachbreite',zf(dc.dachbreite||0)+' m')}</table>
         <div class="add-row"><button onclick="startSchnittDraw()">Neu zeichnen</button></div>
       </div>`;
     } else {
@@ -2843,7 +2843,7 @@ function handleTap(wx,wy){
           } else {
             // Rechts → entfernen
             rooms[ri].traufKanten=rooms[ri].traufKanten.filter(k=>k!==ei);
-            delete rooms[ri].traufSeiten[ei];
+            delete rooms[ri].traufSeiten[ei];if(rooms[ri].traufVor)delete rooms[ri].traufVor[ei];
           }
           saveRoom(rooms[ri]);updStatus();updSidebar();syncDebugState();draw();return;
         }
@@ -3840,7 +3840,7 @@ const Auto=(()=>{
   // Senkrechte Maßketten nennen die lichte Höhe jedes Geschosses, die Höhenkoten verraten, wo ±0,00 und damit
   // das Erdgeschoss liegt. Reichen die Sparren unter die Decke, hat das Geschoss Dachschrägen.
   function storeys(S){
-    const all=[];
+    const all=[],floors=new Map();
     S.forEach(o=>{
       const n=o.n||(Z.find(z=>z.kind==='grundriss'&&z.n)||{}).n;if(!n)return;
       const q=lines(Umriss.crop(o.P,o.box),o.rot),K=Kette.scan(q),m=72/.0254/n,mm=72/25.4;if(!K)return;
@@ -3855,6 +3855,7 @@ const Auto=(()=>{
         const V=[];f.s.forEach(s=>{const v=V.find(v=>Math.abs(v.l-s.l)<.03);v?v.k++:V.push({l:s.l,k:1,y0:s.y0,y1:s.y1});});G.push({y:f.y,ok:f.ok,V});});
       const zero=nul.length?nul[nul.length>>1]:null;
       let e=0;if(zero!==null){e=G.reduce((b,g,i)=>Math.abs(g.y-zero)<Math.abs(G[b].y-zero)?i:b,0);if(Math.abs(G[e].y-zero)>.8)e=zero>G[0].y?0:e;}
+      floors.set(o,new Map(G.map((g,i)=>[i-e,g.ok]))); // Fußbodenlage je Geschoss, die Dachform braucht sie
       G.forEach((g,i)=>{
         let V=g.V.filter(v=>v.l<=3.4);const up=G[i+1],w=V.filter(v=>!up||v.y0>up.ok+.05);if(w.length)V=w; // ohne Maße bis zum Fußboden darüber
         if(!V.length)return;const y0=Math.min(...V.map(v=>v.y0)),v=V.filter(v=>v.y0<y0+.06).sort((a,b)=>a.l-b.l)[0]; // bis zur Decke, ab dem Fertigfußboden
@@ -3863,7 +3864,7 @@ const Auto=(()=>{
     const out=new Map();
     all.forEach(g=>{const x=out.get(g.i)||out.set(g.i,{V:[],dach:false}).get(g.i),o=x.V.find(o=>Math.abs(o.l-g.l)<.03);x.dach=x.dach||g.dach;o?o.k+=g.k:x.V.push({l:g.l,k:g.k});});
     out.forEach(x=>{x.h=x.V.sort((a,b)=>b.k-a.k||a.l-b.l)[0].l;}); // sind sich die Schnitte uneins, zählt das häufigste Maß
-    return out;
+    out.floors=floors;return out;
   }
   const level=n=>/keller|unter/i.test(n)?-1:/erd/i.test(n)?0:/dach|staffel/i.test(n)?1+Z.filter(o=>/ober/i.test(o.art)).length:/ober/i.test(n)?parseInt(n)||1:null;
   function fromSection(){ // Geschossnamen, Dachschrägen und Raumhöhen vorbelegen
@@ -3878,6 +3879,69 @@ const Auto=(()=>{
     G.forEach(match);
   }
   function match(o){const l=ST&&isG(o)&&o.art?level(o.art):null,x=l===null?null:ST.get(l);o.h=x?x.h:null;if(x&&x.dach&&l>0)o.dach=true;}
+
+  // ── Dachraum aus dem Schnitt ──
+  // Innenkante der Schräge = tiefste Linie in Dachneigung, die ins Geschoss herunterreicht. Ihr oberes Ende ist die
+  // Decke (oder der First), die Außenwände stehen dort, wo sie zwischen Boden und Schräge enden. Alles in Metern
+  function roof(q,m,y1){ // y1 = Oberkante Fußboden
+    const L=[];for(let i=0;i<q.w.length;i++){const a=[0,1,2,3].map(j=>q.s[4*i+j]/m);L.push(a[0]<=a[2]?a:[a[2],a[3],a[0],a[1]]);}
+    const A=L.map(([a,b,c,d])=>({a,b,c,d,l:Math.hypot(c-a,d-b),t:(d-b)/((c-a)||1e-9)})),R=A.filter(s=>s.l>1&&Math.abs(s.t)>.25&&Math.abs(s.t)<4&&Math.min(s.b,s.d)<y1);
+    const side=sg=>{ // sg -1: steigt nach rechts (linke Dachseite), 1: fällt nach rechts
+      const S=R.filter(s=>Math.sign(s.t)===sg),B=S.filter(s=>s.l>2&&Math.min(s.b,s.d)<y1-1.5).sort((x,y)=>y.l-x.l)[0];if(!B)return null;
+      const w=Math.atan(Math.abs(B.t)),P=S.filter(s=>Math.abs(Math.atan(Math.abs(s.t))-w)<.02&&y1-Math.max(s.b,s.d)<2&&y1-Math.max(s.b,s.d)>-.1&&y1-Math.min(s.b,s.d)>1.7);if(!P.length)return null;
+      const at=(s,x)=>s.b+(x-s.a)*s.t,x0=P.reduce((n,s)=>n+(s.a+s.c)/2,0)/P.length,s=P.sort((u,v)=>at(v,x0)-at(u,x0))[0]; // tiefste
+      return{t:Math.abs(B.t),y:x=>at(s,x),x:y=>s.a+(y-s.b)/s.t,top:Math.min(s.b,s.d),xt:sg<0?s.c:s.a};
+    };
+    const l=side(-1),r=side(1);if(!l&&!r)return null;
+    const top=l&&r?(Math.abs(l.top-r.top)<.12?(l.top+r.top)/2:Math.max(l.top,r.top)):(l||r).top;
+    // Wandflächen: senkrechte Linien, die auf dem Boden dieses Geschosses stehen
+    const F=[];A.forEach(s=>{if(Math.abs(s.a-s.c)>.01)return;const lo=Math.max(s.b,s.d),hi=Math.min(s.b,s.d);if(lo>y1-.12&&lo<y1+.32&&lo-hi>.25&&!F.some(f=>Math.abs(f-s.a)<.015))F.push(s.a);});
+    return{l,r,h:y1-top,flat:!l||!r||r.xt-l.xt>.3,F:F.sort((x,y)=>x-y),y1,top};
+  }
+  // Schnitt auf den Grundriss legen: Die Wandflächen beider Zeichnungen müssen aufeinanderfallen. Daraus ergibt sich,
+  // in welche Richtung das Dach fällt und wie hoch jede Wand unter der Schräge ist. R mit Anteilen, w/h in Metern
+  function place(D,R,w,h){
+    const E=[],rate=[],cap=c=>Math.min(c.l,4);
+    R.forEach(r=>{const P=r.pts.map(p=>[p.rx*w,p.ry*h]),n=P.length,sg=P.reduce((s,p,i)=>{const q=P[(i+1)%n];return s+p[0]*q[1]-q[0]*p[1];},0)<0?-1:1;
+      P.forEach((p,i)=>{const q=P[(i+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<.05)return;const ax=Math.abs(dx)<l*.03?0:Math.abs(dy)<l*.03?1:-1;if(ax>=0)E.push({r,i,ax,c:(p[ax]+q[ax])/2,l,out:ax?-Math.sign(dx)*sg:Math.sign(dy)*sg});});});
+    for(const ax of [0,1]){
+      const C=[];E.filter(e=>e.ax===ax).forEach(e=>{const c=C.find(c=>Math.abs(c.c-e.c)<.02);c?c.l+=e.l:C.push({c:e.c,l:e.l});});
+      const G=C.filter(c=>c.l>.8);if(G.length<2)continue;
+      const lo=Math.min(...G.map(c=>c.c)),hi=Math.max(...G.map(c=>c.c)),tot=G.reduce((s,c)=>s+cap(c),0);
+      // Traufwand = lange Außenwand; ein Zwerchgiebel davor ist kürzer
+      const eave=(z,d)=>{const N=G.filter(c=>Math.abs(c.c-z)<1.5),mx=Math.max(...N.map(c=>c.l));return N.filter(c=>c.l>=mx/2).sort((a,b)=>(a.c-b.c)*d)[0].c;},e0=eave(lo,1),e1=eave(hi,-1);
+      for(const mir of [1,-1]){const F=D.F.map(f=>f*mir),seen=[];
+        F.forEach(f=>G.forEach(g=>{const o=g.c-f;if(seen.some(s=>Math.abs(s-o)<.012))return;seen.push(o);
+          const hit=G.filter(c=>F.some(f=>Math.abs(f+o-c.c)<.025)),X=hit.map(c=>c.c),sp=Math.max(...X)-Math.min(...X);if(hit.length<2||sp<2.5)return;
+          if(D.l&&D.r){const x=(D.l.xt+D.r.xt)/2*mir+o;if(x<lo+.2*(hi-lo)||x>hi-.2*(hi-lo))return;} // der First liegt über dem Haus
+          rate.push({ax,mir,o,e0,e1,s:hit.reduce((s,c)=>s+cap(c),0)/tot*Math.min(1,sp/(hi-lo))});}));}
+    }
+    const b=rate.sort((x,y)=>y.s-x.s)[0];if(!b||b.s<.15||rate.some(x=>x.ax!==b.ax&&x.s>b.s*.7))return null;
+    const X=(c,z)=>(c-z.o)/z.mir,ho=(e,z)=>{const s=e.out*z.mir<0?D.l:D.r;return s?D.y1-s.y(X(e.c,z)):99;};
+    // Passt der Schnitt auch andersherum und kämen andere Höhen heraus, muss der Nutzer die Seiten prüfen
+    const M=E.filter(e=>e.ax===b.ax),zwei=rate.some(x=>x!==b&&x.ax===b.ax&&x.s>b.s*.9&&M.some(e=>Math.abs(Math.min(D.h,ho(e,x))-Math.min(D.h,ho(e,b)))>.1));
+    return{b,M,zwei,xl:X(b.mir>0?b.e0:b.e1,b),xr:X(b.mir>0?b.e1:b.e0,b),ho:e=>ho(e,b)};
+  }
+  function dachForm(o,R,W,H){ // Dachwerte eines Geschosses, dazu die Traufwände in R eintragen
+    const l=level(o.art),C=[];
+    Z.filter(z=>z.art==='schnitt'&&z.kind==='schnitt').forEach(z=>{
+      const Y=ST&&ST.floors&&ST.floors.get(z);if(!Y)return;const n=z.n||o.n,m=72/.0254/n,q=lines(Umriss.crop(z.P,z.box),z.rot);
+      const y=l!==null&&Y.has(l)?[Y.get(l)]:[...Y].sort((a,b)=>b[0]-a[0]).map(v=>v[1]);
+      for(const y1 of y){const D=roof(q,m,y1);if(!D||D.h<1.8||D.h>8)continue;const p=R?place(D,R,W,H):null;C.push({z,D,p,q,m,v:(D.l&&D.r?2:0)+(p?1+p.b.s:0)});break;}
+    });
+    const c=C.sort((a,b)=>b.v-a.v)[0];if(!c)return null;
+    const {D,p,q,m}=c,hl=x=>D.l?D.y1-D.l.y(x):D.h,hr=x=>D.r?D.y1-D.r.y(x):D.h,I=D.F.filter(x=>Math.min(hl(x),hr(x))>.1);if(!p&&I.length<2)return null;
+    const xl=p?p.xl:I[0],xr=p?p.xr:I[I.length-1],kl=Math.max(.1,Math.min(D.h,hl(xl))),kr=Math.max(.1,Math.min(D.h,hr(xr))),knie=D.l?kl:kr,deg=t=>+(Math.atan(t)*180/Math.PI).toFixed(1),nl=deg((D.l||D.r).t),nr=deg((D.r||D.l).t);
+    if(p)p.M.forEach(e=>{
+      const s=e.out*p.b.mir<0?'left':'right',d=e.out<0?p.b.e0-e.c:e.c-p.b.e1,h=p.ho(e);if(h>D.h-.05)return;
+      if(d>.1){if(!/Gaube/.test(e.r.warn||''))e.r.warn=(e.r.warn?e.r.warn+'. ':'')+'Springt über die Traufe vor (Gaube), ohne Schräge gerechnet';return;}
+      const v=+((h-knie)/Math.tan((s==='left'?nl:nr)*Math.PI/180)).toFixed(3);
+      (e.r.tk=e.r.tk||[]).push(e.i);(e.r.ts=e.r.ts||{})[e.i]=s;if(Math.abs(v)>.015)(e.r.tv=e.r.tv||{})[e.i]=v;
+    });
+    const f2=v=>+v.toFixed(2),pt=(x,y)=>({rx:x*m/q.W,ry:y*m/q.H}),mx=D.l&&D.r?(D.l.xt+D.r.xt)/2:0,oben=D.flat?[pt(D.l?D.l.x(D.top):xl,D.top),pt(D.r?D.r.x(D.top):xr,D.top)]:[pt(mx,D.top)];
+    const P=[pt(xl,D.y1),...(D.l?[pt(xl,D.y1-kl)]:[]),...oben,...(D.r?[pt(xr,D.y1-kr)]:[]),pt(xr,D.y1)];
+    return{z:c.z,ref:[pt(xl,D.y1),pt(xr,D.y1)],len:Math.abs(xr-xl),m,cfg:{kniestockH:f2(knie),firstH:f2(D.h),deckeH:D.flat?f2(D.h):0,hasKehlbalken:D.flat,neigung:(nl+nr)/2,neigungLeft:nl,neigungRight:nr,dachbreite:f2(Math.abs(xr-xl)),schnittPts:P,ptsCount:P.length},an:!!(p&&R.some(r=>r.on&&r.tk)),zwei:!!(p&&p.zwei)};
+  }
 
   // ── 2. Zeichnungen bestätigen ──
   const isG=o=>o.art!=='schnitt'&&o.art!=='weg';
@@ -3927,22 +3991,25 @@ const Auto=(()=>{
         bar('„'+o.art.trim()+'“: Räume werden gesucht',k/G.length);await wait(30);
         const Q0=Umriss.crop(o.P,o.box),Q=lines(Q0,o.rot),m=o.n?72/.0254/o.n:0,K=Kette.scan(Q),pic=await image(o,Q0);if(me!==job)return;
         let name=o.art.trim(),z=2;while(floors.some(f=>f.name===name))name=o.art.trim()+' '+z++;
-        const R=m?propose(Q,m):null,row={project_id:currentProject.id,name,sort_order:floors.reduce((s,f)=>Math.max(s,(f.sort_order||0)+1),floors.length),default_height:o.h||2.5,user_id:auth.getUserId(),plan_data:pic.url,grundriss_page:1,img_rotation:0,plan_w:pic.w,plan_h:pic.h,dach_config:{aktiv:!!o.dach,auto:{rooms:R,n:o.n||null,sure:!!o.sure,...(o.h&&!o.dach?{h:o.h,hs:true}:{})}}};
+        const R=m?propose(Q,m):null;let D=null;if(o.dach&&R)try{D=dachForm(o,R,Q.W/m,Q.H/m);}catch(e){console.warn('Dachform nicht lesbar',e);}
+        const row={project_id:currentProject.id,name,sort_order:floors.reduce((s,f)=>Math.max(s,(f.sort_order||0)+1),floors.length),default_height:D?D.cfg.firstH:o.h||2.5,user_id:auth.getUserId(),plan_data:pic.url,grundriss_page:1,img_rotation:0,plan_w:pic.w,plan_h:pic.h,dach_config:{aktiv:!!o.dach,...(D?D.cfg:{}),auto:{...(D?{ds:true,an:D.an,zwei:D.zwei}:{}),rooms:R,n:o.n||null,sure:!!o.sure,...(o.h&&!o.dach?{h:o.h,hs:true}:{})}}};
         if(m){ // Kontrollstrecke: die längste Maßkette am Gebäude, sonst die Breite der Räume
           const q=K&&K.seg[0];let a,b;
           if(q){a=q.ax?[q.c,q.a]:[q.a,q.c];b=q.ax?[q.c,q.b]:[q.b,q.c];}
           else{const P=(R||[]).filter(r=>r.on).flatMap(r=>r.pts),x=P.map(p=>p.rx*Q.W),y=Math.max(...P.map(p=>p.ry*Q.H));if(P.length){a=[Math.min(...x),y];b=[Math.max(...x),y];}}
           if(a){const l=Math.hypot(b[0]-a[0],b[1]-a[1])/m;row.ref_pts_grundriss=row.ref_points=[a,b].map(p=>({rx:p[0]/Q.W,ry:p[1]/Q.H}));row.ref_length_grundriss_m=+l.toFixed(3);row.scale_px_per_m=pic.w/Q.W*m;}
         }
-        if(o.dach&&S){
-          if(!sch){const q0=Umriss.crop(S.P,S.box),q=lines(q0,S.rot);sch={pic:await image(S,q0),K:Kette.scan(q)};if(me!==job)return;}
+        const T=D?D.z:S;
+        if(o.dach&&T){
+          if(!sch||sch.T!==T){const q0=Umriss.crop(T.P,T.box),q=lines(q0,T.rot);sch={T,pic:await image(T,q0),K:Kette.scan(q),W:q.W};if(me!==job)return;}
+          if(D)Object.assign(row,{ref_pts_schnitt:D.ref,ref_length_schnitt_m:+D.len.toFixed(3),scale_schnitt:sch.pic.w/sch.W*D.m,schnitt_pts:D.cfg.schnittPts});
           row.schnitt_plan_data=sch.pic.url;row.schnitt_page=1;row.schnitt_rotation=0;
         }
         const res=await sb.post('floors',row);if(!res||!res[0])throw new Error('Geschoss nicht gespeichert');
         floors.push(res[0]);ids.push(res[0].id);
         await Umriss.db('readwrite',s=>s.put(Q,res[0].id));
         if(!m&&K&&K.seg.length)await Umriss.db('readwrite',s=>s.put(K,res[0].id+'|kette|grundriss'));
-        if(o.dach&&sch&&sch.K&&sch.K.seg.length)await Umriss.db('readwrite',s=>s.put(sch.K,res[0].id+'|kette|schnitt'));
+        if(o.dach&&!D&&sch&&sch.K&&sch.K.seg.length)await Umriss.db('readwrite',s=>s.put(sch.K,res[0].id+'|kette|schnitt'));
       }
     }catch(e){console.error('Automatisch erkennen',e);alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen.'+(ids.length?' Schon angelegte Geschosse stehen in der Liste.':''));if(!ids.length){pick(0);return;}}
     if(me!==job)return;Z=[];renderFloors();done=null;openFloor(ids[0]);
@@ -3952,7 +4019,7 @@ const Auto=(()=>{
   // ── 4. Prüfen und übernehmen ──
   const own=()=>rooms.filter(r=>r.vor),spin=(p)=>{const r=imgRotationGrundriss;return r===90?{rx:1-p.ry,ry:p.rx}:r===180?{rx:1-p.rx,ry:1-p.ry}:r===270?{rx:p.ry,ry:1-p.rx}:p;};
   const world=p=>denormalizePtsForView(p,'grundriss');
-  const room=(r,h)=>({name:r.name,height:r.h||h||2.5,hset:!!r.h,points:world(r.pts),pointsNorm:r.pts,abzuege:r.abz||[],zusaetze:r.zus||[],traufKanten:r.tk||[],traufSeiten:r.ts||{},warn:r.warn||'',vor:true});
+  const room=(r,h)=>({name:r.name,height:r.h||h||2.5,hset:!!r.h,points:world(r.pts),pointsNorm:r.pts,abzuege:r.abz||[],zusaetze:r.zus||[],traufKanten:r.tk||[],traufSeiten:r.ts||{},traufVor:r.tv||{},warn:r.warn||'',vor:true});
   function open(){ // nach dem Öffnen eines Geschosses
     const a=cur();off=[];busy='';naming=false;hMiss=false;if(done&&done.id!==(currentFloor&&currentFloor.id))done=null;
     if(!a){render();return;}
@@ -3970,12 +4037,12 @@ const Auto=(()=>{
     try{propose(D,m).forEach(r=>{r.pts=r.pts.map(spin);if(r.on)rooms.push(room(r,a.h));else off.push(r);});}catch(e){console.error('Räume vorschlagen',e);}
     keep();updSidebar();updStatus();draw();
   }
-  function pack(){const a=cur();if(!a)return;a.rooms=own().map(r=>({name:r.name,on:true,warn:r.warn,pts:(r.pointsNorm||[]).map(p=>({rx:r5(p.rx),ry:r5(p.ry)})),...(r.hset?{h:r.height}:{}),...(r.abzuege.length?{abz:r.abzuege}:{}),...(r.zusaetze.length?{zus:r.zusaetze}:{}),...(r.traufKanten&&r.traufKanten.length?{tk:r.traufKanten,ts:r.traufSeiten}:{})})).concat(off);}
+  function pack(){const a=cur();if(!a)return;a.rooms=own().map(r=>({name:r.name,on:true,warn:r.warn,pts:(r.pointsNorm||[]).map(p=>({rx:r5(p.rx),ry:r5(p.ry)})),...(r.hset?{h:r.height}:{}),...(r.abzuege.length?{abz:r.abzuege}:{}),...(r.zusaetze.length?{zus:r.zusaetze}:{}),...(r.traufKanten&&r.traufKanten.length?{tk:r.traufKanten,ts:r.traufSeiten,tv:r.traufVor}:{})})).concat(off);}
   function keep(){ // Zwischenstand sichern
     const f=currentFloor;if(!cur()||!cur().rooms)return;pack();clearTimeout(keepT);const cfg=f.dach_config;
     keepT=setTimeout(()=>sb.patch('floors',{dach_config:cfg},'?id=eq.'+f.id).catch(e=>console.warn('Vorschläge nicht gesichert',e)),700);
   }
-  function skip(i){const r=rooms[i];off.push({name:r.name,on:false,warn:'Weggelassen',pts:r.pointsNorm,area:0});rooms.splice(i,1);selRoom=null;selPt=null;ptUndo=[];keep();updStatus();updSidebar();draw();}
+  function skip(i){const r=rooms[i];off.push({name:r.name,on:false,warn:'Weggelassen',pts:r.pointsNorm,area:0,tk:r.traufKanten,ts:r.traufSeiten,tv:r.traufVor});rooms.splice(i,1);selRoom=null;selPt=null;ptUndo=[];keep();updStatus();updSidebar();draw();}
   function tap(x,y){ // graue Fläche dazunehmen
     if(!cur()||viewMode==='schnitt')return false;const i=off.findIndex(r=>ptInPoly(x,y,world(r.pts)));if(i<0)return false;
     const r=off.splice(i,1)[0];if(r.name==='Fläche')r.name='Raum '+(rooms.reduce((n,q)=>Math.max(n,+(/^Raum (\d+)$/.exec(q.name)||[0,0])[1]),0)+1);
@@ -3990,7 +4057,7 @@ const Auto=(()=>{
     const w=R.filter(r=>r.warn).length;if(w&&!confirm((w===1?'Ein Raum ist':w+' Räume sind')+' noch als „bitte prüfen“ markiert. Trotzdem übernehmen?'))return;
     busy='Räume werden gespeichert';naming=false;selPt=null;ptUndo=[];render();clearTimeout(keepT);
     try{ // alle auf einmal, damit nie ein halbes Geschoss gespeichert ist
-      const t=Date.now(),res=await sb.post('rooms',R.map((r,i)=>({floor_id:f.id,name:r.name,height:r.height,points:r.pointsNorm,abzuege:r.abzuege,zusaetze:r.zusaetze,trauf_kanten:(r.traufKanten||[]).map(idx=>({idx,side:(r.traufSeiten||{})[idx]||null})),user_id:auth.getUserId(),created_at:new Date(t+i).toISOString()})));
+      const t=Date.now(),res=await sb.post('rooms',R.map((r,i)=>({floor_id:f.id,name:r.name,height:r.height,points:r.pointsNorm,abzuege:r.abzuege,zusaetze:r.zusaetze,trauf_kanten:encTrauf(r),user_id:auth.getUserId(),created_at:new Date(t+i).toISOString()})));
       if(!res||res.length!==R.length)throw new Error('Räume nicht gespeichert');
       const ids=new Map(res.map(x=>[new Date(x.created_at).getTime(),x.id]));R.forEach((r,i)=>{r.id=ids.get(t+i)||res[i].id;r.vor=false;r.warn='';});
     }catch(e){console.error(e);busy='';render();alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen und noch einmal „Geschoss übernehmen“ antippen.');return;}
@@ -4019,13 +4086,20 @@ const Auto=(()=>{
   function named(ok){if(!naming)return;if(!ok)naming=false;nextName();}
   function chip(n){const e=$('m-name');let v=n,k=2;while(rooms.some((r,i)=>r.name===v&&i!==editRoomIdx))v=n+' '+k++;e.value=v;$('m-ok').disabled=false;if(naming)closeRoom(true);}
   const next=()=>floors.filter(f=>f!==currentFloor&&f.dach_config&&f.dach_config.auto).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))[0];
+  function dachCard(a){
+    const d=currentFloor.dach_config;if(d.kniestockH==null)return'<div class="rs">Die Dachform konnte measup nicht aus dem Schnitt lesen. Nach dem Übernehmen erfasst du sie unter „Schnitt“ und markierst die Traufseiten.</div>';
+    const f=(k,t,v,e,x)=>`<div class="dz"><span>${t}</span><input inputmode="decimal" autocomplete="off" value="${zf(v,x)}" aria-label="${t}" onchange="updSchnittParam('${k}',parseFloat(this.value.replace(',','.')))"><span>${e}</span></div>`,un=Math.abs(d.neigungLeft-d.neigungRight)>.5;
+    return f('kniestockH','Kniestock',d.kniestockH,'m')+f('firstH',d.deckeH>0?'Decke':'First',d.deckeH>0?d.deckeH:d.firstH,'m')+(un?`<div class="rs">Dachneigung links ${zf(d.neigungLeft,1)}°, rechts ${zf(d.neigungRight,1)}°</div>`:f('neigung','Dachneigung',d.neigung,'°',1))
+      +(a.ds?`<div class="rs">Aus dem Schnitt gelesen, bitte kurz prüfen. Kniestock: an der Außenwand ab Fertigfußboden.</div>`:'')
+      +(a.an?`<div class="rs${a.zwei?' warn-c':''}">Die Wände unter der Schräge sind im Plan farbig markiert (L und R wie im Schnitt).${a.zwei?' Bitte prüfen, ob links und rechts stimmen.':''}</div>`:'<div class="rs warn-c">Die Traufseiten konnte measup nicht zuordnen. Bitte mit „Traufseiten markieren“ im Plan antippen.</div>');
+  }
   function render(){
     const b=$('auto-card'),a=cur();if(!b)return;
     if(viewMode==='schnitt'||(!a&&!busy&&!done)){b.style.display='none';b.textContent='';return;}
     b.style.display='';
     if(busy){b.innerHTML=`<div class="rn"><span>${esc(busy)}</span></div><div class="rs">Einen Moment, bitte.</div>`;return;}
     if(!a){const n=next();b.innerHTML=`<div class="rn"><span>${done.r===1?'Ein Raum':done.r+' Räume'} übernommen</span></div>
-      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${currentFloor.dach_config&&currentFloor.dach_config.aktiv?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
+      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
       <div class="add-row"><button class="go" onclick="${n?`openFloor('${n.id}')`:'Auto.back()'}">${n?'Weiter: '+esc(n.name):'Zur Übersicht'}</button></div>`;return;}
     if(!a.rooms){b.innerHTML=`<div class="rn"><span>Zuerst den Maßstab bestätigen</span></div><div class="rs">Danach schlägt measup alle Räume vor.</div>`;return;}
     const R=own(),W=rooms.map((r,i)=>[r,i]).filter(([r])=>r.vor&&r.warn),nn=R.filter(r=>/^Raum \d+$/.test(r.name)).length,dach=currentFloor.dach_config.aktiv,l=refLengthGrundrissM;
@@ -4034,7 +4108,7 @@ const Auto=(()=>{
       ${l&&a.n?`<div class="rs${a.sure?'':' warn-c'}">Maßstab 1:${Math.round(a.n)}: Die markierte Strecke ist ${zf(l)} m lang. Bitte mit der Zahl im Plan vergleichen.</div>`:''}
       ${W.length?`<div class="au-warn"><b>Bitte prüfen</b>${W.map(([r,i])=>`<button onclick="selR(${i})"><b>${esc(r.name)}</b><span>${esc(r.warn)}</span></button>`).join('')}</div>`:''}
       ${nn?`<div class="add-row"><button onclick="Auto.names()">${nn===1?'Raum':nn+' Räume'} benennen</button></div>`:''}
-      ${dach?'':`<div class="dz${hMiss?' miss':''}"><span>Raumhöhe</span><input id="au-h" inputmode="decimal" autocomplete="off" placeholder="z.B. 2,50" value="${a.h?zf(a.h):''}" aria-label="Raumhöhe für alle Räume in Metern" onchange="Auto.height(this.value)"><span>m</span></div>${a.hs?'<div class="rs">Aus dem Schnitt gelesen, bitte kurz prüfen.</div>':''}${hMiss?'<div class="rs warn-c">Bitte die Raumhöhe eintragen, sie gilt für alle Räume. Einzelne kannst du danach ändern.</div>':''}`}
+      ${dach?dachCard(a):`<div class="dz${hMiss?' miss':''}"><span>Raumhöhe</span><input id="au-h" inputmode="decimal" autocomplete="off" placeholder="z.B. 2,50" value="${a.h?zf(a.h):''}" aria-label="Raumhöhe für alle Räume in Metern" onchange="Auto.height(this.value)"><span>m</span></div>${a.hs?'<div class="rs">Aus dem Schnitt gelesen, bitte kurz prüfen.</div>':''}${hMiss?'<div class="rs warn-c">Bitte die Raumhöhe eintragen, sie gilt für alle Räume. Einzelne kannst du danach ändern.</div>':''}`}
       <div class="add-row"><button class="go" onclick="Auto.take()">Geschoss übernehmen</button><button class="edit-btn" onclick="Auto.drop()">Verwerfen</button></div>`;
   }
   function drawAll(){
@@ -4044,7 +4118,7 @@ const Auto=(()=>{
     ctx.restore();
   }
   function rotate(){off.forEach(r=>r.pts=r.pts.map(p=>({rx:1-p.ry,ry:p.rx})));if(off.length)keep();}
-  return{start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
+  return{start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);if(Z[i].kind==='schnitt')try{ST=storeys(Z.filter(o=>o.kind==='schnitt'));}catch(e){ST=null;}},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
     get on(){return!!cur();},get naming(){return naming;},info:f=>{const a=f.dach_config&&f.dach_config.auto;return a?(a.rooms?a.rooms.filter(r=>r.on).length+' Räume vorgeschlagen, noch nicht übernommen':'Maßstab fehlt noch'):'';},_z:()=>Z};
 })();
 
@@ -5046,7 +5120,9 @@ async function applyJsonImport(){
 function updSchnittParam(key,val){
   if(!currentFloor||!currentFloor.dach_config)return;
   if(isNaN(val)||val<=0)return;
-  currentFloor.dach_config[key]=val;
+  const dc=currentFloor.dach_config;dc[key]=val;
+  if(key==='firstH'&&dc.deckeH>0)dc.deckeH=val; // flache Decke: gerechnet wird mit deckeH
+  if(key==='neigung')dc.neigungLeft=dc.neigungRight=val;
   sb.patch('floors',{dach_config:currentFloor.dach_config},'?id=eq.'+currentFloor.id);
   updSidebar();draw();
 }
@@ -6287,10 +6363,10 @@ function inner(P){
 function build(){
   const dc=dach(),k=scaleGrundriss,num=(v,d)=>Number.isFinite(v)&&v>0?v:d;
   // Dieselben Werte wie in roomStats: Höhe aus dem Schnitt, Neigung je markierter Traufseite
-  const knie=dc&&num(dc.kniestockH,1.2),hDach=dc&&num(dc.deckeH,num(dc.firstH,2.5)),neig=dc&&num(dc.neigung,38);
+  const hDach=dc&&num(dc.deckeH,num(dc.firstH,2.5)),neig=dc&&num(dc.neigung,38);
   list=rooms.map((rm,i)=>({rm,i})).filter(x=>(x.rm.points||[]).length>=3&&polyArea(x.rm.points)>1).map(({rm,i})=>{
     const P=rm.points.map(p=>({x:p.x/k,y:p.y/k})),slopes={};
-    if(dc)(rm.traufKanten||[]).forEach(e=>{const s=(rm.traufSeiten||{})[e];slopes[e]={knie,mode:'deg',val:s==='left'?num(dc.neigungLeft,neig):s==='right'?num(dc.neigungRight,neig):neig};});
+    if(dc)(rm.traufKanten||[]).forEach(e=>{const s=(rm.traufSeiten||{})[e];slopes[e]={knie:Math.min(hDach,traufHoehe(rm,dc,e)),mode:'deg',val:s==='left'?num(dc.neigungLeft,neig):s==='right'?num(dc.neigungRight,neig):neig};});
     return{rm,i,P,slopes,H:dc?hDach:num(+rm.height,2.5)};
   });
   if(!list.length){S3=null;return;}
