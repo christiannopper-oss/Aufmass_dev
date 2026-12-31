@@ -241,6 +241,7 @@ button:focus:not(:focus-visible){outline:none;}
 #ki-apikey-modal{background:var(--bg2);border-radius:14px;padding:28px;width:min(420px,94vw);box-shadow:var(--shadow-lg)}
 .save-indicator{position:fixed;bottom:60px;right:16px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow);color:var(--green);padding:6px 14px;border-radius:var(--radius);font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999}
 .save-indicator.show{opacity:1}
+.save-indicator.lauf{color:var(--txt2)}.save-indicator.offen{pointer-events:auto;cursor:pointer;left:16px;right:auto;bottom:16px;max-width:min(420px,calc(100vw - 32px));min-height:44px;padding:10px 14px;background:var(--gold-bg);border-color:#ecd9ae;color:var(--txt);text-align:left;font-family:inherit;line-height:1.4}
 
 /* ── Aufmaß ohne Grundriss (alles unter #skizze) ── */
 #skizze{--ink:#1c2b3a;--ink2:#4b5866;--ink3:#7b8590;--line:#d9dcdf;--paper:#fff;--ground:#f1f2f3;--gold:#b0740a;--gold-bg:#fdf3de;--red:#a8321f;--r:8px}
@@ -353,7 +354,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <body>
 
 <!-- Save indicator -->
-<div class="save-indicator" id="save-ind">Gespeichert</div>
+<button type="button" class="save-indicator" id="save-ind" role="status" onclick="Sync.jetzt()">Gespeichert</button>
 
 <!-- ── PROJECT SCREEN ── -->
 <div id="project-screen">
@@ -548,7 +549,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
           <div class="row2"><div><label>Anzahl</label><input id="e-n" type="number" value="1" step="1" min="1"></div><div id="e-d-box"><label>Wandstärke (cm)</label><input id="e-d" type="number" step="0.5" min="1"></div></div>
           <p id="e-both" style="font-size:14px;color:var(--txt2);margin-bottom:12px;line-height:1.4"></p>
           <label class="vob-row" id="vob-row" for="e-vob">
-            <input type="checkbox" id="e-vob"><span>VOB: unter 2,5 m² nicht abziehen</span>
+            <input type="checkbox" id="e-vob"><span>VOB: bis 2,5 m² nicht abziehen</span>
           </label>
           <div class="mbtns"><button class="bcl" onclick="closeEntry(false)">Abbrechen</button><button class="bok" id="e-ok" onclick="closeEntry(true)">Hinzufügen</button></div>
         </div></div>
@@ -609,26 +610,25 @@ const auth = {
   getToken(){ return localStorage.getItem('sb_access_token'); },
   getUser(){ try{ return JSON.parse(localStorage.getItem('sb_user')||'{}'); }catch(e){ return {}; } },
   getUserId(){ return auth.getUser().id || null; },
-  async refresh(){
-    const rt = localStorage.getItem('sb_refresh_token');
-    if(!rt) return false;
+  // true: erneuert, false: Sitzung ungültig. Ohne Verbindung wirft es, damit niemand im Funkloch abgemeldet wird.
+  refresh(){return auth._r=auth._r||auth._refresh().finally(()=>auth._r=null);},
+  async _refresh(){
+    const rt=localStorage.getItem('sb_refresh_token');
+    if(!rt)return false;
+    let res,data;
     try{
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{
-        method:'POST',
-        headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},
-        body:JSON.stringify({refresh_token:rt})
-      });
-      const data = await res.json();
-      if(data.access_token){
-        localStorage.setItem('sb_access_token', data.access_token);
-        localStorage.setItem('sb_refresh_token', data.refresh_token||'');
-        localStorage.setItem('sb_user', JSON.stringify(data.user||{}));
-        return true;
-      }
-    }catch(e){}
-    return false;
+      res=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({refresh_token:rt})});
+      data=await res.json();
+    }catch(e){throw Object.assign(new Error('Keine Verbindung'),{netz:true});}
+    if(res.status>=500||res.status===429)throw Object.assign(new Error('Anmeldung nicht erreichbar'),{netz:true});
+    if(!data.access_token)return false;
+    localStorage.setItem('sb_access_token', data.access_token);
+    localStorage.setItem('sb_refresh_token', data.refresh_token||'');
+    localStorage.setItem('sb_user', JSON.stringify(data.user||{}));
+    return true;
   },
-  logout(){
+  logout(zwang){
+    if(!zwang&&Sync.offen()&&!confirm('Einige Änderungen sind noch nicht übertragen. Sie bleiben auf diesem Gerät und werden gesendet, sobald du dich hier wieder anmeldest. Trotzdem abmelden?'))return;
     localStorage.removeItem('sb_access_token');
     localStorage.removeItem('sb_refresh_token');
     localStorage.removeItem('sb_user');
@@ -643,27 +643,152 @@ if(!auth.getToken()){
 }
 
 const sb = {
-  async query(table, method='GET', body=null, filter=''){
-    const url=`${SUPABASE_URL}/rest/v1/${table}${filter}`;
-    let token = auth.getToken();
-    const res=await fetch(url,{method,headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+token,'Prefer':method==='POST'?'return=representation':''},body:body?JSON.stringify(body):null});
-    // Token abgelaufen → refresh versuchen
-    if(res.status===401){
-      const ok = await auth.refresh();
-      if(!ok){ auth.logout(); return null; }
-      token = auth.getToken();
-      const res2=await fetch(url,{method,headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+token,'Prefer':method==='POST'?'return=representation':''},body:body?JSON.stringify(body):null});
-      if(!res2.ok)throw new Error(await res2.text());
-      const text2=await res2.text();return text2?JSON.parse(text2):null;
+  async query(table,method='GET',body=null,filter='',ms=0){
+    const go=async()=>{
+      const c=new AbortController(),t=ms?setTimeout(()=>c.abort(),ms):0;
+      try{
+        const res=await fetch(`${SUPABASE_URL}/rest/v1/${table}${filter}`,{method,signal:c.signal,headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+auth.getToken(),'Prefer':method==='POST'?'return=representation':''},body:body?JSON.stringify(body):null});
+        return[res,await res.text()];
+      }catch(e){throw Object.assign(new Error('Keine Verbindung'),{netz:true});}finally{clearTimeout(t);}
+    };
+    let[res,text]=await go();
+    if(res.status===401){ // Token abgelaufen
+      if(!await auth.refresh()){auth.logout(true);throw Object.assign(new Error('Abgemeldet'),{abgemeldet:true});}
+      [res,text]=await go();
     }
-    if(!res.ok)throw new Error(await res.text());
-    const text=await res.text();return text?JSON.parse(text):null;
+    if(!res.ok){let code='';try{code=JSON.parse(text).code;}catch(e){}throw Object.assign(new Error(text||'Fehler '+res.status),{status:res.status,code});}
+    return text?JSON.parse(text):null;
   },
   get:(t,f='')=>sb.query(t,'GET',null,f),
   post:(t,b)=>sb.query(t,'POST',b),
   patch:(t,b,f)=>sb.query(t,'PATCH',b,f),
   delete:(t,f)=>sb.query(t,'DELETE',null,f),
 };
+
+// ── SPEICHERN OHNE NETZ ────────────────────────────────────
+// Jede Änderung an Räumen, Maßstab und Plan landet zuerst in einer Warteliste auf dem Gerät und
+// wird von dort gesendet. Je Datensatz steht nur der letzte Stand darin. Ohne Verbindung bleibt
+// die Liste liegen (auch nach dem Neuladen) und wird nachgesendet. Beim Laden gilt sie vor der Datenbank.
+// Schlüssel: r:<Raum>, f:<Geschoss>, p:<Geschoss>:<Ansicht>. Planbilder liegen in IndexedDB, für localStorage sind sie zu groß.
+const Sync=(()=>{
+  const key=()=>'measup-offen-'+(auth.getUserId()||'-'),bilder=new Map(),basis=new Map();
+  let mem=null,timer=null,job=null,pause=0,stand='ok',seit=0,letzte=0,kette=Promise.resolve();
+  const load=()=>{if(mem)return mem;try{return JSON.parse(localStorage.getItem(key()))||{};}catch(e){return{};}};
+  function store(q){
+    if(mem){mem=q;return;}
+    const t=JSON.stringify(q),k=key();
+    try{localStorage.setItem(k,t);return;}catch(e){}
+    try{Object.keys(localStorage).filter(x=>x.startsWith('aufmass-plan-')).forEach(x=>localStorage.removeItem(x));localStorage.setItem(k,t);}
+    catch(e){console.warn('Warteliste nur im Arbeitsspeicher',e);mem=q;}
+  }
+  function put(k,neu){
+    const q=load(),alt=q[k];if(alt&&alt.del&&!neu.del)return; // schon gelöscht, späte Änderung ignorieren
+    q[k]={...neu,v:Date.now()+Math.random()};if(alt&&alt.neu&&!neu.del)q[k].neu=true;
+    store(q);if(!seit)seit=Date.now();clearTimeout(timer);timer=setTimeout(flush,40);zeige();
+  }
+  // Planbilder
+  const db=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('measup-offen',1);r.onupgradeneeded=()=>r.result.createObjectStore('plan');r.onerror=()=>no(r.error);
+    r.onsuccess=()=>{const d=r.result,t=d.transaction('plan',mode),x=fn(t.objectStore('plan'));t.oncomplete=()=>{d.close();ok(x.result);};t.onerror=t.onabort=()=>{d.close();no(t.error);};};});
+  const bild=async k=>bilder.has(k)?bilder.get(k):await db('readonly',s=>s.get(k)).catch(()=>undefined);
+  const raus=e=>{if(e.b){bilder.delete(e.b);db('readwrite',s=>s.delete(e.b)).catch(()=>{});}};
+  const feld=v=>v==='schnitt'?['schnitt_plan_data','schnitt_page']:['plan_data','grundriss_page'];
+
+  function room(id,fl,row,neu){put('r:'+id,{t:'r',id,fl,row,...(neu?{neu:true,at:new Date(letzte=Math.max(Date.now(),letzte+1)).toISOString(),uid:auth.getUserId()}:kopf(id))});}
+  const kopf=id=>{const a=load()['r:'+id];return a&&a.neu?{at:a.at,uid:a.uid}:{};}; // noch nicht gesendet: bleibt eine Neuanlage
+  const delRoom=(id,fl)=>put('r:'+id,{t:'r',id,fl,del:true});
+  const floor=(id,row)=>{const a=load()['f:'+id];put('f:'+id,{t:'f',id,row:{...(a?a.row:{}),...row}});};
+  function plan(id,view,data,page){
+    const k='p:'+id+':'+view,b=k+'|'+Math.random();if(data)bilder.set(b,data);
+    return kette=kette.then(()=>db('readwrite',s=>data?s.put(data,b):s.count()).catch(e=>console.warn('Plan nicht auf dem Gerät gesichert',e))).then(()=>{const a=load()[k];put(k,{t:'p',id,view,page,...(data?{b}:{leer:true})});if(a)raus(a);});
+  }
+
+  const voll=e=>({id:e.id,floor_id:e.fl,user_id:e.uid,created_at:e.at,...e.row});
+  async function send(G,q){
+    const e=q[G[0]],F='?id=eq.'+e.id;
+    if(e.t==='f')return sb.query('floors','PATCH',e.row,F,30000);
+    if(e.t==='p'){const[a,b]=feld(e.view),d=e.leer?null:await bild(e.b);if(d===undefined){console.warn('Planbild nicht mehr auf dem Gerät');return;}return sb.query('floors','PATCH',{[a]:d,[b]:e.page},F,300000);}
+    if(e.del)return sb.query('rooms','DELETE',null,F,30000);
+    if(!e.neu)return sb.query('rooms','PATCH',e.row,F,30000);
+    try{await sb.query('rooms','POST',G.map(k=>voll(q[k])),'',30000);}
+    catch(x){ // schon angekommen, nur die Antwort ging verloren
+      if(x.code!=='23505')throw x;
+      for(const k of G)try{await sb.query('rooms','POST',voll(q[k]),'',30000);}catch(y){if(y.code!=='23505')throw y;await sb.query('rooms','PATCH',q[k].row,'?id=eq.'+q[k].id,30000);}
+    }
+  }
+  function fertig(G,q,weg){
+    const n=load();
+    for(const k of G){const e=q[k];
+      if(!weg&&e.t==='r'&&basis.has(e.fl))basis.set(e.fl,lege(basis.get(e.fl),{[k]:e},e.fl));
+      if(!n[k])continue;
+      if(n[k].v===e.v){delete n[k];raus(e);}
+      else if(e.neu)delete n[k].neu;
+    }
+    store(n);
+  }
+  const wackelt=e=>e.netz||e.abgemeldet||e.status>=500||e.status===429||e.status===408;
+  function flush(){
+    if(job)return job;clearTimeout(timer);
+    return job=(async()=>{
+      const weg=new Set();let err='';
+      for(;;){
+        const q=load(),K=Object.keys(q).filter(k=>!weg.has(k)),k=K.find(k=>q[k].t!=='p')||K[0];if(!k)break; // Planbilder zuletzt, sie dauern
+        const e=q[k],G=e.t==='r'&&e.neu&&!e.del?K.filter(x=>q[x].neu&&!q[x].del&&q[x].fl===e.fl):[k];
+        try{await send(G,q);fertig(G,q);}
+        catch(x){
+          if(wackelt(x)){err='netz';break;}
+          if(x.code==='23503'){console.warn('Geschoss gibt es nicht mehr, Raum verworfen');fertig(G,q,true);continue;}
+          console.error('Speichern abgelehnt',x);G.forEach(g=>weg.add(g));err='fehler';
+        }
+      }
+      job=null;const rest=offen();
+      if(!rest){const lang=stand!=='ok';stand='ok';seit=0;pause=0;zeige(lang?'Alles übertragen':'Gespeichert');}
+      else if(err){stand=err;pause=Math.min(60000,pause?pause*2:5000);clearTimeout(timer);timer=setTimeout(flush,pause);zeige();}
+      else timer=setTimeout(flush,40); // während des Sendens kam noch etwas dazu
+      return !rest;
+    })();
+  }
+  const offen=()=>Object.keys(load()).length;
+
+  // Anzeige
+  let hide=null,spaet=null;
+  function zeige(kurz){
+    const el=document.getElementById('save-ind');if(!el)return;clearTimeout(hide);clearTimeout(spaet);
+    const an=(t,c)=>{el.textContent=t;el.className='save-indicator show'+(c?' '+c:'');};
+    if(kurz){an(kurz);hide=setTimeout(()=>el.classList.remove('show'),2000);return;}
+    if(!offen()){el.classList.remove('show');return;}
+    if(stand==='netz')an('Keine Verbindung. Auf diesem Gerät gesichert, wird nachgesendet.','offen');
+    else if(stand==='fehler')an('Nicht alles ließ sich übertragen. Auf diesem Gerät gesichert. Erneut versuchen','offen');
+    else spaet=setTimeout(()=>{if(offen()&&stand==='ok')an('Wird gespeichert …','lauf');},1500);
+  }
+  const jetzt=()=>{if(offen()&&auth.getToken()){pause=0;flush();}};
+  window.addEventListener('online',jetzt);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')jetzt();});
+
+  // Laden: Datenbank, darüber die Warteliste
+  function lege(R,q,fl){
+    let out=R.slice();
+    for(const e of Object.values(q)){if(e.t!=='r'||e.fl!==fl)continue;const i=out.findIndex(r=>r.id===e.id);
+      if(e.del)out=out.filter(r=>r.id!==e.id);else if(i>=0)out[i]={...out[i],...e.row};else if(e.neu)out.push(voll(e));}
+    return out;
+  }
+  async function rooms(fl){
+    const vor=load();let R;
+    try{R=await sb.get('rooms','?floor_id=eq.'+fl+'&order=created_at.asc')||[];R=lege(R,vor,fl);basis.set(fl,R);}
+    catch(e){if(!wackelt(e)||e.abgemeldet||!basis.has(fl))throw e;R=basis.get(fl);}
+    return lege(R,load(),fl);
+  }
+  async function floors(R){
+    await kette;const q=load(),out=[];
+    for(const f of R){const x={...f,...(q['f:'+f.id]||{}).row};
+      for(const v of['grundriss','schnitt']){const k='p:'+f.id+':'+v,e=q[k];if(!e)continue;const d=e.leer?null:await bild(e.b);if(d!==undefined){const[a,b]=feld(v);x[a]=d;x[b]=e.page;}}
+      out.push(x);}
+    return out;
+  }
+  return{room,delRoom,floor,plan,rooms,floors,flush,offen,jetzt,wackelt};
+})();
+// Meldung, wenn etwas nur mit Verbindung geht
+function ohneNetz(e,was){console.error(was,e);if(e&&e.abgemeldet)return;alert(was+(Sync.wackelt(e)?' geht nur mit Verbindung. Bitte prüfe das Internet und versuche es noch einmal.':' hat nicht geklappt. Bitte versuche es noch einmal.'));}
+
 
 // ── STATE ──────────────────────────────────────────────────
 let projects=[], currentProject=null, currentFloor=null;
@@ -772,6 +897,7 @@ function applyPersistedGeometry(){
 // ── SCREEN MANAGEMENT ─────────────────────────────────────
 function showScreen(name){
   if(typeof Modell!=='undefined')Modell.close(); // beim Start noch nicht geladen
+  if(name!=='app')saveNow();
   document.getElementById('project-screen').style.display=name==='project'?'flex':'none';
   document.getElementById('floor-screen').style.display=name==='floor'?'flex':'none';
   document.getElementById('app-screen').style.display=name==='app'?'flex':'none';
@@ -800,8 +926,9 @@ async function loadProjects(){
     projects=await sb.get('projects','?order=created_at.desc')||[];
     renderProjects();
   }catch(e){
+    if(Sync.wackelt(e)&&!e.abgemeldet&&projects.length){renderProjects();return;} // zuletzt geladene Liste
     console.error('loadProjects error:',e);
-    if(list)list.innerHTML='<div style="padding:24px;text-align:center;color:var(--red);font-size:13px">Verbindungsfehler: '+e.message+'</div>';
+    if(list)list.innerHTML='<div style="padding:24px;text-align:center;color:var(--red);font-size:16px">'+(Sync.wackelt(e)?'Keine Verbindung.':'Die Projekte konnten nicht geladen werden.')+' <button class="tbtn" onclick="loadProjects()">Erneut laden</button></div>';
   }
 }
 
@@ -854,14 +981,20 @@ function openProject(id){
 async function deleteCurrentProject(){
   if(!currentProject)return;
   if(!confirm('Projekt "'+currentProject.name+'" wirklich löschen?'))return;
-  await sb.delete('projects','?id=eq.'+currentProject.id);
+  try{await sb.delete('projects','?id=eq.'+currentProject.id);}catch(e){ohneNetz(e,'Löschen');return;}
   currentProject=null;showScreen('project');
 }
 
 // ── FLOORS ─────────────────────────────────────────────────
 async function loadFloors(){
   if(!currentProject)return;
-  floors=await sb.get('floors','?project_id=eq.'+currentProject.id+'&order=sort_order.asc')||[];
+  const p=currentProject;
+  if(!floors.length||floors[0].project_id!==p.id){floors=[];document.getElementById('floor-list').innerHTML='<div class="empty-state">Laden …</div>';}
+  try{const R=await Sync.floors(await sb.get('floors','?project_id=eq.'+p.id+'&order=sort_order.asc')||[]);if(currentProject!==p)return;floors=R;}
+  catch(e){
+    if(e.abgemeldet||currentProject!==p)return;console.warn('Geschosse nicht geladen',e);
+    if(!floors.length){document.getElementById('floor-list').innerHTML='<div class="empty-state">'+(Sync.wackelt(e)?'Keine Verbindung.':'Die Geschosse konnten nicht geladen werden.')+'<br><button class="tbtn" onclick="loadFloors()">Erneut laden</button></div>';return;}
+  }
   renderFloors();
 }
 
@@ -884,10 +1017,10 @@ function renderFloors(){
     </div>`).join('');
 }
 
-let openLauf=0;
+let openLauf=0,floorReady=false; // floorReady: Punkte sind geladen, vorher darf saveFloorState nichts schreiben
 async function openFloor(id){
   const lauf=openLauf=(openLauf||0)+1,alt=()=>lauf!==openLauf; // schnell hintereinander getippt: nur das letzte Geschoss laden
-  selPt=null;ptUndo=[];drag=null;
+  saveNow();floorReady=false;selPt=null;ptUndo=[];drag=null;
   currentFloor=floors.find(f=>f.id===id);
   if(isSkizze(currentFloor)){
     rooms=[];selRoom=null;curPts=[];tool='select'; // sonst wirken Tastenkürzel der Plan-Ansicht weiter
@@ -904,7 +1037,7 @@ async function openFloor(id){
   window.currentDefaultHeight=currentFloor.default_height||2.5;
 
   // restore schnitt / ref / rotation (DB first, then local fallback)
-  const localState=getFloorStateCache()||{};
+  const localState=currentFloor.ref_pts_grundriss?{}:getFloorStateCache()||{}; // alte Gerätefassung nur, wenn in der Datenbank noch nichts steht
   persistedSchnittPtsRaw=currentFloor.schnitt_pts||(currentFloor.dach_config&&currentFloor.dach_config.schnittPts)||localState.schnittPts||[];
   persistedRefPtsGrundrissRaw=currentFloor.ref_pts_grundriss||currentFloor.ref_points||localState.refPtsGrundriss||[];
   persistedRefPtsSchnittRaw=currentFloor.ref_pts_schnitt||localState.refPtsSchnitt||[];
@@ -929,7 +1062,7 @@ async function openFloor(id){
   scale=scaleGrundriss;
 
   // load rooms
-  const rawRooms=await sb.get('rooms','?floor_id=eq.'+currentFloor.id+'&order=created_at.asc')||[];if(alt())return;
+  let rawRooms;try{rawRooms=await Sync.rooms(currentFloor.id);}catch(e){if(!alt())ohneNetz(e,'Dieses Geschoss öffnen');return;}if(alt())return;
   rooms=rawRooms.map(rm=>{
     return {...rm,pointsNorm:(rm.points||[]),points:[],...decTrauf(rm.trauf_kanten)};
   });
@@ -968,6 +1101,7 @@ async function openFloor(id){
   await restoreSavedPlans();       // sets imgX/imgY/imgW/imgH first
   if(alt())return;
   applyPersistedGeometry();        // denormalizes ref/schnitt pts – imgW/imgH now valid
+  floorReady=true;
   // Fix 4: denormalize room points only after the image frame is established
   rooms=rooms.map(rm=>({
     ...rm,
@@ -1008,7 +1142,7 @@ async function openFloor(id){
 
 async function deleteFloor(id){
   if(!confirm('„'+(floors.find(f=>f.id===id)?.name||'Eintrag')+'“ wirklich löschen?'))return;
-  await sb.delete('floors','?id=eq.'+id);
+  try{await sb.delete('floors','?id=eq.'+id);}catch(e){ohneNetz(e,'Löschen');return;}
   loadFloors();
 }
 
@@ -1026,7 +1160,7 @@ async function _doExportProject(){
   const allFloorRooms=[];
   for(const fl of floors){
     if(isSkizze(fl)){allFloorRooms.push({floor:{...fl,scale_px_per_m:1},rooms:Skizze.exportRooms(fl)});continue;}
-    const rawRooms=await sb.get('rooms','?floor_id=eq.'+fl.id+'&order=created_at.asc')||[];
+    let rawRooms;try{rawRooms=await Sync.rooms(fl.id);}catch(e){ohneNetz(e,'Das Gesamt-PDF');return;}
     // Decode traufKanten and ensure points are in pixel space for rStats
     // Points from DB are normalized (rx/ry). We convert using floor's stored plan dimensions.
     // Calculate scale from stored ref points and ref length
@@ -1127,7 +1261,7 @@ function generateProjectPDF(project,allFloorRooms,opts={}){
     const a=pArea(rm.points)/(sc*sc);
     const per=pPerim(rm.points)/sc-offenLm(rm,sc);
     let wG=per*rm.height;
-    const abzSum=(rm.abzuege||[]).reduce((s,e)=>{const av=e.b*e.h;return s+((e.vob&&av<2.5)?0:av*e.n);},0);
+    const abzSum=(rm.abzuege||[]).reduce((s,e)=>s+calcAbzug(e),0);
     const zusSum=(rm.zusaetze||[]).reduce((s,e)=>s+e.b*e.h*e.n,0);
     let deckeFlat=a, slope=0, deckeGes=a, ds=null;
     const fl=floorCtx||window._currentFloorCtx||{};
@@ -1208,7 +1342,7 @@ function generateProjectPDF(project,allFloorRooms,opts={}){
       pdfText(doc,'  Raumhöhe: '+(rm.hoeheText||raumHoeheLabel(rm,ds))+offenText(rm,sc),ML+2,y+4,CW-4);y+=6;
       (rm.notes||[]).forEach(t=>{doc.splitTextToSize('  '+t,CW-6).forEach(z=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(130,120,100);doc.text(z,ML+2,y+4);y+=6;});});
       if(a!==null && (slope>0 || deckeFlat!==a)){checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(120,100,60);doc.text('  Decke flach: '+deckeFlat.toFixed(2)+' m² · Schräge: '+slope.toFixed(2)+' m² · Decke gesamt: '+deckeGes.toFixed(2)+' m²',ML+2,y+4);y+=6;}
-      (rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=(e.vob&&e.b*e.h<2.5)?0:e.b*e.h*e.n;doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  - '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?', nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',ML+145,y+4);y+=6;});
+      (rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=calcAbzug(e);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  - '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?', nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',ML+145,y+4);y+=6;});
       (rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n,ML+2,y+4);doc.text('+'+(e.b*e.h*e.n).toFixed(2)+' m²',ML+145,y+4);y+=6;});
       y+=2;
     });
@@ -1288,7 +1422,12 @@ function openOverlay(mode,art='plan'){
 
 function closeOverlay(){document.getElementById('overlay').style.display='none';}
 
+let overlayBusy=false;
 async function overlayConfirm(){
+  if(overlayBusy)return;overlayBusy=true; // Doppeltipp legt sonst zwei an
+  try{await overlaySave();}catch(e){ohneNetz(e,'Speichern');}finally{overlayBusy=false;}
+}
+async function overlaySave(){
   const name=document.getElementById('ov-name')?.value.trim();
   if(!name)return;
   if(overlayMode==='project'){
@@ -1321,93 +1460,53 @@ function scheduleSave(){
   if(saveTimer)clearTimeout(saveTimer);
   saveTimer=setTimeout(saveFloorState,1500);
 }
+function saveNow(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;saveFloorState();}} // vor dem Wechsel des Geschosses
 async function saveFloorState(){
-  if(!currentFloor)return;
-  setFloorStateCache();
-  const normRefGrundriss = normalizePtsForView(refPtsGrundriss,'grundriss');
-  const normRefSchnitt = normalizePtsForView(refPtsSchnitt,'schnitt');
-  const normSchnittPts = normalizePtsForView(schnittPts,'schnitt');
-  try{
-    await sb.patch('floors',{
-      scale_px_per_m:scaleGrundriss,
-      scale_schnitt:scaleSchnitt,
-      ref_length_grundriss_m:refLengthGrundrissM,
-      ref_length_schnitt_m:refLengthSchnittM,
-      ref_points:normRefGrundriss,
-      ref_pts_grundriss:normRefGrundriss,
-      ref_pts_schnitt:normRefSchnitt,
-      img_rotation:imgRotationGrundriss,
-      schnitt_rotation:imgRotationSchnitt,
-      schnitt_pts:normSchnittPts,
-      plan_w:imgW||null,
-      plan_h:imgH||null
-    },'?id=eq.'+currentFloor.id);
-    currentFloor.ref_pts_grundriss=normRefGrundriss;
-    currentFloor.ref_pts_schnitt=normRefSchnitt;
-    currentFloor.img_rotation=imgRotationGrundriss;
-    currentFloor.schnitt_rotation=imgRotationSchnitt;
-    currentFloor.schnitt_pts=normSchnittPts;
-    currentFloor.plan_w=imgW||null;currentFloor.plan_h=imgH||null; // Seitenverhältnis fürs Gesamt-PDF
-    currentFloor.scale_px_per_m=scaleGrundriss;
-    currentFloor.scale_schnitt=scaleSchnitt;
-    currentFloor.ref_length_grundriss_m=refLengthGrundrissM;
-    currentFloor.ref_length_schnitt_m=refLengthSchnittM;
-    showSaveIndicator();
-    syncDebugState();
-  }catch(e){console.error('Save error',e);}
-}
-async function saveRoom(room){
-  const normalizedPoints = normalizePtsForView(room.points||[],'grundriss');
-  room.pointsNorm = normalizedPoints;
-  if(room.vor){Auto.keep();return;} // Vorschlag, wird erst mit „Geschoss übernehmen“ gespeichert
-  if(!room.id){
-    // Encode traufSeiten into trauf_kanten as [{idx,side}] to avoid extra DB column
-  const traufKantenEncoded=encTrauf(room);
-  const res=await sb.post('rooms',{floor_id:currentFloor.id,name:room.name,height:room.height,points:normalizedPoints,abzuege:room.abzuege||[],zusaetze:room.zusaetze||[],trauf_kanten:traufKantenEncoded,user_id:auth.getUserId()});
-    if(res&&res[0])room.id=res[0].id;
-  } else {
-    const traufKantenEncoded2=encTrauf(room);
-  await sb.patch('rooms',{name:room.name,height:room.height,points:normalizedPoints,abzuege:room.abzuege||[],zusaetze:room.zusaetze||[],trauf_kanten:traufKantenEncoded2},'?id=eq.'+room.id);
-  }
-  showSaveIndicator();
+  if(!currentFloor||!floorReady)return;
+  clearTimeout(saveTimer);saveTimer=null;
+  persistedRefPtsGrundrissRaw=normalizePtsForView(refPtsGrundriss,'grundriss'); // sonst holt das Drehen des Geräts den alten Stand zurück
+  persistedRefPtsSchnittRaw=normalizePtsForView(refPtsSchnitt,'schnitt');
+  persistedSchnittPtsRaw=normalizePtsForView(schnittPts,'schnitt');
+  const row={
+    scale_px_per_m:scaleGrundriss,
+    scale_schnitt:scaleSchnitt,
+    ref_length_grundriss_m:refLengthGrundrissM,
+    ref_length_schnitt_m:refLengthSchnittM,
+    ref_points:persistedRefPtsGrundrissRaw,
+    ref_pts_grundriss:persistedRefPtsGrundrissRaw,
+    ref_pts_schnitt:persistedRefPtsSchnittRaw,
+    img_rotation:imgRotationGrundriss,
+    schnitt_rotation:imgRotationSchnitt,
+    schnitt_pts:persistedSchnittPtsRaw,
+    plan_w:imgW||null, // Seitenverhältnis fürs Gesamt-PDF
+    plan_h:imgH||null
+  };
+  Object.assign(currentFloor,row);
+  Sync.floor(currentFloor.id,row);
   syncDebugState();
 }
-async function deleteRoomFromDB(id){
-  await sb.delete('rooms','?id=eq.'+id);
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)); // Safari vor 15.4
+// Speichert auf dem Gerät und sendet im Hintergrund, wartet also nie auf das Netz
+async function saveRoom(room){
+  room.pointsNorm=normalizePtsForView(room.points||[],'grundriss');
+  if(room.vor){Auto.keep();return;} // Vorschlag, wird erst mit „Geschoss übernehmen“ gespeichert
+  const neu=!room.id;if(neu){room.id=uuid();room.floor_id=currentFloor.id;}
+  Sync.room(room.id,room.floor_id||currentFloor.id,{name:room.name,height:room.height,points:room.pointsNorm,abzuege:room.abzuege||[],zusaetze:room.zusaetze||[],trauf_kanten:encTrauf(room)},neu);
+  syncDebugState();
 }
+async function deleteRoomFromDB(id){Sync.delRoom(id,currentFloor.id);}
 async function savePlanSnapshot(dataUrl,isSchnitt=false,pageNum=1){
   if(!currentFloor||!dataUrl)return;
-  setPlanCache(dataUrl,isSchnitt,pageNum);
-  try{
-    if(isSchnitt){
-      await sb.patch('floors',{schnitt_plan_data:dataUrl,schnitt_page:pageNum},'?id=eq.'+currentFloor.id);
-      currentFloor.schnitt_plan_data=dataUrl;
-      currentFloor.schnitt_page=pageNum;
-    } else {
-      await sb.patch('floors',{plan_data:dataUrl,grundriss_page:pageNum},'?id=eq.'+currentFloor.id);
-      currentFloor.plan_data=dataUrl;
-      currentFloor.grundriss_page=pageNum;
-    }
-    showSaveIndicator();
-    syncDebugState();
-  }catch(e){
-    console.error('Plan save error',e);
-    // local cache remains as fallback
-  }
+  if(isSchnitt){currentFloor.schnitt_plan_data=dataUrl;currentFloor.schnitt_page=pageNum;}
+  else{currentFloor.plan_data=dataUrl;currentFloor.grundriss_page=pageNum;}
+  clearPlanCache(isSchnitt); // alte Gerätekopie, die Warteliste übernimmt das
+  await Sync.plan(currentFloor.id,isSchnitt?'schnitt':'grundriss',dataUrl,pageNum);
+  syncDebugState();
 }
 
 function getPlanCacheKey(isSchnitt=false){
   if(!currentFloor||!currentFloor.id)return null;
   return 'aufmass-plan-'+currentFloor.id+'-'+(isSchnitt?'schnitt':'grundriss');
-}
-function setPlanCache(dataUrl,isSchnitt=false,pageNum=1){
-  try{
-    const key=getPlanCacheKey(isSchnitt);
-    if(!key||!dataUrl)return;
-    localStorage.setItem(key, JSON.stringify({dataUrl, pageNum, savedAt: Date.now()}));
-  }catch(e){
-    console.warn('Local plan cache write failed', e);
-  }
 }
 function getPlanCache(isSchnitt=false){
   try{
@@ -1480,11 +1579,6 @@ function syncDebugState(){
     roomsPoints: rooms.map(r=>r.points),
     roomsPointsNorm: rooms.map(r=>r.pointsNorm||null)
   };
-}
-
-function showSaveIndicator(){
-  const el=document.getElementById('save-ind');el.classList.add('show');
-  setTimeout(()=>el.classList.remove('show'),2000);
 }
 
 // ── MAGNIFIER ─────────────────────────────────────────────
@@ -1651,7 +1745,8 @@ function polyArea(pts){let a=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n
 function polyPerim(pts){let p=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n;p+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}return p;}
 function ptInPoly(px,py,pts){let ins=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){if(((pts[i].y>py)!==(pts[j].y>py))&&(px<(pts[j].x-pts[i].x)*(py-pts[i].y)/(pts[j].y-pts[i].y)+pts[i].x))ins=!ins;}return ins;}
 const mz=v=>v.toFixed(Math.abs(v*100-Math.round(v*100))>.01?3:2); // Rohbaumaße wie 0,885 nicht runden
-function calcAbzug(e){const a=e.b*e.h;return(e.vob&&a<2.5)?0:a*e.n;}
+const VOB=2.5+1e-9; // bis einschließlich 2,50 m² wird übermessen (von Christian bestätigt)
+function calcAbzug(e){const a=e.b*e.h;return(e.vob&&a<=VOB)?0:a*e.n;}
 function calcZusatz(e){return e.b*e.h*e.n;}
 // Beschriftung der Raumhoehe. Im Dachgeschoss ist rm.height nur der ausgeblendete
 // Geschoss-Default - gerechnet wird mit Kniestock und First aus dem Schnitt, also
@@ -2456,10 +2551,10 @@ function cancelDraw(){curPts=[];drag=null;snapInfo=null;mouseW=null;hoverPt=null
 async function resetRef(){
   if(!confirm('Maßstab wirklich löschen?'))return;
   if(viewMode==='schnitt'){
-    scaleSchnitt=null;
+    scaleSchnitt=null;refLengthSchnittM=null;
     refPtsSchnitt=[];
   } else {
-    scaleGrundriss=null;
+    scaleGrundriss=null;refLengthGrundrissM=null;
     refPtsGrundriss=[];
   }
   scale=null;refPts=[];refConfirmed=false;
@@ -3810,7 +3905,6 @@ const Teilen=(()=>{
   const FIELDS=['name','height','hset','warn','abzuege','zusaetze','traufKanten','traufSeiten','traufVor','offen'];
   const snapOf=r=>JSON.parse(JSON.stringify({...Object.fromEntries(FIELDS.map(f=>[f,r[f]])),norm:normalizePtsForView(r.points,'grundriss')}));
   function putBack(r,s){const{norm,...o}=JSON.parse(JSON.stringify(s));FIELDS.forEach(f=>r[f]=o[f]);r.points=denormalizePtsForView(norm,'grundriss');r.pointsNorm=norm;}
-  const row=s=>({name:s.name,height:s.height,points:s.norm,abzuege:s.abzuege||[],zusaetze:s.zusaetze||[],trauf_kanten:encTrauf(s)});
   const free=()=>'Raum '+(rooms.reduce((n,q)=>Math.max(n,+(/^Raum (\d+)$/.exec(q.name)||[0,0])[1]),0)+1);
   const slope=r=>{const d=roomStats(r).dachStats;return d?d.schraegeFlaeche:0;};
   function start(i){Modell.close();if(viewMode!=='grundriss')setView('grundriss');selRoom=i;setTool('split');rm=rooms[i];Q=[];art='offen';msg='';render();updSidebar();updStatus();draw();$('sb-scroll').scrollTop=0;}
@@ -3853,13 +3947,7 @@ const Teilen=(()=>{
     const hin=[fest?'Abzüge und Zusatzflächen ohne Lage im Plan stehen weiter bei „'+r.name+'“, bitte prüfen.':'',!vor&&schief?'Bitte die Traufseiten beider Räume prüfen.':''].filter(Boolean).join(' ');
     if(vor)Auto.keep();
     else{
-      busy=true;const[a,b]=await Promise.allSettled([saveRoom(neu),saveRoom(r)]);busy=false;
-      if(a.status==='rejected'||b.status==='rejected'||!neu.id){ // nichts Halbes stehen lassen
-        console.error('Teilen',a.reason||b.reason);let ok=true;last=null;
-        try{if(neu.id)await deleteRoomFromDB(neu.id);if(b.status==='fulfilled')await sb.patch('rooms',row(alt),'?id=eq.'+r.id);}catch(e){ok=false;}
-        if(currentFloor===fl&&rooms.includes(r)){rooms=rooms.filter(x=>x!==neu);putBack(r,alt);selRoom=null;updSidebar();updStatus();draw();}
-        alert('Das Teilen konnte nicht gespeichert werden. '+(ok?'Der Raum ist wieder wie vorher.':'Bitte die Verbindung prüfen und das Geschoss neu öffnen.'));return;
-      }
+      saveRoom(neu);saveRoom(r);
       if(wand&&currentFloor===fl){await Tueren.find(neu.id);if(currentFloor===fl)await Tueren.find(r.id);}
       if(last&&last.neu===neu&&currentFloor===fl)last.da=[r,neu].map(x=>JSON.stringify(snapOf(x)));
     }
@@ -3873,7 +3961,7 @@ const Teilen=(()=>{
     if([r,neu].some((x,i)=>{const s=snapOf(x),d=JSON.parse(da[i]);return JSON.stringify({...s,name:''})!==JSON.stringify({...d,name:''});})&&!confirm('Seit dem Teilen hast du an den beiden Räumen etwas geändert. Diese Änderungen gehen verloren. Trotzdem wieder zusammenfügen?'))return;
     last=null;ptUndo=[];selPt=null;rooms=rooms.filter(x=>x!==neu);putBack(r,alt);selRoom=rooms.indexOf(r);updSidebar();updStatus();draw();
     if(r.vor){Auto.keep();return;}
-    busy=true;try{await saveRoom(r);if(neu.id)await deleteRoomFromDB(neu.id);}catch(e){console.error(e);alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen und das Geschoss neu öffnen.');}busy=false;updSidebar();
+    saveRoom(r);if(neu.id)deleteRoomFromDB(neu.id);
   }
   // Offene Seite doch mit Wand rechnen, in beiden Räumen
   async function wall(i){
@@ -4234,7 +4322,7 @@ const Auto=(()=>{
   function pack(){const a=cur();if(!a)return;a.rooms=own().map(r=>({name:r.name,on:true,warn:r.warn,pts:(r.pointsNorm||[]).map(p=>({rx:r5(p.rx),ry:r5(p.ry)})),...(r.hset?{h:r.height}:{}),...(r.abzuege.length?{abz:r.abzuege}:{}),...(r.zusaetze.length?{zus:r.zusaetze}:{}),...(r.traufKanten&&r.traufKanten.length?{tk:r.traufKanten,ts:r.traufSeiten,tv:r.traufVor}:{}),...(r.offen&&r.offen.length?{of:r.offen}:{})})).concat(off);}
   function keep(){ // Zwischenstand sichern
     const f=currentFloor;if(!cur()||!cur().rooms)return;pack();clearTimeout(keepT);const cfg=f.dach_config;
-    keepT=setTimeout(()=>sb.patch('floors',{dach_config:cfg},'?id=eq.'+f.id).catch(e=>console.warn('Vorschläge nicht gesichert',e)),700);
+    keepT=setTimeout(()=>Sync.floor(f.id,{dach_config:cfg}),700);
   }
   function skip(i){const r=rooms[i];off.push({name:r.name,on:false,warn:'Weggelassen',pts:r.pointsNorm,area:0,tk:r.traufKanten,ts:r.traufSeiten,tv:r.traufVor,of:r.offen});rooms.splice(i,1);selRoom=null;selPt=null;ptUndo=[];keep();updStatus();updSidebar();draw();}
   function tap(x,y){ // graue Fläche dazunehmen
@@ -4250,14 +4338,10 @@ const Auto=(()=>{
     if(!dach&&!a.h){hMiss=true;render();$('au-h')?.focus();return;}
     const w=R.filter(r=>r.warn).length;if(w&&!confirm((w===1?'Ein Raum ist':w+' Räume sind')+' noch als „bitte prüfen“ markiert. Trotzdem übernehmen?'))return;
     busy='Räume werden gespeichert';naming=false;selPt=null;ptUndo=[];render();clearTimeout(keepT);
-    try{ // alle auf einmal, damit nie ein halbes Geschoss gespeichert ist
-      const t=Date.now(),res=await sb.post('rooms',R.map((r,i)=>({floor_id:f.id,name:r.name,height:r.height,points:r.pointsNorm,abzuege:r.abzuege,zusaetze:r.zusaetze,trauf_kanten:encTrauf(r),user_id:auth.getUserId(),created_at:new Date(t+i).toISOString()})));
-      if(!res||res.length!==R.length)throw new Error('Räume nicht gespeichert');
-      const ids=new Map(res.map(x=>[new Date(x.created_at).getTime(),x.id]));R.forEach((r,i)=>{r.id=ids.get(t+i)||res[i].id;r.vor=false;r.warn='';});
-    }catch(e){console.error(e);busy='';render();alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen und noch einmal „Geschoss übernehmen“ antippen.');return;}
+    R.forEach(r=>{r.vor=false;r.warn='';saveRoom(r);}); // geht als ein Paket raus
     const {auto,...rest}=f.dach_config,cfg=dach||Object.keys(rest).length>1?rest:null,here=()=>currentFloor===f;f.dach_config=cfg;off=[];
     if(!dach&&a.h){f.default_height=a.h;window.currentDefaultHeight=a.h;}
-    for(let i=0;i<3;i++)try{await sb.patch('floors',{dach_config:cfg,default_height:f.default_height},'?id=eq.'+f.id);break;}catch(e){await wait(800);}
+    Sync.floor(f.id,{dach_config:cfg,default_height:f.default_height});
     if(!here())return;await saveFloorState();selRoom=null;updStatus();updSidebar();draw();
     if(Umriss.ready())for(const [i,r] of R.entries()){if(!here())return;busy='Türen werden gesucht: Raum '+(i+1)+' von '+R.length;render();await Tueren.find(r.id);}
     if(!here())return;busy='';const T=new Set(rooms.flatMap(r=>(r.abzuege||[]).filter(e=>e.tuer).map(e=>e.tuer.id)));
@@ -4266,7 +4350,7 @@ const Auto=(()=>{
   async function drop(ask=true){
     if(!cur()||(ask&&!confirm('Alle Vorschläge verwerfen? Plan und Maßstab bleiben, die Räume zeichnest du dann selbst.')))return;
     const f=currentFloor,{auto,...rest}=f.dach_config;clearTimeout(keepT);f.dach_config=rest.aktiv?rest:null;rooms=rooms.filter(r=>!r.vor);off=[];naming=false;selRoom=null;updStatus();updSidebar();draw();
-    try{await sb.patch('floors',{dach_config:f.dach_config},'?id=eq.'+f.id);}catch(e){alert('Speichern hat nicht geklappt.');}
+    Sync.floor(f.id,{dach_config:f.dach_config});
   }
   // Räume der Reihe nach benennen
   const blank=()=>rooms.findIndex(r=>r.vor&&/^Raum \d+$/.test(r.name)&&!r.asked);
@@ -4407,7 +4491,8 @@ async function restoreSavedPlans(){
   const r=wrap.getBoundingClientRect();
   if(!r.width || !r.height)return;
 
-  const grundrissSource = currentFloor.plan_data || (getPlanCache(false)?.dataUrl || null);
+  const alteKopie=(v,p)=>p===0?null:getPlanCache(v); // Seite 0: Plan wurde gelöscht
+  const grundrissSource = currentFloor.plan_data || (alteKopie(false,currentFloor.grundriss_page)?.dataUrl || null);
   const grundrissPageSaved = currentFloor.grundriss_page || (getPlanCache(false)?.pageNum || 1);
   if(grundrissSource){
     const i=new Image();
@@ -4424,7 +4509,7 @@ async function restoreSavedPlans(){
     if(dh)dh.style.display='none';
   }
 
-  const schnittSource = currentFloor.schnitt_plan_data || (getPlanCache(true)?.dataUrl || null);
+  const schnittSource = currentFloor.schnitt_plan_data || (alteKopie(true,currentFloor.schnitt_page)?.dataUrl || null);
   const schnittPageSaved = currentFloor.schnitt_page || (getPlanCache(true)?.pageNum || 1);
   if(schnittSource){
     const si=new Image();
@@ -4648,21 +4733,26 @@ function editSchnitt(){
   updStatus();draw();
 }
 async function deletePlan(){
-  const isSchnitt=viewMode==='schnitt';
-  const name=isSchnitt?'Schnitt-Plan':'Grundriss-Plan';
-  if(!confirm(name+' wirklich löschen? Alle gesetzten Punkte bleiben erhalten.'))return;
+  const isSchnitt=viewMode==='schnitt',f=currentFloor,weg=rooms.filter(r=>r.id),n=weg.length;
+  if(!confirm(isSchnitt?'Schnitt wirklich löschen? Der nachgezeichnete Schnitt und sein Maßstab werden mit gelöscht. Kniestock, Decke und Dachneigung bleiben.'
+    :'Grundriss wirklich löschen? '+(n?'Der Maßstab und '+(n===1?'ein Raum':'alle '+n+' Räume')+' werden mit gelöscht. Das lässt sich nicht rückgängig machen.':'Der Maßstab wird mit gelöscht.')))return;
+  curPts=[];selPt=null;ptUndo=[];refPts=[];refConfirmed=false;scale=null;
   if(isSchnitt){
     schnittImg=null;schnittX=0;schnittY=0;schnittW=0;schnittH=0;
-    schnittPts=[];schnittClosed=false;schnittDrawMode=false;scaleSchnitt=null;
-    clearPlanCache(true);Kette.clear('schnitt');
+    schnittPts=[];schnittClosed=false;schnittDrawMode=false;schnittResult=null;scaleSchnitt=null;refPtsSchnitt=[];refLengthSchnittM=null;imgRotationSchnitt=0;
+    f.schnitt_plan_data=null;f.schnitt_page=0;clearPlanCache(true);Kette.clear('schnitt');
+    if(f.dach_config&&f.dach_config.schnittPts){f.dach_config={...f.dach_config,schnittPts:[]};Sync.floor(f.id,{dach_config:f.dach_config});}
   } else {
-    img=null;imgX=0;imgY=0;imgW=0;imgH=0; // globale Canvas-Variable nullen
-    grundrissImg=null;grundrissX=0;grundrissY=0;grundrissW=0;grundrissH=0;
-    rooms=[];selRoom=null;curPts=[];scaleGrundriss=null;refPts=[];refConfirmed=false;
-    clearPlanCache(false);Auto.drop(false);Umriss.clear();Kette.clear('grundriss');
+    Auto.drop(false);
+    for(const r of weg)deleteRoomFromDB(r.id);
+    img=null;imgX=0;imgY=0;imgW=0;imgH=0;
+    rooms=[];selRoom=null;scaleGrundriss=null;refPtsGrundriss=[];refLengthGrundrissM=null;imgRotationGrundriss=0;
+    f.plan_data=null;f.grundriss_page=0;clearPlanCache(false);Umriss.clear();Kette.clear('grundriss');
   }
+  pdfDoc=null;totalPages=1;pageImages={};
+  saveFloorState();Sync.plan(f.id,isSchnitt?'schnitt':'grundriss',null,0);
   document.getElementById('drop-hint').style.display='';
-  updStatus();updSidebar();updToolbarLockState();draw();scheduleSave();
+  updPageNav();updStatus();updSidebar();updToolbarLockState();draw();
 }
 function cancelSchnitt(){
   schnittDrawMode=false;
@@ -4709,7 +4799,7 @@ function confirmSchnitt(){
   if(currentFloor){
     const normPts=normalizePtsForView(schnittPts,'schnitt');
     const updDach={...currentFloor.dach_config,kniestockH,firstH,neigung,dachbreite,deckeH,schnittPts:normPts,ptsCount,neigungLeft,neigungRight,hasKehlbalken};
-    sb.patch('floors',{dach_config:updDach},'?id=eq.'+currentFloor.id);
+    Sync.floor(currentFloor.id,{dach_config:updDach});
     currentFloor.dach_config=updDach;
   }
   let msg='✓ Schnitt ausgewertet!\nKniestock: '+kniestockH.toFixed(2)+' m\nFirst: '+firstH.toFixed(2)+' m';
@@ -5317,7 +5407,7 @@ function updSchnittParam(key,val){
   const dc=currentFloor.dach_config;dc[key]=val;
   if(key==='firstH'&&dc.deckeH>0)dc.deckeH=val; // flache Decke: gerechnet wird mit deckeH
   if(key==='neigung')dc.neigungLeft=dc.neigungRight=val;
-  sb.patch('floors',{dach_config:currentFloor.dach_config},'?id=eq.'+currentFloor.id);
+  Sync.floor(currentFloor.id,{dach_config:currentFloor.dach_config});
   updSidebar();draw();
 }
 
@@ -5425,6 +5515,7 @@ const Intro=(()=>{
 })();
 // ── INIT ─────────────────────────────────────────────────
 showScreen('project');
+Sync.jetzt(); // Reste vom letzten Mal senden
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',Intro.start);else Intro.start();
 </script>
 <script>
@@ -5640,7 +5731,7 @@ function clip(p,f){ // Halbebene f(p)>=0
     if(fa>=0)o.push(a);if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);o.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}}
   return o;
 }
-const abzug=(o,vob)=>vob&&o.b*o.h<2.5?0:o.b*o.h*o.n; // gleiche Regel wie calcAbzug in app.html
+const abzug=(o,vob)=>vob&&o.b*o.h<=VOB?0:o.b*o.h*o.n; // gleiche Regel wie calcAbzug in app.html
 // Laibung: links, rechts und oben, bei o.unten auch die Unterseite (Brüstung). tief in Metern, 0 = keine.
 const laibLm=o=>o.tief?(2*o.h+(o.unten?2:1)*o.b)*o.n:0;
 const laib=o=>laibLm(o)*(o.tief||0);
@@ -5769,7 +5860,7 @@ function resultsF(r,c,open){
   t+=row('Abzug Öffnungen','− '+q(c.aF))+(c.lb?row('Laibungen ('+fmt(c.lbLm)+' m)','+ '+q(c.lb)):'')+row('Fassade netto'+(c.lb?' mit Laibungen':''),q(c.net),'sum');
   if(s)t+=(c.aS?row('Abzug im Sockel','− '+q(c.aS)):'')+row('Sockel netto',q(c.netS),'sum');
   t+=row('Größte Breite',fmt(c.W)+' m')+row('Größte Höhe',fmt(c.H)+' m');
-  return`<h2>Flächen</h2>${open.length?`<p>Vorläufig, es fehlen noch Angaben.</p>`:''}<table>${t}</table><div class="field"><span>Öffnungen unter 2,5 m² nicht abziehen (VOB)</span>${yes('vob',r.vob)}</div>`;
+  return`<h2>Flächen</h2>${open.length?`<p>Vorläufig, es fehlen noch Angaben.</p>`:''}<table>${t}</table><div class="field"><span>Öffnungen bis 2,5 m² nicht abziehen (VOB)</span>${yes('vob',r.vob)}</div>`;
 }
 function sideF(r){ // Öffnungsliste, Stammdaten der Seite, Summe aller Seiten
   let h=`<section class="list"><h2>Öffnungen</h2>${r.openings.map(o=>`<button data-do="selO:${o.id}">${o.n>1?o.n+' × ':''}${TYP[o.typ]} ${fmt(o.b)} × ${fmt(o.h)} m</button>`).join('')||'<p>Noch keine eingetragen.</p>'}</section><section><div class="row" style="margin:0"><button data-do="addF:Fenster">+ Fenster</button><button data-do="addF:Tür">+ Tür / Tor</button><button data-do="addF:Aussparung">+ Fläche ohne Anstrich</button></div></section>`;
@@ -6124,7 +6215,7 @@ function results(r,c,open){
   }
   t+=row('Umfang',fmt(c.per)+' m')+row('Sockelleiste (ohne Türen)',fmt(c.sockel)+' m');
   return`<h2>Flächen</h2>${open.length?`<p>Vorläufig, es fehlen noch Angaben.</p>`:''}<table>${t}</table>
-  <div class="field"><span>Öffnungen unter 2,5 m² nicht abziehen (VOB)</span><button data-do="vob" class="${r.vob?'on':''}" aria-pressed="${r.vob}">${r.vob?'Ja':'Nein'}</button></div>`;
+  <div class="field"><span>Öffnungen bis 2,5 m² nicht abziehen (VOB)</span><button data-do="vob" class="${r.vob?'on':''}" aria-pressed="${r.vob}">${r.vob?'Ja':'Nein'}</button></div>`;
 }
 let focusAsk=false,hotI=-1,lastAsk=null;
 function render(){
