@@ -239,6 +239,7 @@ button:focus:not(:focus-visible){outline:none;}
 /* API Key Modal */
 #ki-apikey-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:700;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
 #ki-apikey-modal{background:var(--bg2);border-radius:14px;padding:28px;width:min(420px,94vw);box-shadow:var(--shadow-lg)}
+#pdf-da{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(28,43,58,.45)}#pdf-da>div{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);padding:22px;background:var(--bg2);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}#pdf-da b{font-size:19px;margin-bottom:6px}
 .save-indicator{position:fixed;bottom:60px;right:16px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow);color:var(--green);padding:6px 14px;border-radius:var(--radius);font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999}
 .save-indicator.show{opacity:1}
 .save-indicator.lauf{color:var(--txt2)}.save-indicator.offen{pointer-events:auto;cursor:pointer;left:16px;right:auto;bottom:16px;max-width:min(420px,calc(100vw - 32px));min-height:44px;padding:10px 14px;background:var(--gold-bg);border-color:#ecd9ae;color:var(--txt);text-align:left;font-family:inherit;line-height:1.4}
@@ -1153,6 +1154,7 @@ async function exportProject(){
   if(!currentProject||!floors.length)return;
   // Zeige Export-Modal, dann warte auf Bestätigung
   window._exportMode='project';
+  [['project','name'],['client','client'],['author','author']].forEach(([a,k])=>document.getElementById('exp-'+a).value=currentProject[k]||'');
   openExportModal();
 }
 async function _doExportProject(){
@@ -1199,186 +1201,11 @@ async function _doExportProject(){
         metricScale=fl.scale_px_per_m; // Altbestand in Pixelkoordinaten
       }
       // trauf_kanten sind als [{idx,side}] kodiert - idx und Traufseite trennen
-      return{...rm,points:pts,...decTrauf(rm.trauf_kanten)};
+      return{...rm,points:pts,norm:isNorm?rm.points:null,...decTrauf(rm.trauf_kanten)};
     });
     allFloorRooms.push({floor:{...fl,scale_px_per_m:metricScale,scale_schnitt:metricScale},rooms:fRooms});
   }
-  generateProjectPDF(currentProject,allFloorRooms,opts);
-}
-
-function generateProjectPDF(project,allFloorRooms,opts={}){
-  const{jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const W=210,H=297,ML=15,MR=15,MT=15,CW=180;
-  let y=MT;
-  // Header
-  doc.setFillColor(22,22,22);doc.rect(0,0,W,32,'F');
-  // Logo D direkt auf Canvas zeichnen (kein async nötig)
-  try{
-    const lc=document.createElement('canvas');lc.width=80;lc.height=80;
-    const lx=lc.getContext('2d');
-    // Rounded rect background
-    const r=17;lx.fillStyle='#b8842a';
-    lx.beginPath();lx.moveTo(r,0);lx.lineTo(80-r,0);lx.quadraticCurveTo(80,0,80,r);
-    lx.lineTo(80,80-r);lx.quadraticCurveTo(80,80,80-r,80);
-    lx.lineTo(r,80);lx.quadraticCurveTo(0,80,0,80-r);
-    lx.lineTo(0,r);lx.quadraticCurveTo(0,0,r,0);lx.closePath();lx.fill();
-    // M shape
-    lx.strokeStyle='#1a1a1a';lx.lineWidth=4.5;lx.lineCap='round';lx.lineJoin='round';
-    lx.beginPath();lx.moveTo(17,61);lx.lineTo(17,29);lx.lineTo(40,50);lx.lineTo(63,29);lx.lineTo(63,61);lx.stroke();
-    // Arrow up
-    lx.strokeStyle='#ffffff';lx.lineWidth=3.5;
-    lx.beginPath();lx.moveTo(40,50);lx.lineTo(40,18);lx.stroke();
-    lx.beginPath();lx.moveTo(33,25);lx.lineTo(40,18);lx.lineTo(47,25);lx.stroke();
-    doc.addImage(lc.toDataURL('image/png'),ML,y+1,10,10);
-  }catch(e){}
-  doc.setTextColor(200,169,110);doc.setFontSize(18);doc.setFont('helvetica','bold');
-  doc.text('meas',ML+12,y+10);
-  const measW=doc.getTextWidth('meas');
-  doc.setFont('helvetica','normal');doc.setFontSize(18);doc.setTextColor(160,130,70);
-  doc.text('up',ML+12+measW,y+10);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);
-  doc.text(new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}),W-MR,y+10,{align:'right'});
-  doc.setFontSize(13);doc.setFont('helvetica','bold');doc.setTextColor(240,230,208);
-  doc.text(project.name,ML,y+20);
-  if(project.client){doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);doc.text('Auftraggeber: '+project.client,ML,y+26);}
-  if(project.author){doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);doc.text(project.author,W-MR,y+26,{align:'right'});}
-  y=38;
-  // helpers
-  function tableHeader(){
-    doc.setFillColor(35,35,35);doc.rect(ML,y,CW,7,'F');
-    doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);
-    [ML+2,ML+60,ML+95,ML+120,ML+145,ML+170].forEach((x,i)=>doc.text(['Position','Grundfl.','Decke','Wand brutto','Abzüge/Zus.','Wand netto'][i],x,y+5));
-    y+=8;
-  }
-  function checkPage(need=12){if(y+need>H-20){doc.addPage();y=MT;}}
-  // helper to calc room stats with a given scale
-  function rStats(rm,sc,floorCtx){
-    if(rm.stats)return rm.stats; // skizzierter Raum: fertig gerechnet
-    // sc ist px pro Meter; _doExportProject liefert Punkte bereits in Metern (sc=1).
-    if(!sc||!rm.points||rm.points.length<3)return{a:null,wG:null,abzSum:0,zusSum:0,wN:null,ds:null};
-    function pArea(pts){let a=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n;if(!pts[i]||!pts[j])continue;a+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;}return Math.abs(a/2);}
-    function pPerim(pts){let p=0,n=pts.length;for(let i=0;i<n;i++){const j=(i+1)%n;if(!pts[i]||!pts[j])continue;p+=Math.hypot(pts[j].x-pts[i].x,pts[j].y-pts[i].y);}return p;}
-    const a=pArea(rm.points)/(sc*sc);
-    const per=pPerim(rm.points)/sc-offenLm(rm,sc);
-    let wG=per*rm.height;
-    const abzSum=(rm.abzuege||[]).reduce((s,e)=>s+calcAbzug(e),0);
-    const zusSum=(rm.zusaetze||[]).reduce((s,e)=>s+e.b*e.h*e.n,0);
-    let deckeFlat=a, slope=0, deckeGes=a, ds=null;
-    const fl=floorCtx||window._currentFloorCtx||{};
-    if(fl.dach_config&&fl.dach_config.aktiv){
-      // traufKanten/traufSeiten sind in _doExportProject bereits dekodiert;
-      // rm.trauf_kanten enthaelt noch die rohen {idx,side}-Objekte und darf hier
-      // nicht verwendet werden, sonst greift keine Traufkante.
-      const rmLocal={...rm,traufKanten:rm.traufKanten||[],traufSeiten:rm.traufSeiten||{}};
-      const prevFloor=currentFloor, prevScale=scale, prevScaleG=scaleGrundriss, prevScaleS=scaleSchnitt;
-      currentFloor=fl; scale=sc; scaleGrundriss=sc; scaleSchnitt=fl.scale_schnitt||sc;
-      const full=roomStats(rmLocal);
-      currentFloor=prevFloor; scale=prevScale; scaleGrundriss=prevScaleG; scaleSchnitt=prevScaleS;
-      if(full.dachStats){
-        ds=full.dachStats;
-        deckeFlat=full.dachStats.deckeFlach;
-        slope=full.dachStats.schraegeFlaeche;
-        deckeGes=full.dachStats.deckeGesamt;
-        wG=full.dachStats.wandDachBrutto||full.wG||wG;
-      }
-    }
-    return{a,wG,abzSum,zusSum,wN:Math.max(0,wG-abzSum)+zusSum,deckeFlat,slope,deckeGes,ds};
-  }
-  let grandWG=0,grandWN=0,grandCeil=0;
-  let fasNet=0,fasSock=0,fasMiss=0;const innen=allFloorRooms.some(x=>!isFassade(x.floor)&&x.rooms.length),mitFas=allFloorRooms.some(x=>isFassade(x.floor)&&x.rooms.length);
-  function fassadePDF(fl,sides){
-    const m=v=>v.toFixed(2)+' m²',X=[ML+72,ML+98,ML+124,ML+150,ML+CW-2],right=(t,i,yy)=>doc.text(t,X[i],yy,{align:'right'});
-    checkPage(32);doc.setFillColor(40,40,40);doc.rect(ML,y,CW,9,'F');
-    doc.setFontSize(11);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);pdfText(doc,fl.name+(/fassade/i.test(fl.name)?'':' (Fassade)'),ML+2,y+6.5,CW-10);y+=10;
-    doc.setFillColor(35,35,35);doc.rect(ML,y,CW,7,'F');doc.setFontSize(8);doc.text('Seite',ML+2,y+5);
-    ['Fassade brutto','Abzüge','Laibungen','Sockel netto','Fassade netto'].forEach((t,i)=>right(t,i,y+5));y+=8;
-    let n=0,s=0;
-    sides.forEach((rm,k)=>{
-      const bg=k%2===0?[248,246,242]:[255,255,255];checkPage(18);doc.setFillColor(...bg);doc.rect(ML,y,CW,10,'F');
-      doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(30,30,30);pdfText(doc,(k+1)+'. '+rm.name,ML+2,y+6.5,46);
-      if(rm.f){doc.setFont('helvetica','normal');doc.setTextColor(50,50,50);[m(rm.f.brutto),'-'+m(rm.f.abz),'+'+m(rm.f.lb),rm.f.sock?m(rm.f.sock):'-'].forEach((t,i)=>right(t,i,y+6.5));
-        doc.setFont('helvetica','bold');doc.setTextColor(23,99,177);right(m(rm.f.net),4,y+6.5);n+=rm.f.net;s+=rm.f.sock;}
-      else{doc.setFont('helvetica','normal');doc.setTextColor(160,60,60);right(rm.fehlt,4,y+6.5);fasMiss++;}
-      doc.setDrawColor(220,218,212);doc.line(ML,y+10,ML+CW,y+10);y+=11;
-      doc.setFont('helvetica','normal');doc.setFontSize(7.5);
-      rm.notes.forEach(t=>doc.splitTextToSize(t,CW-8).forEach(z=>{checkPage(6);doc.setFillColor(...bg);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(100,92,76);doc.text(z,ML+4,y+4);y+=6;}));y+=2;
-    });
-    checkPage(12);doc.setFillColor(50,50,50);doc.rect(ML,y,CW,9,'F');doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(200,200,200);pdfText(doc,'Summe '+fl.name,ML+2,y+6,90);
-    if(s)right(m(s),3,y+6);right(m(n),4,y+6);y+=15;fasNet+=n;fasSock+=s;
-  }
-  allFloorRooms.forEach(({floor:fl,rooms:fRooms})=>{
-    if(!fRooms.length)return;
-    if(isFassade(fl)){fassadePDF(fl,fRooms);return;}
-    checkPage(20);
-    // Floor header
-    doc.setFillColor(40,40,40);doc.rect(ML,y,CW,9,'F');
-    doc.setFontSize(11);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);
-    pdfText(doc,fl.name,ML+2,y+6.5,CW-10);y+=10;
-    tableHeader();
-    const sc=fl.scale_px_per_m||null;
-    let flWG=0,flWN=0,flCeil=0,flCeilFlat=0,flSlope=0;
-    fRooms.forEach((rm,idx)=>{
-      const{a,wG,abzSum,zusSum,wN,deckeFlat,slope,deckeGes,ds}=rStats(rm,sc,fl);
-      checkPage(14);
-      const rowColor=idx%2===0?[248,246,242]:[255,255,255];
-      doc.setFillColor(...rowColor);doc.rect(ML,y,CW,10,'F');
-      doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(30,30,30);
-      pdfText(doc,(idx+1)+'. '+rm.name,ML+2,y+6.5,50);
-      doc.setFont('helvetica','normal');doc.setTextColor(50,50,50);
-      if(a!==null){
-        doc.text(a.toFixed(2)+' m²',ML+60,y+6.5);
-        doc.text(deckeGes.toFixed(2)+' m²',ML+95,y+6.5);
-        doc.text(wG.toFixed(2)+' m²',ML+120,y+6.5);
-        const delta=zusSum-abzSum;
-        if(delta!==0){doc.setTextColor(delta<0?180:80,delta<0?50:140,delta<0?50:80);doc.text((delta>0?'+':'')+delta.toFixed(2)+' m²',ML+145,y+6.5);}
-        doc.setFont('helvetica','bold');doc.setTextColor(23,99,177);
-        doc.text(wN.toFixed(2)+' m²',ML+170,y+6.5);
-        flWG+=wG;flWN+=wN;flCeil+=deckeGes;flCeilFlat+=deckeFlat;flSlope+=slope;
-      } else {doc.setTextColor(160,160,160);doc.text(rm.fehlt||'Keine Kalibrierung',ML+60,y+6.5);}
-      doc.setDrawColor(220,218,212);doc.line(ML,y+10,ML+CW,y+10);y+=11;
-      // detail rows
-      checkPage(6);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(130,120,100);
-      doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');
-      pdfText(doc,'  Raumhöhe: '+(rm.hoeheText||raumHoeheLabel(rm,ds))+offenText(rm,sc),ML+2,y+4,CW-4);y+=6;
-      (rm.notes||[]).forEach(t=>{doc.splitTextToSize('  '+t,CW-6).forEach(z=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(130,120,100);doc.text(z,ML+2,y+4);y+=6;});});
-      if(a!==null && (slope>0 || deckeFlat!==a)){checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(120,100,60);doc.text('  Decke flach: '+deckeFlat.toFixed(2)+' m² · Schräge: '+slope.toFixed(2)+' m² · Decke gesamt: '+deckeGes.toFixed(2)+' m²',ML+2,y+4);y+=6;}
-      (rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=calcAbzug(e);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  - '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?', nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',ML+145,y+4);y+=6;});
-      (rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n,ML+2,y+4);doc.text('+'+(e.b*e.h*e.n).toFixed(2)+' m²',ML+145,y+4);y+=6;});
-      y+=2;
-    });
-    // Floor subtotal
-    if(sc&&fRooms.length){
-      checkPage(12);
-      doc.setFillColor(50,50,50);doc.rect(ML,y,CW,16,'F');
-      doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(180,180,180);
-      doc.text('Summe '+fl.name,ML+2,y+6.5);
-      doc.setTextColor(150,200,180);doc.text(flWG.toFixed(2)+' m²',ML+120,y+6.5);
-      doc.setTextColor(110,181,200);doc.text(flWN.toFixed(2)+' m²',ML+170,y+6.5);
-      doc.text('Decke gesamt: '+flCeil.toFixed(2)+' m²',ML+2,y+12.5);
-      if(flCeilFlat>0||flSlope>0)doc.text('flach '+flCeilFlat.toFixed(2)+' m² · Schräge '+flSlope.toFixed(2)+' m²',ML+70,y+12.5);
-      y+=18;
-      grandWG+=flWG;grandWN+=flWN;grandCeil+=flCeil;
-    }
-    y+=4;
-  });
-  // Grand total
-  if(mitFas){checkPage(16);doc.setFillColor(22,22,22);doc.rect(ML,y,CW,10,'F');doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);doc.text('GESAMT FASSADE'+(fasMiss?' (ohne '+fasMiss+' unvollständige)':''),ML+2,y+6.5);doc.setTextColor(150,200,180);doc.text((fasSock?'Sockel netto: '+fasSock.toFixed(2)+' m²     ':'')+'Fassade netto: '+fasNet.toFixed(2)+' m²',ML+CW-2,y+6.5,{align:'right'});y+=12;}
-  if(innen||!mitFas){
-  checkPage(22);y+=4;
-  doc.setFillColor(22,22,22);doc.rect(ML,y,CW,18,'F');
-  doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);doc.text('GESAMT ALLE GESCHOSSE',ML+2,y+6);
-  doc.setTextColor(150,200,180);doc.text('Wand brutto:',ML+50,y+6);doc.text(grandWG.toFixed(2)+' m²',ML+95,y+6);
-  doc.text('Wand netto:',ML+50,y+12);doc.text(grandWN.toFixed(2)+' m²',ML+95,y+12);
-  doc.setTextColor(110,181,200);doc.text('Deckenfläche:',ML+120,y+6);doc.text(grandCeil.toFixed(2)+' m²',ML+165,y+6);
-  y+=22;
-  }
-  // page numbers
-  const pc=doc.getNumberOfPages();
-  for(let p=1;p<=pc;p++){doc.setPage(p);doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor(150,150,150);doc.text('measup-App · Seite '+p+' von '+pc,W/2,H-8,{align:'center'});doc.line(ML,H-12,W-MR,H-12);}
-  const fname1=(project.name.replace(/\s+/g,'-')||'measup')+'-Gesamt-'+new Date().toISOString().slice(0,10)+'.pdf';
-  const blob1=doc.output('blob');const url1=URL.createObjectURL(blob1);
-  const a1=document.createElement('a');a1.href=url1;a1.download=fname1;document.body.appendChild(a1);a1.click();setTimeout(()=>{URL.revokeObjectURL(url1);a1.remove();},2000);
+  await generateProjectPDF(opts.kopf,allFloorRooms,opts);
 }
 
 // ── OVERLAY (project/floor create) ────────────────────────
@@ -1679,7 +1506,6 @@ function decTrauf(raw){
   (raw||[]).forEach(o=>{if(typeof o==='number')traufKanten.push(o);else if(o&&o.offen)offen.push(o.idx);else if(o&&typeof o==='object'&&'idx' in o){traufKanten.push(o.idx);if(o.side)traufSeiten[o.idx]=o.side;if(o.v)traufVor[o.idx]=o.v;}});
   return{traufKanten,traufSeiten,traufVor,offen};
 }
-function offenText(rm,sc){const l=sc&&rm.points&&rm.offen&&rm.offen.length?offenLm(rm,sc):0;return l?' · offene Seite ohne Wand: '+l.toFixed(2)+' m':'';}
 function offenLm(rm,sc){const P=rm.points||[],n=P.length;return(rm.offen||[]).reduce((s,i)=>i<n?s+Math.hypot(P[(i+1)%n].x-P[i].x,P[(i+1)%n].y-P[i].y)/sc:s,0);}
 function traufNeigung(rm,dc,e){const s=(rm.traufSeiten||{})[e];return(s==='left'&&dc.neigungLeft)||(s==='right'&&dc.neigungRight)||dc.neigung||38;}
 function traufHoehe(rm,dc,e){return Math.max(0,(dc.kniestockH||1.2)+((rm.traufVor||{})[e]||0)*Math.tan(traufNeigung(rm,dc,e)*Math.PI/180));}
@@ -2730,137 +2556,178 @@ function closeExport(ok){
     dach:         document.getElementById('exp-dach')?.checked===true,
     grundriss:    document.getElementById('exp-grundriss')?.checked!==false,
   };
-  if(window._exportMode==='project'){
-    window._exportMode=null;
-    window._exportOpts=opts;
-    _doExportProject();
-  } else {
-    window._exportMode=null;
-    generatePDF(
-      document.getElementById('exp-project').value.trim()||'measup',
-      document.getElementById('exp-client').value.trim(),
-      document.getElementById('exp-author').value.trim(),
-      opts
-    );
-  }
+  const v=id=>document.getElementById(id).value.trim(),kopf={project:v('exp-project')||'Aufmaß',client:v('exp-client'),author:v('exp-author')},projekt=window._exportMode==='project';
+  window._exportMode=null;
+  if(projekt){window._exportOpts={...opts,kopf};_doExportProject();}
+  else generatePDF(kopf.project,kopf.client,kopf.author,opts);
 }
 
-function pdfText(doc,text,x,y,maxW){
-  let t=String(text||'');
-  while(t.length>2&&doc.getTextWidth(t)>maxW)t=t.slice(0,-1);
-  if(t!==String(text||''))t=t.slice(0,-1)+'…';
-  doc.text(t,x,y);
-}
-async function generatePDF(project,client,author,opts={}) {
-  const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const W=210,H=297,ML=15,MR=15,MT=15,CW=210-15-15;let y=MT;
-  doc.setFillColor(22,22,22);doc.rect(0,0,W,32,'F');
-  doc.setTextColor(200,169,110);doc.setFontSize(18);doc.setFont('helvetica','bold');doc.setFont('helvetica','bold');doc.text('measup',ML,y+10);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);doc.text(new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}),W-MR,y+10,{align:'right'});
-  doc.setFontSize(13);doc.setFont('helvetica','bold');doc.setTextColor(240,230,208);doc.text(project,ML,y+20);
-  if(client){doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);doc.text('Auftraggeber: '+client,ML,y+26);}
-  if(author){doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,140,120);doc.text(author,W-MR,y+26,{align:'right'});}
-  // floor label
-  if(currentFloor){doc.setFontSize(8);doc.setTextColor(120,110,90);doc.text('Geschoss: '+currentFloor.name,ML,y+31);}
-  y=38;
-  // Grundriss-Snapshot
-  if(opts.grundriss){
-    try{
-      const cv2=document.getElementById('cv');
-      if(cv2&&cv2.width>0&&cv2.height>0){
-        // Render canvas at current state to PNG
-        const imgData=cv2.toDataURL('image/jpeg',0.85);
-        // Fit into available width, max height 90mm
-        const maxW=CW, maxH=90;
-        const ratio=cv2.width/cv2.height;
-        let iW=maxW, iH=maxW/ratio;
-        if(iH>maxH){iH=maxH;iW=maxH*ratio;}
-        const iX=ML+(CW-iW)/2;
-        // Light border + background
-        doc.setFillColor(240,238,234);doc.rect(ML,y,CW,iH+4,'F');
-        doc.setDrawColor(180,175,165);doc.rect(ML,y,CW,iH+4);
-        doc.addImage(imgData,'JPEG',iX,y+2,iW,iH);
-        y+=iH+8;
-        // Caption
-        doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(120,110,90);
-        let captionText='Grundriss-Übersicht · '+rooms.length+' Raum'+(rooms.length!==1?'e':'');
-        if(refLengthGrundrissM&&scaleGrundriss){
-          captionText+=' · Maßstab: '+(refLengthGrundrissM*100).toFixed(0)+' cm= Maßstab';
+// ── AUFMASS ALS PDF ────────────────────────────────────────
+// Ein Aufbau für beide Wege: einzelnes Geschoss (generatePDF) und ganzes Projekt (generateProjectPDF).
+// Erst das Ergebnis, dann je Geschoss der ganze Plan mit den Räumen und die Raumliste.
+const Bericht=(()=>{
+  const ML=15,RE=195,CW=180,OBEN=16,UNTEN=280,INK=[28,43,58],GRAU=[75,88,102],LINIE=[217,220,223],FL=[241,242,243],ROT=[168,50,31];
+  // Die eingebaute PDF-Schrift kennt nur den westeuropäischen Zeichensatz
+  const rein=t=>String(t==null?'':t).replace(/[\u2212\u2010\u2011\u2012]/g,'-').replace(/\u2192/g,'>').replace(/[\u00a0\u202f\u2009]/g,' ').replace(/[^\x20-\x7e\u00a1-\u00ff\u20ac\u201e\u201c\u201d\u2018\u2019\u201a\u2013\u2014\u2026\u2022]/g,'?');
+  const komma=t=>String(t).replace(/(\d)\.(\d)/g,'$1,$2'),q=v=>zf(v)+' m²',lm=v=>zf(v)+' m',mass=v=>komma(mz(v)),summe=(L,f)=>L.reduce((s,x)=>s+(f(x)||0),0);
+
+  // ── Werte ──
+  function imGeschoss(fl,sc,fn){ // roomStats liest das offene Geschoss, für das Projekt-PDF kurz umstellen
+    const a=currentFloor,b=scale,c=scaleGrundriss,d=scaleSchnitt;
+    try{currentFloor=fl;scale=scaleGrundriss=scaleSchnitt=sc;return fn();}finally{currentFloor=a;scale=b;scaleGrundriss=c;scaleSchnitt=d;}
+  }
+  function raum(rm,sc){
+    const z={name:rm.name,notes:rm.notes||[],abz:rm.abzuege||[],zus:rm.zusaetze||[]};
+    if(rm.stats){const s=rm.stats;return{...z,hoehe:rm.hoeheText,s:{a:s.a,decke:s.deckeGes,flach:s.deckeFlat,schraege:s.slope,wG:s.wG,delta:s.zusSum-s.abzSum,wN:s.wN,sockel:s.sockel}};} // freie Skizze: fertig gerechnet
+    if(rm.fehlt||!sc||!rm.points||rm.points.length<3)return{...z,hoehe:rm.hoeheText||lm(rm.height),fehlt:rm.fehlt||'Maßstab fehlt'};
+    const s=roomStats(rm),d=s.dachStats;
+    return{...z,hoehe:komma(raumHoeheLabel(rm,d)),offen:rm.offen&&rm.offen.length?offenLm(rm,sc):0,dach:d&&(rm.traufKanten||[]).length?d:null,
+      s:{a:s.a,decke:d?d.deckeGesamt:s.a,flach:d?d.deckeFlach:s.a,schraege:d?d.schraegeFlaeche:0,wG:s.wG,delta:s.zusSum-s.abzSum,wN:s.wN,sockel:s.sockel,wd:s.acrylWD,ww:s.acrylWW}};
+  }
+  const block=(fl,rooms,sc,plan)=>isFassade(fl)?{name:fl.name,fas:true,rows:rooms}:{name:fl.name,plan,rows:imGeschoss(fl,sc,()=>rooms.map(r=>raum(r,sc)))};
+
+  // ── Plan mit Räumen ──
+  const laden=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Plan nicht lesbar'));i.src=u;});
+  function innen(P){ // Punkt im Raum mit dem meisten Platz, dazu die freie Breite dort
+    const X=P.map(p=>p.x),Y=P.map(p=>p.y),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);let b=null;
+    for(let i=1;i<24;i++)for(let j=1;j<24;j++){const x=x0+(x1-x0)*i/24,y=y0+(y1-y0)*j/24;if(!ptInPoly(x,y,P))continue;
+      const S=[];P.forEach((p,k)=>{const n=P[(k+1)%P.length];if((p.y>y)!==(n.y>y))S.push(p.x+(y-p.y)/(n.y-p.y)*(n.x-p.x));});
+      const l=Math.max(...S.filter(s=>s<=x)),r=Math.min(...S.filter(s=>s>x)),h=Math.min(...P.map((p,k)=>projSeg(x,y,p,P[(k+1)%P.length]).d)),w=Math.min(x-l,r-x)*2,g=Math.min(w,h*5);
+      if(!b||g>b.g+1e-6)b={x,y,w,h:h*2,g};}
+    return b;
+  }
+  function planBild(p,rows,bw){ // bw: Breite im PDF in mm
+    const odd=p.rot%180!==0,iw=odd?p.img.height:p.img.width,ih=odd?p.img.width:p.img.height,k=Math.min(1,2200/Math.max(iw,ih)),W=Math.round(iw*k),H=Math.round(ih*k),c=document.createElement('canvas');
+    c.width=W;c.height=H;const x=c.getContext('2d'),mm=W/bw;x.fillStyle='#fff';x.fillRect(0,0,W,H);
+    x.save();x.translate(W/2,H/2);x.rotate(p.rot*Math.PI/180);x.drawImage(p.img,-(odd?H:W)/2,-(odd?W:H)/2,odd?H:W,odd?W:H);x.restore();
+    const R=p.pts.map(P=>P.map(q=>({x:q.rx*W,y:q.ry*H})));
+    R.forEach(P=>{if(P.length<3)return;x.beginPath();P.forEach((q,i)=>i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y));x.closePath();x.fillStyle='rgba(58,122,184,.16)';x.fill();x.strokeStyle='#2f6ea5';x.lineWidth=.35*mm;x.lineJoin='round';x.stroke();});
+    x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+    R.forEach((P,i)=>{if(P.length<3)return;const m=innen(P);if(!m)return;const r=rows[i],T=[r.name,...(r.s?[q(r.s.a)]:[])];
+      const put=(t,y,f,b)=>{x.font=(b?'600 ':'')+f*mm+'px system-ui,-apple-system,sans-serif';x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=.9*mm;x.strokeText(t,m.x,y);x.fillStyle='#1c2b3a';x.fillText(t,m.x,y);};
+      for(const f of[3,2.6,2.2,1.9]){x.font='600 '+f*mm+'px system-ui,-apple-system,sans-serif';if(Math.max(...T.map(t=>x.measureText(t).width))>m.w*.94||f*1.25*T.length*mm>Math.max(m.h,f*mm)*1.6)continue;T.forEach((t,j)=>put(t,m.y+(j-(T.length-1)/2)*f*1.25*mm,f,!j));return;}
+      put(String(i+1),m.y,2.6,true);}); // zu eng: Nummer aus der Raumliste
+    return c.toDataURL('image/jpeg',.88);
+  }
+
+  // ── Aufbau ──
+  async function bauen({project,client,author},B,o){
+    const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});let y=OBEN;
+    const font=(g,f,b)=>{doc.setFontSize(g);doc.setFont('helvetica',b?'bold':'normal');doc.setTextColor(...f);};
+    const text=(t,x,yy,a)=>doc.text(rein(t),x,yy,a?{align:a}:undefined);
+    const kurz=(t,w)=>{t=rein(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…';};
+    const linie=(yy,f=LINIE,d=.2)=>{doc.setDrawColor(...f);doc.setLineWidth(d);doc.line(ML,yy,RE,yy);};
+    const seite=()=>{doc.addPage();y=OBEN;};
+    doc.setProperties({title:rein('Aufmaß '+project),creator:'measup'});
+
+    // Kopf
+    const lx=RE-31,s=8/60;doc.setFillColor(184,132,42);doc.roundedRect(lx,y-4,8,8,1.7,1.7,'F');doc.setLineCap('round');doc.setLineJoin('round');
+    const zug=(P,f,w)=>{doc.setDrawColor(...f);doc.setLineWidth(w*s);for(let i=1;i<P.length;i++)doc.line(lx+P[i-1][0]*s,y-4+P[i-1][1]*s,lx+P[i][0]*s,y-4+P[i][1]*s);};
+    zug([[13,46],[13,22],[30,38],[47,22],[47,46]],[26,26,26],3.5);zug([[30,38],[30,14]],[255,255,255],2.5);zug([[25,19],[30,14],[35,19]],[255,255,255],2.5);
+    font(14,INK,true);text('meas',lx+10,y+1.7);const mw=doc.getTextWidth('meas');font(14,[176,116,10]);text('up',lx+10+mw,y+1.7);
+    font(11,GRAU);text('Aufmaß',ML,y);y+=8;font(20,INK,true);doc.splitTextToSize(rein(project),140).slice(0,3).forEach(z=>{doc.text(z,ML,y);y+=8;});y+=1;
+    const M=[['Auftraggeber',client],['Erstellt von',author],['Datum',new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})],...(B.length===1?[['Geschoss',B[0].name]]:[])].filter(m=>m[1]),sw=CW/Math.max(3,M.length);
+    M.forEach(([a,b],i)=>{font(8.5,GRAU);text(a,ML+i*sw,y);font(10.5,INK);doc.splitTextToSize(rein(b),sw-4).slice(0,2).forEach((z,j)=>doc.text(z,ML+i*sw,y+5+j*4.6));});y+=14;
+
+    // Spalten nach Auswahl, rechtsbündig
+    const SP=[['Boden',r=>q(r.a),'a',o.grundflaeche],['Decke',r=>q(r.decke),'decke',o.decke],['Wand brutto',r=>q(r.wG),'wG',o.wandBrutto],['Abzüge/Zusätze',r=>Math.abs(r.delta)<.005?'':(r.delta>0?'+':'-')+q(Math.abs(r.delta)),'delta',o.abzuege],['Wand netto',r=>q(r.wN),'wN',o.wandNetto]].filter(c=>c[3]!==false);
+    const FS=[['Brutto',r=>q(r.brutto),'brutto'],['Abzüge',r=>r.abz?'-'+q(r.abz):'','abz'],['Laibungen',r=>r.lb?'+'+q(r.lb):'','lb'],['Sockel netto',r=>r.sock?q(r.sock):'','sock'],['Fassade netto',r=>q(r.net),'net']];
+    const xOf=(C,i)=>RE-2-(C.length-1-i)*25,nameB=C=>CW-4-C.length*25;
+    const kopf=(t,C)=>{doc.setFillColor(...FL);doc.rect(ML,y,CW,7,'F');font(8.5,GRAU);text(t,ML+2,y+4.7);C.forEach((c,i)=>text(c[0],xOf(C,i),y+4.7,'right'));y+=7;};
+    const werte=(C,r,yy,b)=>C.forEach((c,i)=>{font(9.5,INK,b||i===C.length-1&&/netto/.test(c[0]));text(c[1](r),xOf(C,i),yy,'right');});
+    const sum=(L,C)=>Object.fromEntries(C.map(c=>[c[2],summe(L,r=>r[c[2]])]));
+
+    // Ergebnis
+    const IN=B.filter(b=>!b.fas),AU=B.filter(b=>b.fas),gut=b=>b.rows.map(r=>b.fas?r.f:r.s).filter(Boolean);
+    const ergebnis=(titel,L,C)=>{
+      if(!L.length||!C.length)return;const alle=L.flatMap(gut),weg=summe(L,b=>b.rows.length)-alle.length,mehr=L.length>1;
+      if(y+26>UNTEN)seite();font(13,INK,true);text(titel,ML,y+4);y+=7;kopf(mehr?(C===FS?'Ansicht':'Geschoss'):'',C);
+      if(mehr)L.forEach(b=>{if(y+8>UNTEN){seite();kopf('Geschoss',C);}font(9.5,INK);text(kurz(b.name,nameB(C)),ML+2,y+5);C.forEach((c,i)=>{font(9.5,INK);text(c[1](sum(gut(b),C)),xOf(C,i),y+5,'right');});y+=7.5;linie(y);});
+      if(y+9>UNTEN)seite();linie(y,INK,.4);font(10,INK,true);text('Gesamt',ML+2,y+5.6);werte(C,sum(alle,C),y+5.6,true);y+=9;
+      const N=[];
+      if(C!==FS){const sl=summe(alle,r=>r.schraege),sk=summe(alle,r=>r.sockel),ac=summe(alle,r=>(r.wd||0)+(r.ww||0));
+        if(sl>.005&&o.decke!==false)N.push('In der Decke enthalten: Dachschrägen '+q(sl));if(o.sockel!==false&&sk)N.push('Sockelleisten '+lm(sk));if(o.acryl!==false&&ac)N.push('Acryl '+lm(ac));}
+      if(N.length){font(9,GRAU);doc.splitTextToSize(rein(N.join('  ·  ')),CW-4).forEach(z=>{doc.text(z,ML+2,y+3.5);y+=4.6;});}
+      if(weg){font(9,ROT);text((weg===1?'Eine Position':weg+' Positionen')+' ohne vollständige Maße, in der Summe nicht enthalten.',ML+2,y+3.5);y+=4.6;}
+      y+=7;
+    };
+    ergebnis(AU.length?'Ergebnis Innenräume':'Ergebnis',IN,SP);ergebnis(IN.length?'Ergebnis Fassade':'Ergebnis',AU,FS);
+
+    // Geschosse
+    for(const[bi,b]of B.entries()){
+      const C=b.fas?FS:SP,ph=b.plan&&(b.plan.rot%180?b.plan.img.width/b.plan.img.height:b.plan.img.height/b.plan.img.width),hoch=ph?Math.min(CW*ph,165):0;
+      if(ph?y+11+Math.min(hoch,115)>UNTEN:y+42>UNTEN)seite();else if(bi&&ph)seite();
+      if(B.length>1){font(14,INK,true);text(kurz(b.name,CW),ML,y+4.5);y+=9;}
+      if(ph){
+        const h=Math.min(hoch,UNTEN-y-4),w=h/ph,x=ML+(CW-w)/2;
+        doc.addImage(planBild(b.plan,b.rows,w),'JPEG',x,y,w,h,undefined,'FAST');doc.setDrawColor(...LINIE);doc.setLineWidth(.2);doc.rect(x,y,w,h);y+=h+7;
+      }
+      if(y+30>UNTEN)seite();
+      kopf(b.fas?'Seite':'Raum',C);
+      b.rows.forEach((r,i)=>{
+        const w=r.s||r.f,Z=[],z=(t,f=GRAU,v='')=>{font(8.5,f);doc.splitTextToSize(rein(t),v?nameB(C)+(C.length>3?48:0):CW-10).forEach((l,j)=>Z.push([l,f,j?'':v]));};
+        if(b.fas)r.notes.forEach(t=>z(t));
+        else{
+          const D=[];if(o.raumhoehe!==false&&r.hoehe)D.push((/^(Kniestock|Decke|First)/.test(r.hoehe)?'':'Höhe ')+r.hoehe);
+          if(r.s){if(o.sockel!==false&&r.s.sockel!=null)D.push('Sockelleisten '+lm(r.s.sockel));if(o.acryl!==false&&r.s.wd!=null)D.push('Acryl Wand/Decke '+lm(r.s.wd),'Acryl Wand/Wand '+lm(r.s.ww||0));if(r.offen)D.push('offene Seite ohne Wand '+lm(r.offen));}
+          if(D.length)z(D.join('  ·  '));
+          if(r.s&&r.s.schraege>.005&&o.decke!==false)z('Decke flach '+q(r.s.flach)+'  ·  Dachschräge '+q(r.s.schraege));
+          if(r.dach&&o.dach)z('Kniestockwand '+q(r.dach.kniestockWand)+'  ·  Giebelwände '+q(r.dach.giebelFlaeche)+'  ·  volle Wände '+q(r.dach.normalWand));
+          r.notes.forEach(t=>z(t));
+          if(o.abzuege!==false){
+            r.abz.forEach(e=>{const v=calcAbzug(e);z(e.name+' '+mass(e.b)+' × '+mass(e.h)+' m'+(e.n>1?' × '+e.n:'')+(v?'':', übermessen nach VOB'),GRAU,v?'-'+q(v):'');});
+            r.zus.forEach(e=>z(e.name+' '+mass(e.b)+' × '+mass(e.h)+' m'+(e.n>1?' × '+e.n:''),GRAU,'+'+q(calcZusatz(e))));
+          }
         }
-        doc.text(captionText,ML,y);
-        y+=6;
-      }
-    }catch(e){console.warn('Canvas-Snapshot fehlgeschlagen:',e);}
-  }
-  // Column positions depend on selected outputs
-  const colX={pos:ML+2,grundfl:ML+60,decke:ML+95,wandG:ML+120,delta:ML+145,wandN:ML+170};
-  function tableHeader(){
-    doc.setFillColor(35,35,35);doc.rect(ML,y,CW,7,'F');
-    doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);
-    doc.text('Position',colX.pos,y+5);
-    if(opts.grundflaeche!==false)doc.text('Grundfl.',colX.grundfl,y+5);
-    if(opts.decke!==false)doc.text('Decke',colX.decke,y+5);
-    if(opts.wandBrutto!==false)doc.text('Wand brutto',colX.wandG,y+5);
-    if(opts.abzuege!==false)doc.text('Abzüge/Zus.',colX.delta,y+5);
-    if(opts.wandNetto!==false)doc.text('Wand netto',colX.wandN,y+5);
-    y+=8;
-  }
-  function checkPage(need=12){if(y+need>H-20){doc.addPage();y=MT;tableHeader();}}
-  tableHeader();
-  let totalWG=0,totalWN=0,totalCeil=0,totalCeilFlat=0,totalSlope=0;
-  rooms.forEach((rm,idx)=>{
-    const{a,wG,abzSum,zusSum,wN,dachStats}=roomStats(rm);checkPage(14);
-    const rowColor=idx%2===0?[248,246,242]:[255,255,255];doc.setFillColor(...rowColor);doc.rect(ML,y,CW,10,'F');
-    doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(30,30,30);doc.text((idx+1)+'. '+rm.name,ML+2,y+6.5);
-    doc.setFont('helvetica','normal');doc.setTextColor(50,50,50);
-    if(a!==null){
-      const deckeVal=getCeilingStatsForRoom(rm).deckeGesamt;
-      doc.setFont('helvetica','normal');doc.setTextColor(50,50,50);
-      if(opts.grundflaeche!==false)doc.text(a.toFixed(2)+' m²',colX.grundfl,y+6.5);
-      if(opts.decke!==false)doc.text(deckeVal.toFixed(2)+' m²',colX.decke,y+6.5);
-      if(opts.wandBrutto!==false)doc.text(wG.toFixed(2)+' m²',colX.wandG,y+6.5);
-      if(opts.abzuege!==false){const delta=zusSum-abzSum;if(delta!==0){doc.setTextColor(delta<0?180:80,delta<0?50:140,delta<0?50:80);doc.text((delta>0?'+':'')+delta.toFixed(2)+' m²',colX.delta,y+6.5);doc.setTextColor(50,50,50);}}
-      if(opts.wandNetto!==false){doc.setFont('helvetica','bold');doc.setTextColor(23,99,177);doc.text(wN.toFixed(2)+' m²',colX.wandN,y+6.5);}
-    }else{doc.setTextColor(160,160,160);doc.text('Kalibrierung fehlt',colX.grundfl,y+6.5);}
-    doc.setDrawColor(220,218,212);doc.line(ML,y+10,ML+CW,y+10);y+=11;
-    if(opts.raumhoehe!==false){checkPage(6);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(130,120,100);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.text('  Raumhöhe: '+raumHoeheLabel(rm,dachStats)+offenText(rm,scaleGrundriss),ML+2,y+4);y+=6;}
-    if(dachStats&&opts.dach){checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(120,100,60);doc.text('  Decke flach: '+dachStats.deckeFlach.toFixed(2)+' m² · Schräge: '+dachStats.schraegeFlaeche.toFixed(2)+' m² · Decke gesamt: '+dachStats.deckeGesamt.toFixed(2)+' m²',ML+2,y+4);y+=6;}
-    if(opts.abzuege!==false)(rm.abzuege||[]).forEach(e=>{checkPage(6);const eff=calcAbzug(e);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(160,60,60);doc.text('  − '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n+(e.vob?' (VOB)':'')+(eff===0?' → nicht abgezogen':''),ML+2,y+4);if(eff>0)doc.text('-'+eff.toFixed(2)+' m²',colX.delta,y+4);y+=6;});
-    if(opts.abzuege!==false)(rm.zusaetze||[]).forEach(e=>{checkPage(6);doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(40,120,80);doc.text('  + '+e.name+': '+mz(e.b)+'×'+mz(e.h)+' m × '+e.n,ML+2,y+4);doc.text('+'+calcZusatz(e).toFixed(2)+' m²',colX.delta,y+4);y+=6;});
-    // Laufende Meter: Sockelleisten
-    if(opts.sockel!==false&&a!==null){
-      const{sockel:sk,per:pr}=roomStats(rm);
-      if(sk!==null){checkPage(6);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(60,100,140);doc.text('  Sockelleisten: '+sk.toFixed(2)+' m',ML+2,y+4);y+=6;}
+        const hoehe=8+Z.length*4.4+2,neu=()=>{seite();font(9,GRAU);text(b.name+', Fortsetzung',ML,y);y+=4;kopf(b.fas?'Seite':'Raum',C);};
+        if(y+Math.min(hoehe,60)>UNTEN)neu();
+        font(10,INK,true);text(kurz((i+1)+'. '+r.name,w?nameB(C):CW-60),ML+2,y+5.6);
+        if(w)werte(C,w,y+5.6);else{font(9.5,ROT);text(r.fehlt,RE-2,y+5.6,'right');}
+        y+=8;const ax=C.findIndex(c=>c[2]==='delta');
+        Z.forEach(([t,f,v])=>{if(y+5>UNTEN)neu();font(8.5,f);doc.text(t,ML+6,y+2.6);if(v&&ax>=0)text(v,xOf(C,ax),y+2.6,'right');y+=4.4;});
+        y+=2;linie(y);
+      });
+      y+=10;
     }
-    // Laufende Meter: Acryl
-    if(opts.acryl!==false&&a!==null){
-      const{acrylWD:awd,innenecken:iec}=roomStats(rm);
-      if(awd!==null){
-        checkPage(6);doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setFillColor(...rowColor);doc.rect(ML,y,CW,5.5,'F');doc.setTextColor(60,100,140);
-        const{acrylWW:aww}=roomStats(rm);
-        doc.text('  Acryl Wand/Decke: '+awd.toFixed(2)+' m  ·  Acryl Wand/Wand: '+(aww||0).toFixed(2)+' m',ML+2,y+4);y+=6;
-      }
-    }
-    y+=2;if(a!==null){totalWG+=wG;totalWN+=wN;if(dachStats){totalCeil+=dachStats.deckeGesamt;totalCeilFlat+=dachStats.deckeFlach;totalSlope+=dachStats.schraegeFlaeche;}else{totalCeil+=a;}}
-  });
-  checkPage(22);y+=4;
-  doc.setFillColor(22,22,22);doc.rect(ML,y,CW,24,'F');doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(200,169,110);doc.text('GESAMT',ML+2,y+6);doc.setTextColor(150,200,180);doc.text('Wand brutto:',ML+50,y+6);doc.text(totalWG.toFixed(2)+' m²',ML+90,y+6);doc.text('Wand netto:',ML+50,y+12);doc.text(totalWN.toFixed(2)+' m²',ML+90,y+12);doc.setTextColor(110,181,200);doc.text('Decke gesamt:',ML+120,y+6);doc.text(totalCeil.toFixed(2)+' m²',ML+165,y+6);if(totalCeilFlat>0||totalSlope>0){doc.text('Decke flach:',ML+120,y+12);doc.text(totalCeilFlat.toFixed(2)+' m²',ML+165,y+12);doc.text('Schräge:',ML+120,y+18);doc.text(totalSlope.toFixed(2)+' m²',ML+165,y+18);}y+=28;
-  const pageCount=doc.getNumberOfPages();for(let p=1;p<=pageCount;p++){doc.setPage(p);doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor(150,150,150);doc.text('measup-App · Seite '+p+' von '+pageCount,W/2,H-8,{align:'center'});doc.line(ML,H-12,W-MR,H-12);}
-  const fname2=(project.replace(/\s+/g,'-')||'measup')+'-'+new Date().toISOString().slice(0,10)+'.pdf';
-  const blob2=doc.output('blob');const url2=URL.createObjectURL(blob2);
-  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-  if(isIOS){
-    const w=window.open(url2,'_blank');
-    if(!w){alert('PDF erzeugt. Bitte Pop-ups erlauben oder PDF manuell speichern.');}
-    else{setTimeout(()=>URL.revokeObjectURL(url2),10000);}
-    // Show save hint overlay
-    const hint=document.createElement('div');
-    hint.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#f0e6d0;padding:12px 20px;border-radius:10px;font-size:13px;z-index:9999;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.4)';
-    hint.textContent='PDF geöffnet → Teilen-Symbol → „In Dateien sichern"';
-    document.body.appendChild(hint);setTimeout(()=>hint.remove(),5000);
-  } else {
-    const a2=document.createElement('a');a2.href=url2;a2.download=fname2;document.body.appendChild(a2);a2.click();setTimeout(()=>{URL.revokeObjectURL(url2);a2.remove();},2000);
+    const n=doc.getNumberOfPages();
+    for(let p=1;p<=n;p++){doc.setPage(p);linie(285);font(8,GRAU);text(kurz(project,120),ML,289.5);text('Seite '+p+' von '+n+'  ·  erstellt mit measup',RE,289.5,'right');}
+    return doc.output('blob');
   }
+
+  // ── Ausgabe ──
+  const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  function ausgeben(blob,titel){
+    const name='Aufmass-'+(rein(titel).replace(/[\\/:*?"„“<>|]+/g,' ').trim().replace(/\s+/g,'-')||'measup')+'-'+new Date().toISOString().slice(0,10)+'.pdf',url=URL.createObjectURL(blob);
+    if(!iOS){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return;}
+    // iPad und iPhone: Öffnen und Teilen erlaubt Safari nur direkt auf einen Fingertipp
+    const file=new File([blob],name,{type:'application/pdf'}),d=document.createElement('div');d.id='pdf-da';
+    d.innerHTML='<div role="dialog" aria-modal="true" aria-label="PDF ist fertig"><b>PDF ist fertig</b><button class="btn-new" data-w="teilen">Sichern oder teilen</button><button class="back-btn" data-w="ansehen">Ansehen</button><button class="back-btn" data-w="zu">Schließen</button></div>';
+    if(!(navigator.canShare&&navigator.canShare({files:[file]})))d.querySelector('[data-w=teilen]').remove();
+    d.onclick=e=>{const w=e.target===d?'zu':e.target.dataset.w;
+      if(w==='teilen')navigator.share({files:[file]}).catch(()=>{});
+      if(w==='ansehen'&&!window.open(url,'_blank'))location.href=url;
+      if(w==='zu'){d.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}};
+    document.body.appendChild(d);
+  }
+  async function start(kopf,B,o){
+    if(!window.jspdf){alert('Das PDF-Werkzeug ist nicht geladen. Bitte prüfe die Verbindung und lade die Seite neu.');return;}
+    B=B.filter(b=>b.rows.length);if(!B.length){alert('Es gibt noch keine Räume für das PDF.');return;}
+    try{ausgeben(await bauen(kopf,B,o),kopf.project);}catch(e){console.error('PDF',e);alert('Das PDF konnte nicht erstellt werden. Bitte versuche es noch einmal.');}
+  }
+  return{start,block,laden,bauen};
+})();
+async function generatePDF(project,client,author,opts={}){ // offenes Geschoss
+  const rot=imgRotationGrundriss||0,plan=opts.grundriss!==false&&img?{img,rot,pts:rooms.map(r=>normalizePtsForView(r.points,'grundriss'))}:null;
+  await Bericht.start({project,client,author},[Bericht.block(currentFloor,rooms,scaleGrundriss,plan)],opts);
+}
+async function generateProjectPDF(kopf,L,opts={}){
+  const B=[];
+  for(const{floor:f,rooms:R}of L){
+    let plan=null;
+    if(opts.grundriss!==false&&f.plan_data&&R.length&&R.every(r=>r.norm))try{plan={img:await Bericht.laden(f.plan_data),rot:f.img_rotation||0,pts:R.map(r=>r.norm)};}catch(e){console.warn(e);}
+    B.push(Bericht.block(f,R,f.scale_px_per_m,plan));
+  }
+  await Bericht.start(kopf,B,opts);
 }
 
 // keyboard
@@ -6617,8 +6484,8 @@ function exportRooms(f){
       hoeheText:r.height?fmt(r.height)+' m':'fehlt',notes:[]};
     if(ok){
       const slope=c.strips.length?c.slope:0;
-      out.stats={a:c.area,wG:c.wall,abzSum:c.abz,zusSum:c.lb,wN:c.net,deckeFlat:c.flat,slope,deckeGes:c.flat+slope,ds:null};
-      out.notes.push('Umfang '+fmt(c.per)+' m · Sockelleiste ohne Türen '+fmt(c.sockel)+' m');
+      out.stats={a:c.area,wG:c.wall,abzSum:c.abz,zusSum:c.lb,wN:c.net,deckeFlat:c.flat,slope,deckeGes:c.flat+slope,sockel:c.sockel};
+      out.notes.push('Umfang '+fmt(c.per)+' m');
       r.openings.filter(o=>o.typ==='Dachfenster').forEach(o=>out.notes.push('Dachfenster '+fmt(o.b)+'×'+fmt(o.h)+' m × '+o.n+(o.tief?', Laibung '+fmt(laib(o))+' m²':'')+(abzug(o,r.vob)?', von der Schräge abgezogen':', nicht abgezogen')));
       const w=warnings(r,c);if(c.err>.03||c.behind)w.forEach(t=>out.notes.push('Prüfen: '+t));
       if(open.length)out.notes.push('Noch offen: '+open.map(x=>x.t).join(', '));
