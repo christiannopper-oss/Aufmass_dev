@@ -4,58 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Datenschutz – measup</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --ink:#1c2b3a;--gold:#b0740a;--gold-bg:#fdf3de;--dark:#f1f2f3;--dark2:#fff;--dark3:#e8ebed;
-  --txt:#1c2b3a;--txt2:#4b5866;--txt3:#66727d;--border:#d9dcdf;--border2:#c3c9ce;--radius:8px;--radius-lg:12px;
-}
-body{font-family:system-ui,-apple-system,sans-serif;background:var(--dark);color:var(--txt);min-height:100dvh;padding:0;-webkit-font-smoothing:antialiased}
-nav{padding:0 32px;height:60px;display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid var(--border)}
-.nav-brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.nav-wordmark{font-size:18px;letter-spacing:-.3px}
-.nav-wordmark strong{font-weight:700;color:var(--txt)}
-.nav-wordmark span{font-weight:300;color:var(--gold)}
-.back{font-size:13px;color:var(--txt2);text-decoration:none;transition:color .15s}
-.back:hover{color:var(--gold)}
-.wrap{max-width:720px;margin:0 auto;padding:64px 32px 100px}
-h1{font-size:32px;font-weight:800;letter-spacing:-1px;margin-bottom:8px}
-.subtitle{font-size:14px;color:var(--txt3);margin-bottom:56px}
-h2{font-size:19px;font-weight:700;color:var(--txt);margin:40px 0 12px}
-h3{font-size:15px;font-weight:700;color:var(--txt);margin:24px 0 8px}
-p{font-size:15px;color:var(--txt2);line-height:1.8;margin-bottom:8px}
-ul{font-size:15px;color:var(--txt2);line-height:1.8;margin:8px 0 8px 20px}
-li{margin-bottom:4px}
-a{color:var(--gold);text-decoration:none}
-a:hover{text-decoration:underline}
-.divider{border:none;border-top:1px solid var(--border);margin:48px 0}
-.highlight{background:#fdf3de;border:1px solid #ecd9ae;border-radius:var(--radius);padding:16px 20px;margin:16px 0}
-.highlight p{margin:0;font-size:14px}
-footer{border-top:1px solid var(--border);padding:32px;text-align:center;font-size:12px;color:var(--txt3)}
-footer a{color:var(--txt3);text-decoration:none;margin:0 12px}
-footer a:hover{color:var(--txt2)}
-</style>
+<link rel="stylesheet" href="/seiten.css">
 </head>
 <body>
 
-<nav>
-  <a href="/" class="nav-brand">
-    <svg width="28" height="28" viewBox="0 0 60 60" fill="none">
-      <rect width="60" height="60" rx="13" fill="#b8842a"/>
-      <path d="M13 46 L13 22 L30 38 L47 22 L47 46" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M30 38 L30 14 M25 19 L30 14 L35 19" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <span class="nav-wordmark"><strong>meas</strong><span>up</span></span>
-  </a>
-  <a href="/" class="back">← Zurück</a>
-</nav>
+<header><div><a href="/" class="brand">measup</a><a href="/howto.html">Hilfe</a><a href="/auth.html">Anmelden</a></div></header>
 
-<div class="wrap">
+<main class="recht"><div class="karte">
   <h1>Datenschutzerklärung</h1>
   <p class="subtitle">Stand: Mai 2026 · gemäß DSGVO und BDSG</p>
 
   <div class="highlight">
-    <p><strong style="color:var(--gold)">Kurzfassung:</strong> measup speichert nur was für den Betrieb nötig ist — deine E-Mail-Adresse und die Projektdaten die du selbst eingibst. Wir verkaufen keine Daten. Wir tracken nicht. Wir nutzen keine Werbung.</p>
+    <p><strong>Kurzfassung:</strong> measup speichert nur was für den Betrieb nötig ist — deine E-Mail-Adresse und die Projektdaten die du selbst eingibst. Wir verkaufen keine Daten. Wir tracken nicht. Wir nutzen keine Werbung.</p>
   </div>
 
   <h2>Verantwortlicher</h2>
@@ -64,7 +24,7 @@ footer a:hover{color:var(--txt2)}
   41812 Erkelenz<br>
   E-Mail: <a href="mailto:info@measup.app">info@measup.app</a></p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>1. Welche Daten wir erheben</h2>
 
@@ -85,7 +45,7 @@ footer a:hover{color:var(--txt2)}
   <h3>Server-Logs</h3>
   <p>Beim Aufruf unserer Website werden automatisch technische Informationen übertragen (IP-Adresse, Browser, Zeitstempel). Diese werden von unserem Hosting-Anbieter (GitHub Pages) gespeichert und nach spätestens 30 Tagen gelöscht.</p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>2. Wie wir deine Daten verwenden</h2>
   <ul>
@@ -96,26 +56,26 @@ footer a:hover{color:var(--txt2)}
   </ul>
   <p>Wir verwenden deine Daten <strong>nicht</strong> für Werbung, geben sie <strong>nicht</strong> an Dritte weiter und verkaufen sie <strong>nicht</strong>.</p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>3. Dienstleister & Dritte</h2>
 
   <h3>Supabase (Datenbankbetreiber)</h3>
-  <p>Wir nutzen Supabase (Supabase Inc., San Francisco, USA) als Datenbankdienstleister. Deine Kontodaten und Projektdaten werden dort gespeichert. Supabase ist DSGVO-konform und verarbeitet Daten auf Servern in der EU (Frankfurt). Datenschutzerklärung: <a href="https://supabase.com/privacy" target="_blank">supabase.com/privacy</a></p>
+  <p>Wir nutzen Supabase (Supabase Inc., San Francisco, USA) als Datenbankdienstleister. Deine Kontodaten und Projektdaten werden dort gespeichert. Supabase ist DSGVO-konform und verarbeitet Daten auf Servern in der EU (Frankfurt). Datenschutzerklärung: <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a></p>
 
   <h3>GitHub Pages (Hosting)</h3>
-  <p>Die Website wird über GitHub Pages (GitHub Inc., San Francisco, USA) gehostet. GitHub verarbeitet dabei technische Verbindungsdaten. Datenschutzerklärung: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a></p>
+  <p>Die Website wird über GitHub Pages (GitHub Inc., San Francisco, USA) gehostet. GitHub verarbeitet dabei technische Verbindungsdaten. Datenschutzerklärung: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank" rel="noopener">GitHub Privacy Statement</a></p>
 
   <h3>Resend (E-Mail-Versand)</h3>
-  <p>Für den Versand von Benachrichtigungs-E-Mails nutzen wir Resend (Resend Inc., San Francisco, USA). Es werden dabei nur E-Mail-Adressen übermittelt die für den Versand notwendig sind. Datenschutzerklärung: <a href="https://resend.com/legal/privacy-policy" target="_blank">resend.com/legal/privacy-policy</a></p>
+  <p>Für den Versand von Benachrichtigungs-E-Mails nutzen wir Resend (Resend Inc., San Francisco, USA). Es werden dabei nur E-Mail-Adressen übermittelt die für den Versand notwendig sind. Datenschutzerklärung: <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">resend.com/legal/privacy-policy</a></p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>4. Cookies & Tracking</h2>
   <p>measup verwendet <strong>keine</strong> Tracking-Cookies, keine Analyse-Tools (kein Google Analytics, kein Meta Pixel) und keine Werbetechnologien.</p>
   <p>Für die Anmeldung wird ein Authentifizierungs-Token im lokalen Speicher deines Browsers (localStorage) gespeichert. Dieser Token ist technisch notwendig damit du eingeloggt bleibst und enthält keine persönlichen Daten außer einer anonymen Sitzungs-ID.</p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>5. Deine Rechte</h2>
   <p>Du hast jederzeit das Recht auf:</p>
@@ -130,25 +90,20 @@ footer a:hover{color:var(--txt2)}
   <p>Für die Ausübung dieser Rechte wende dich bitte an: <a href="mailto:info@measup.app">info@measup.app</a></p>
   <p>Du hast außerdem das Recht, dich bei der zuständigen Datenschutzaufsichtsbehörde zu beschweren. Zuständig für Nordrhein-Westfalen ist der Landesbeauftragte für Datenschutz und Informationsfreiheit NRW.</p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>6. Datenlöschung</h2>
   <p>Wenn du dein Konto löschen möchtest, schreib uns eine E-Mail an <a href="mailto:info@measup.app">info@measup.app</a>. Wir löschen dann alle deine Daten innerhalb von 14 Tagen vollständig und unwiderruflich.</p>
   <p>Projektdaten werden gelöscht sobald du sie in der App löschst. Eine Wiederherstellung ist danach nicht möglich.</p>
 
-  <hr class="divider">
+  <hr>
 
   <h2>7. Änderungen dieser Erklärung</h2>
   <p>Wir behalten uns vor, diese Datenschutzerklärung bei Bedarf anzupassen. Die aktuelle Version ist stets unter <a href="/datenschutz.html">measup.app/datenschutz.html</a> abrufbar. Bei wesentlichen Änderungen informieren wir registrierte Nutzer per E-Mail.</p>
 
-</div>
+</div></main>
 
-<footer>
-  <a href="/">Startseite</a>
-  <a href="/impressum.html">Impressum</a>
-  <a href="/datenschutz.html">Datenschutz</a>
-  <a href="mailto:info@measup.app">Kontakt</a>
-</footer>
+<footer class="foot"><a href="/">Startseite</a><a href="/howto.html">Hilfe</a><a href="/impressum.html">Impressum</a><a href="/datenschutz.html">Datenschutz</a><a href="mailto:info@measup.app">Kontakt</a></footer>
 
 </body>
 </html>
