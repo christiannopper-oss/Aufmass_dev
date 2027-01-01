@@ -113,6 +113,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 .tbtn.danger{color:var(--red)}
 .tbtn:disabled,.tbtn.tb-locked{opacity:.4;cursor:default;pointer-events:none}
 .spacer{flex:1 0 0}
+#btn-fang.active{background:var(--ak-bg);color:var(--ak);font-weight:600}
 #btn-draw-active{padding:0 16px;font-size:16px;font-weight:600;white-space:nowrap;min-height:48px;display:flex;align-items:center}
 
 .ok{color:var(--green)}.warn-c{color:var(--red)}
@@ -524,6 +525,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <button class="tl" id="btn-ref" onclick="setTool('ref')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 17L17 3l6 6L9 23zM7 13l2 2M10.500 9.500l3 3M14 6l2 2"/></svg><span class="lg">Maßstab setzen</span><span class="kz" aria-hidden="true">Maßstab</span></button>
         <button class="tbtn confirm" id="btn-ref-confirm" style="display:none" onclick="confirmRef()">Bestätigen</button>
       </div>
+      <button class="tbtn" id="btn-fang" style="display:none" onclick="Fang.um()" aria-pressed="true">Einrasten</button>
       <button class="tl" id="btn-export" onclick="openExportModal()" style="display:none"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 16V3M8 7l5-4 5 4M7 11H5v11h16V11h-2"/></svg><span class="lg">PDF erstellen</span><span class="kz" aria-hidden="true">PDF</span></button>
       <button class="tl" id="btn-mehr" onclick="mehr()" aria-expanded="false" aria-controls="tb-mehr"><svg class="ic" style="stroke-width:3.400" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 13h.01M13 13h.01M21 13h.01"/></svg>Mehr</button>
     </div>
@@ -858,7 +860,7 @@ let selRoom=null,pendingPts=null;
 let isPanning=false,lastPX=0,lastPY=0;
 let drag=null,hoverPt=null,hoverEdge=null;
 let dragSchnittIdx=null; // index of schnitt point being dragged
-let drawDragIdx=null; // index in curPts being repositioned right after placement
+let drawDragAb=null,drawDragIdx=null; // index in curPts being repositioned right after placement
 let lpTimer=null,lpStartX=0,lpStartY=0,magActive=false,magWorldPos=null;
 const activePtr={};
 let pinchDist=null,pinchMidX=0,pinchMidY=0;
@@ -1479,7 +1481,8 @@ function renderMag(wx,wy){
   magCtx.beginPath();magCtx.arc(MAG/2,MAG/2,MAG/2,0,Math.PI*2);magCtx.clip();
   magCtx.fillStyle='#0a0a0a';magCtx.fillRect(0,0,MAG,MAG);
   magCtx.translate(MAG/2-wx*MAGZ,MAG/2-wy*MAGZ);magCtx.scale(MAGZ,MAGZ);
-  if(img)magCtx.drawImage(img,imgX,imgY,imgW,imgH);
+  {const S=viewMode==='schnitt',b=S?schnittImg:img,f=getFrameForView(S?'schnitt':'grundriss'),rot=getCurrentRotation()||0,q=rot%180!==0,w=q?f.h:f.w,h=q?f.w:f.h;
+  if(b){magCtx.save();magCtx.translate(f.x+f.w/2,f.y+f.h/2);magCtx.rotate(rot*Math.PI/180);magCtx.drawImage(b,-w/2,-h/2,w,h);magCtx.restore();}}
   rooms.forEach(rm=>{const pts=rm.points;if(pts.length<2)return;magCtx.beginPath();magCtx.moveTo(pts[0].x,pts[0].y);for(const p of pts)magCtx.lineTo(p.x,p.y);magCtx.closePath();magCtx.strokeStyle='#6eb5c8';magCtx.lineWidth=2/MAGZ;magCtx.stroke();pts.forEach(p=>{magCtx.beginPath();magCtx.arc(p.x,p.y,4/MAGZ,0,Math.PI*2);magCtx.fillStyle='#6eb5c8';magCtx.fill();});});
   if(curPts.length>0){magCtx.beginPath();magCtx.moveTo(curPts[0].x,curPts[0].y);for(const p of curPts)magCtx.lineTo(p.x,p.y);magCtx.strokeStyle='#c8a96e';magCtx.lineWidth=2/MAGZ;magCtx.setLineDash([4/MAGZ,2/MAGZ]);magCtx.stroke();magCtx.setLineDash([]);curPts.forEach((p,i)=>{magCtx.beginPath();magCtx.arc(p.x,p.y,i===0?6/MAGZ:4/MAGZ,0,Math.PI*2);magCtx.fillStyle=i===0?'#e74c3c':'#c8a96e';magCtx.fill();});if(curPts.length>=3){magCtx.beginPath();magCtx.arc(curPts[0].x,curPts[0].y,SNAP_CLOSE/MAGZ,0,Math.PI*2);magCtx.strokeStyle='#e74c3c88';magCtx.lineWidth=1.5/MAGZ;magCtx.stroke();}}
   refPts.forEach(p=>{magCtx.beginPath();magCtx.arc(p.x,p.y,5/MAGZ,0,Math.PI*2);magCtx.fillStyle='#1D9E75';magCtx.fill();});
@@ -1546,14 +1549,15 @@ function toW(cx,cy){const r=cv.getBoundingClientRect();return{x:(cx-r.left-panX)
 // ── SNAP ───────────────────────────────────────────────────
 function snapPts(wx,wy){for(const p of curPts){if(Math.hypot(wx-p.x,wy-p.y)<SNAP_PT/zoom)return{x:p.x,y:p.y,type:'point'};}if(curPts.length>=1){for(const rm of rooms)for(const p of rm.points){if(Math.hypot(wx-p.x,wy-p.y)<SNAP_PT/zoom)return{x:p.x,y:p.y,type:'point'};}}return null;}
 function snapLines(wx,wy){let best=null,bestD=SNAP_LINE/zoom;for(const rm of rooms){const pts=rm.points,n=pts.length;for(let i=0;i<n;i++){const s=projSeg(wx,wy,pts[i],pts[(i+1)%n]);if(s.d<bestD){bestD=s.d;best={x:s.x,y:s.y,type:'line'};}}}return best;}
+let vonHand=false; // mit der Lupe gesetzte Punkte bleiben genau dort, wo der Finger war
 function getSnap(wx,wy){
   // While drawing a new room: only snap to own current points (for closing).
   // No snap to existing rooms – avoids confusing ghost suggestions.
   if(tool==='draw'){
     for(const p of curPts){if(Math.hypot(wx-p.x,wy-p.y)<SNAP_PT/zoom)return{x:p.x,y:p.y,type:'point'};}
-    return{x:wx,y:wy,type:null};
+    return(!vonHand&&Fang.bei(wx,wy))||{x:wx,y:wy,type:null};
   }
-  return snapPts(wx,wy)||snapLines(wx,wy)||{x:wx,y:wy,type:null};
+  return snapPts(wx,wy)||snapLines(wx,wy)||(!vonHand&&Fang.bei(wx,wy))||{x:wx,y:wy,type:null};
 }
 function projSeg(px,py,a,b){const abx=b.x-a.x,aby=b.y-a.y,len2=abx*abx+aby*aby;if(len2<.0001)return{x:a.x,y:a.y,d:Math.hypot(px-a.x,py-a.y)};const t=Math.max(0,Math.min(1,((px-a.x)*abx+(py-a.y)*aby)/len2));return{x:a.x+t*abx,y:a.y+t*aby,d:Math.hypot(px-(a.x+t*abx),py-(a.y+t*aby))};}
 function isClosing(wx,wy){return curPts.length>=3&&Math.hypot(wx-curPts[0].x,wy-curPts[0].y)<SNAP_CLOSE/zoom;}
@@ -2009,7 +2013,8 @@ function draw(){
       ctx.strokeStyle='#1D9E75'; ctx.lineWidth=0.8/zoom; ctx.stroke();
       ctx.beginPath(); ctx.arc(cp.x,cp.y,2.2/zoom,0,Math.PI*2); ctx.fillStyle='#1D9E75'; ctx.fill();
     }
-    if(snapInfo&&snapInfo.type){ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,SNAP_PT/zoom,0,Math.PI*2);ctx.strokeStyle='#1D9E75';ctx.lineWidth=1.5/zoom;ctx.stroke();}
+    Fang.male();
+    if(snapInfo&&(snapInfo.type==='point'||snapInfo.type==='line')){ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,SNAP_PT/zoom,0,Math.PI*2);ctx.strokeStyle='#1D9E75';ctx.lineWidth=1.5/zoom;ctx.stroke();}
     // Draw schnitt points
     if(schnittPts.length>0){
       ctx.beginPath();ctx.moveTo(schnittPts[0].x,schnittPts[0].y);
@@ -2195,14 +2200,15 @@ function draw(){
     ctx.strokeStyle='#1D9E75'; ctx.lineWidth=0.8/zoom; ctx.stroke();
     ctx.beginPath(); ctx.arc(cp.x,cp.y,2.2/zoom,0,Math.PI*2); ctx.fillStyle='#1D9E75'; ctx.fill();
   }
-  if(snapInfo&&snapInfo.type){const col=snapInfo.type==='line'?'#1D9E75':'#c8a96e';ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,SNAP_PT/zoom,0,Math.PI*2);ctx.strokeStyle=col;ctx.lineWidth=1.5/zoom;ctx.stroke();if(snapInfo.type==='line'){ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,3/zoom,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}}
+  Fang.male();
+  if(snapInfo&&(snapInfo.type==='point'||snapInfo.type==='line')){const col=snapInfo.type==='line'?'#1D9E75':'#c8a96e';ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,SNAP_PT/zoom,0,Math.PI*2);ctx.strokeStyle=col;ctx.lineWidth=1.5/zoom;ctx.stroke();if(snapInfo.type==='line'){ctx.beginPath();ctx.arc(snapInfo.x,snapInfo.y,3/zoom,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();}}
   ctx.restore();
   if(magActive&&magWorldPos)renderMag(magWorldPos.x,magWorldPos.y);
 }
 
 // ── STATUS & SIDEBAR ───────────────────────────────────────
 function updStatus(){
-  ansichten();
+  ansichten();Fang.knopf();
   document.getElementById('st-z').textContent='Zoom '+Math.round(zoom*100)+' %';
   const ss=document.getElementById('st-s');ss.textContent=scale?'Maßstab gesetzt':'Maßstab fehlt';ss.className=scale?'ok':'warn-c';
   document.getElementById('st-r').textContent=rooms.length===1?'1 Raum':rooms.length+' Räume';
@@ -2213,7 +2219,7 @@ function updStatus(){
   const msgs={
     select:!plan?'Zuerst den Grundriss laden.':Auto.on&&scale&&!selPt?'Umrisse prüfen: Raum antippen zum Ändern, graue Fläche antippen zum Dazunehmen.':!scale?'Als Nächstes den Maßstab setzen.':dachF&&!scaleSchnitt?'Als Nächstes unter „Schnitt“ die Dachform erfassen.':!rooms.length?(Umriss.ready()?'Bereit: „Raum erkennen“ oder „Raum zeichnen“ antippen.':'Bereit: „Raum zeichnen“ antippen.'):selPt?'Punkt ausgewählt: löschen oder an eine andere Stelle ziehen.':selRoom!==null?'Punkt antippen zum Löschen, ziehen zum Verschieben.':'Raum antippen, um ihn zu bearbeiten.',
     ref:refMsg,
-    draw:!curPts.length?'Die Ecken des Raums nacheinander antippen.':!can3?(curPts.length===1?'1 Punkt':curPts.length+' Punkte')+' gesetzt, mindestens 3 sind nötig.':'Zum Abschließen den roten Punkt antippen oder „Raum speichern“.',
+    draw:!curPts.length?'Die Ecken des Raums nacheinander antippen.'+(Fang.an()?' Der Punkt springt auf die Wandecke, mit der Lupe (lange drücken) setzt du ihn genau.':''):!can3?(curPts.length===1?'1 Punkt':curPts.length+' Punkte')+' gesetzt, mindestens 3 sind nötig.':'Zum Abschließen den roten Punkt antippen oder „Raum speichern“.',
     auto:autoMsg||'In einen Raum tippen, measup zeichnet den Umriss.',
     split:Teilen.hint(),
     trauf:'Kante antippen: einmal für die linke Traufe, zweimal für die rechte, dreimal zum Entfernen.'
@@ -2535,7 +2541,7 @@ function setTool(t){if(t!=='ref')Kette.end();tool=t;if(t!=='split')Teilen.stop()
   const drawInd=document.getElementById('btn-draw-active');
   if(drawInd)drawInd.style.display=t==='draw'?'':'none';
   if(t!=='draw'){curPts=[];drag=null;hoverPt=null;hoverEdge=null;hideMag();}
-  updStatus();draw();if(t==='ref')Kette.offer();
+  updStatus();draw();if(t==='ref')Kette.offer();Fang.vor();
 }
 function selR(i){
   if(tool==='split')setTool('select');
@@ -3055,7 +3061,7 @@ function handleTap(wx,wy){
       if(refConfirmed)return;
       if(refPts.length<2){
         const s=getSnap(wx,wy);
-        refPts.push({x:s.x,y:s.y});
+        refPts.push({x:s.x,y:s.y});Fang.zeig(s);
         if(refPts.length===2){
           // show confirm button immediately like Grundriss
           const cb=document.getElementById('btn-ref-confirm');
@@ -3110,7 +3116,7 @@ function handleTap(wx,wy){
     if(refConfirmed)return;
     if(refPts.length<2){
       const s=getSnap(wx,wy);
-      refPts.push({x:s.x,y:s.y});
+      refPts.push({x:s.x,y:s.y});Fang.zeig(s);
       if(refPts.length===2){
         const cb=document.getElementById('btn-ref-confirm');
         if(cb)cb.style.display='';
@@ -3121,7 +3127,7 @@ function handleTap(wx,wy){
   }
   if(tool==='split'){Teilen.tap(wx,wy);return;}
   if(tool==='auto'){autoTap(wx,wy);return;}
-  if(tool==='draw'){if(isClosing(wx,wy)){mouseW=null;snapInfo=null;openRoomModal();return;}const s=getSnap(wx,wy);curPts.push({x:s.x,y:s.y});drawDragIdx=curPts.length-1;updStatus();draw();}
+  if(tool==='draw'){if(isClosing(wx,wy)){mouseW=null;snapInfo=null;openRoomModal();return;}const s=getSnap(wx,wy);curPts.push({x:s.x,y:s.y});Fang.zeig(s);drawDragIdx=curPts.length-1;drawDragAb=null;updStatus();draw();}
 }
 
 // ref point dragging (before confirmation)
@@ -3137,11 +3143,11 @@ let dragRefIdx=null;
 cv.addEventListener('mousemove',e=>{
   if(dragRefIdx!==null){const w=toW(e.clientX,e.clientY);refPts[dragRefIdx]={x:w.x,y:w.y};draw();return;}
   if(dragSchnittIdx!==null){const w=toW(e.clientX,e.clientY);schnittPts[dragSchnittIdx]={x:w.x,y:w.y};draw();return;}
-  if(drawDragIdx!==null){const w=toW(e.clientX,e.clientY);curPts[drawDragIdx]={x:w.x,y:w.y};draw();return;}
+  if(drawDragIdx!==null){if(!drawDragAb)drawDragAb={x:e.clientX,y:e.clientY,los:false};if(!drawDragAb.los&&Math.hypot(e.clientX-drawDragAb.x,e.clientY-drawDragAb.y)<4)return;drawDragAb.los=true;Fang.zeig(null);const w=toW(e.clientX,e.clientY);curPts[drawDragIdx]={x:w.x,y:w.y};draw();return;}
   if(drag){moveDrag(e);return;}
   if(isPanning){panX+=e.clientX-lastPX;panY+=e.clientY-lastPY;lastPX=e.clientX;lastPY=e.clientY;draw();updStatus();return;}
   const w=toW(e.clientX,e.clientY);mouseW=w;
-  snapInfo=((tool==='draw'&&curPts.length>0)||tool==='ref')?getSnap(w.x,w.y):null;
+  snapInfo=((tool==='draw'&&(curPts.length>0||Fang.an()))||tool==='ref')?getSnap(w.x,w.y):null;
   // Angle snap hint: detect 0/45/90/135/180° from last point
   angleSnap=null;
   if(tool==='draw'&&curPts.length>0){
@@ -3240,7 +3246,7 @@ cv.addEventListener('pointerdown',e=>{
     isPanning=true;
   } else if(tool==='draw'||tool==='ref'||schnittDrawMode){
     isPanning=false; // Explizit sicherstellen - kein versehentliches Panning beim Zeichnen
-    lpTimer=setTimeout(()=>{lpTimer=null;const ww=toW(lpStartX,lpStartY);const s=getSnap(ww.x,ww.y);showMag(lpStartX,lpStartY,s.x,s.y);},LP_MS);
+    lpTimer=setTimeout(()=>{lpTimer=null;const ww=toW(lpStartX,lpStartY);vonHand=true;const s=getSnap(ww.x,ww.y);vonHand=false;showMag(lpStartX,lpStartY,s.x,s.y);},LP_MS);
   }
 },{passive:false});
 cv.addEventListener('pointermove',e=>{
@@ -3252,7 +3258,7 @@ cv.addEventListener('pointermove',e=>{
   if(!isPanning)mouseW=w; // Touch-Preview nur wenn nicht am Navigieren
   if(dragSchnittIdx!==null){schnittPts[dragSchnittIdx]={x:w.x,y:w.y};draw();return;}
   if(drag){moveDrag(e);return;}
-  if(magActive){const s=getSnap(w.x,w.y);magWorldPos={x:s.x,y:s.y};showMag(e.clientX,e.clientY,s.x,s.y);draw();return;}
+  if(magActive){vonHand=true;const s=getSnap(w.x,w.y);vonHand=false;magWorldPos={x:s.x,y:s.y};showMag(e.clientX,e.clientY,s.x,s.y);draw();return;}
   if(lpTimer&&moved>MOVE_THR){clearLp();isPanning=true;}
   if(isPanning){panX+=e.clientX-lastPX;panY+=e.clientY-lastPY;lastPX=e.clientX;lastPY=e.clientY;draw();updStatus();}
 },{passive:false});
@@ -3277,7 +3283,7 @@ cv.addEventListener('pointerup',async e=>{
   if(dragSchnittIdx!==null){dragSchnittIdx=null;schnittClosed=schnittPts.length>=5;scheduleSave();draw();return;}
   if(drag){endDrag();isPanning=false;return;}
   isPanning=false;
-  if(hadMag){const pos=magWorldPos;hideMag();if(pos)handleTap(pos.x,pos.y);return;}
+  if(hadMag){const pos=magWorldPos;hideMag();vonHand=true;try{if(pos)handleTap(pos.x,pos.y);}finally{vonHand=false;}return;}
   const moved=Math.hypot(e.clientX-lpStartX,e.clientY-lpStartY);
   if(moved<MOVE_THR){const w=toW(e.clientX,e.clientY);if(tool==='select'){const ed=hitEdge(w.x,w.y);if(ed){selPt=insertPt(ed);ptsChanged(ed.roomIdx);return;}}handleTap(w.x,w.y);}
 },{passive:false});
@@ -3285,6 +3291,116 @@ cv.addEventListener('pointercancel',e=>{delete activePtr[e.pointerId];clearLp();
 // Track last touch end to suppress iOS synthetic mouse events
 let lastTouchEnd=0;
 cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')lastTouchEnd=Date.now();},{passive:true,capture:true});
+
+// ── EINRASTEN AUF WANDLINIEN (Scans und Fotos) ─────────────
+// Ein Scan enthält keine Linien, nur Bildpunkte. Beim Antippen wird deshalb der kleine Ausschnitt um den Finger
+// gelesen und dort die nächste Ecke gesucht, also zwei Striche, die sich treffen. Läuft im Browser und kennt nur
+// diese eine Stelle: Ein Fehlgriff betrifft genau einen Punkt, und man sieht ihn sofort.
+const Fang=(()=>{
+  const ARM=8,LANG=16,K=new WeakMap(),D=new WeakMap();let an=true,cv0=null;try{an=localStorage.getItem('measup-einrasten')!=='aus';}catch(e){}
+  const blatt=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true});};
+  const ink=d=>{const g=new Float32Array(d.length/4);for(let i=0;i<g.length;i++)g[i]=255-(d[4*i]*.3+d[4*i+1]*.59+d[4*i+2]*.11);return g;};
+  // Schieflage des Blatts: die Richtung, in der Zeilen und Spalten am deutlichsten hervortreten
+  function winkel(img){
+    if(K.has(img))return K.get(img);
+    let best=0;
+    try{
+      const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,k=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),c=blatt(w,h);c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(img,0,0,w,h);
+      const g=ink(c.getImageData(0,0,w,h).data),P=[];
+      // nur Striche zählen, also Punkte, die dunkler sind als ihre Umgebung (Schatten auf Fotos nicht)
+      for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++){const i=y*w+x,v=g[i];if(v>40&&(v-Math.min(g[i-4],g[i+4])>30||v-Math.min(g[i-4*w],g[i+4*w])>30))P.push(x-w/2,y-h/2);}
+      const st=2*Math.max(1,Math.ceil(P.length/2/50000)),n=Math.ceil(Math.hypot(w,h))+4;
+      const scharf=a=>{const A=new Float32Array(n),B=new Float32Array(n),s=Math.sin(a),q=Math.cos(a);for(let i=0;i<P.length;i+=st){const u=P[i]*q+P[i+1]*s+n/2,v=P[i+1]*q-P[i]*s+n/2,a0=u|0,b0=v|0;A[a0]+=1-u+a0;A[a0+1]+=u-a0;B[b0]+=1-v+b0;B[b0+1]+=v-b0;}let e=0;for(let i=0;i<n;i++)e+=A[i]*A[i]+B[i]*B[i];return e;};
+      let bv=0;for(let d=-8;d<=8;d+=.25){const v=scharf(d*Math.PI/180);if(v>bv){bv=v;best=d;}}
+      const m=best;bv=0;for(let d=m-.25;d<=m+.25;d+=.05){const v=scharf(d*Math.PI/180);if(v>bv){bv=v;best=d;}}
+    }catch(e){console.warn('Plan für das Einrasten nicht lesbar',e);best=null;}
+    best=best===null?null:best*Math.PI/180;K.set(img,best);return best;
+  }
+  // Verkleinerung, bei der ein Strich etwa 2,5 Bildpunkte dick ist. Handyfotos haben viel feinere Bildpunkte als ein Scan
+  function mass(img){
+    if(D.has(img))return D.get(img);
+    const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,n=Math.min(360,W,H),c=blatt(n,n),L=[];
+    for(const[a,b]of[[.3,.3],[.5,.3],[.7,.3],[.3,.5],[.5,.5],[.7,.5],[.3,.7],[.5,.7],[.7,.7]]){
+      c.fillStyle='#fff';c.fillRect(0,0,n,n);c.drawImage(img,Math.max(0,Math.min(W-n,W*a-n/2)),Math.max(0,Math.min(H-n,H*b-n/2)),n,n,0,0,n,n);
+      const g=ink(c.getImageData(0,0,n,n).data),s=Float32Array.from(g).sort(),lo=s[s.length>>1],t=lo+Math.max(25,(s[s.length*.985|0]-lo)*.45);
+      for(let y=0;y<n;y+=3)for(let x=0,l=0;x<=n;x++){if(x<n&&g[y*n+x]>t)l++;else{if(l&&l<40)L.push(l);l=0;}}
+    }
+    L.sort((a,b)=>a-b);const k=L.length<60?1:Math.max(.25,Math.min(1,2.9/L[L.length>>1]));D.set(img,k>.8?1:k);return D.get(img);
+  }
+  // Ecke oder Linie nahe x,y; alles in Bildpunkten des ungedrehten Plans. R = Reichweite,
+  // vor = schon gesetzte Punkte (der letzte zuerst): eine Wand läuft meist gerade zum vorigen Punkt
+  function suche(img,x,y,R,vor=[]){
+    const a=winkel(img);if(a===null)return null;
+    const k=mass(img);R=Math.max(5,Math.min(40,Math.round(R*k)));const M=R+LANG+7,N=2*M+1,c=cv0&&cv0.canvas.width>=N?cv0:(cv0=blatt(Math.max(N,140),Math.max(N,140))),co=Math.cos(a),si=Math.sin(a);
+    c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';c.fillRect(0,0,N,N);
+    // geradegerückt zeichnen: Bildpunkt (x,y) liegt genau in der Mitte von Feld (M,M)
+    c.imageSmoothingQuality='high';c.setTransform(k*co,-k*si,k*si,k*co,M+.5-k*(co*x+si*y),M+.5+k*(si*x-co*y));
+    const r=Math.ceil(M*1.5/k),sx=Math.max(0,Math.floor(x)-r),sy=Math.max(0,Math.floor(y)-r),ex=Math.min(img.naturalWidth||img.width,Math.ceil(x)+r),ey=Math.min(img.naturalHeight||img.height,Math.ceil(y)+r);if(ex<=sx||ey<=sy)return null;
+    c.drawImage(img,sx,sy,ex-sx,ey-sy,sx,sy,ex-sx,ey-sy);
+    const g=ink(c.getImageData(0,0,N,N).data),s=Float32Array.from(g).sort(),lo=s[s.length>>1]>s[s.length*.97|0]-25?s[s.length*.2|0]:s[s.length>>1],hi=s[s.length*.97|0];
+    if(hi-lo<30)return null; // leere Stelle
+    const G=g.map(v=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)))),Z=new Float32Array((N+1)*N),S=new Float32Array((N+1)*N); // Summen je Zeile und je Spalte
+    for(let i=0;i<N;i++)for(let k=0;k<N;k++){Z[i*(N+1)+k+1]=Z[i*(N+1)+k]+G[i*N+k];S[i*(N+1)+k+1]=S[i*(N+1)+k]+G[k*N+i];}
+    const zeile=(v,u0,u1)=>(Z[v*(N+1)+u1+1]-Z[v*(N+1)+u0])/(u1-u0+1),spalte=(u,v0,v1)=>(S[u*(N+1)+v1+1]-S[u*(N+1)+v0])/(v1-v0+1);
+    // Güte eines Strichs: durchgehend dunkel und wenigstens auf einer Seite hell (auch die Kante einer gefüllten Wand)
+    const gut=(f,q,t0,t1)=>{const m=f(q,t0,t1);if(m<.45)return 0;const b=Math.min(f(q-4,t0,t1),f(q+4,t0,t1));return m-b<.25?0:Math.min(1,m*1.15)*Math.min(1,(m-b)*1.8);};
+    // Blasse Wandlinien zählen so viel wie dunkle Schrift: Es kommt darauf an, wie durchgehend ein Strich dunkler ist als
+    // beide Seiten. Schraffur fällt dabei weg, weil sie eine Zeile immer nur kurz kreuzt.
+    const grat=(st,ab,f)=>{
+      const Q=new Float32Array((N+1)*N),c0=Math.max(18,(hi-lo)*.45);
+      for(let q=3;q<N-3;q++)for(let t=0;t<N;t++){const i=q*st+t*ab,e=(g[i]-Math.min(g[i-3*st],g[i+3*st]))/c0;Q[q*(N+1)+t+1]=Q[q*(N+1)+t]+Math.max(0,Math.min(1,e));}
+      return(q,t0,t1)=>{const z=Math.min(1,((Q[q*(N+1)+t1+1]-Q[q*(N+1)+t0])/(t1-t0+1)-.55)/.35);return z>0?(z+f(q,t0,t1))/2:0;};
+    },gz=grat(N,1,zeile),gs=grat(1,N,spalte),lang=(f,q,t)=>Math.min(1,Math.max(f(q,t-LANG,t),f(q,t,t+LANG)));
+    // genaue Lage quer zum Strich: Mitte einer Linie, bei gefüllten Flächen deren Rand
+    const genau=(f,q,t0,t1)=>{
+      const p=[];let mx=0;for(let d=-5;d<=5;d++){const v=f(q+d,t0,t1);p.push(v);if(Math.abs(d)<2)mx=Math.max(mx,v);}
+      let l=5,h=5;while(l>0&&p[l-1]>mx*.5)l--;while(h<10&&p[h+1]>mx*.5)h++;
+      if(h-l<=5&&l>0&&h<10){let w=0,z=0;for(let i=l-1;i<=h+1;i++){const v=Math.max(0,p[i]-.12);w+=v;z+=v*i;}return q-5+z/w;}
+      return q-5+(l>0?l:h);};
+    const V=vor.map(p=>{const dx=p.x-x,dy=p.y-y;return[M+k*(co*dx+si*dy),M+k*(co*dy-si*dx)];});let best=null;
+    for(let v=M-R;v<=M+R;v++)for(let u=M-R;u<=M+R;u++){
+      const d=Math.hypot(u-M,v-M);if(d>R||G[v*N+u]<.12)continue;
+      const l=gz(v,u-ARM,u),e=gz(v,u,u+ARM),H=Math.max(l,e);if(H<.5)continue;
+      const o=gs(u,v-ARM,v),b=gs(u,v,v+ARM),T=Math.max(o,b);if(T<.5)continue;
+      if(!Math.max(gz(v,u-LANG,u),gz(v,u,u+LANG),gs(u,v-LANG,v),gs(u,v,v+LANG)))continue; // beide Striche kurz: Schrift
+      let w=Math.min(H,T)+.25*Math.max(H,T)+.3*(lang(zeile,v,u)+lang(spalte,u,v))-d/R;
+      V.forEach((p,i)=>{const bo=i?.15:.5;if(Math.abs(p[1]-v)<2.5&&Math.abs(p[0]-u)>ARM&&(p[0]<u?l:e)>.5)w+=bo;if(Math.abs(p[0]-u)<2.5&&Math.abs(p[1]-v)>ARM&&(p[1]<v?o:b)>.5)w+=bo;});
+      if(V.some(p=>Math.hypot(p[0]-u,p[1]-v)<4))continue; // dort steht schon ein Punkt
+      if(!best||w>best.w)best={w,u,v,z:l>e?[u-ARM,u]:[u,u+ARM],s:o>b?[v-ARM,v]:[v,v+ARM]};
+    }
+    const zur=(u,v,typ)=>{u=(u-M)/k;v=(v-M)/k;return{x:x+co*u-si*v,y:y+si*u+co*v,typ};};
+    if(best)return zur(genau(spalte,best.u,...best.s),genau(zeile,best.v,...best.z),'ecke');
+    // keine Ecke: auf die nächste durchgehende Linie, entlang der Linie bleibt der Punkt, wo der Finger war
+    const r2=Math.round(R*.5);let li=null;
+    for(let q=-r2;q<=r2;q++)for(const [f,w]of[[zeile,0],[spalte,1]]){const g1=Math.min(gut(f,M+q,M-ARM,M),gut(f,M+q,M,M+ARM));if(g1>.55){const z=g1-.5*Math.abs(q)/r2;if(!li||z>li.z)li={z,f,w,q};}}
+    if(!li)return null;const q=genau(li.f,M+li.q,M-ARM,M+ARM);return li.w?zur(q,M,'linie'):zur(M,q,'linie');
+  }
+  // ── Anbindung: aktiv bei Plänen ohne lesbare Linien, beim Zeichnen eines Raums und beim Maßstab ──
+  const plan=()=>viewMode==='schnitt'?schnittImg:img,
+    da=()=>!!plan()&&(viewMode==='schnitt'||!Umriss.ready())&&(tool==='draw'||(tool==='ref'&&!refConfirmed&&!Kette.on));
+  let ring=null,uhr=0;
+  function bei(wx,wy){ // Bildschirm → Bildpunkte des ungedrehten Plans und zurück
+    if(!an||!da())return null;
+    const i=plan(),f=getFrameForView(viewMode==='schnitt'?'schnitt':'grundriss'),rot=(getCurrentRotation()||0)*Math.PI/180,W=i.naturalWidth||i.width,H=i.naturalHeight||i.height,k=W/(Math.round(rot/Math.PI*2)%2?f.h:f.w);if(!(k>0)||!isFinite(k))return null;
+    const c=Math.cos(rot),s=Math.sin(rot),mx=f.x+f.w/2,my=f.y+f.h/2,hin=p=>{const x=p.x-mx,y=p.y-my;return{x:W/2+(c*x+s*y)*k,y:H/2+(c*y-s*x)*k};};
+    // Reichweite: eine Fingerbreite auf dem Bildschirm, in der Natur aber höchstens 45 cm. Beim Maßstab weniger,
+    // dort ist noch nichts bekannt und ein Sprung auf den Nachbarstrich verfälscht das ganze Aufmaß
+    const q=hin({x:wx,y:wy}),V=tool==='draw'&&curPts.length?[curPts[curPts.length-1],...(curPts.length>1?[curPts[0]]:[])].map(hin):[];
+    let e=null;try{e=suche(i,q.x,q.y,tool==='ref'?Math.min(16,16/zoom*k):Math.min(24/zoom,scale?.45*scale:Infinity)*k,V);}catch(x){console.warn('Einrasten nicht möglich',x);}
+    if(!e)return null;const x=(e.x-W/2)/k,y=(e.y-H/2)/k;return{x:mx+c*x-s*y,y:my+s*x+c*y,type:e.typ};
+  }
+  // kurz zeigen, wohin der Punkt gesprungen ist
+  function zeig(s){clearTimeout(uhr);ring=s&&(s.type==='ecke'||s.type==='linie')?s:null;if(ring)uhr=setTimeout(()=>{ring=null;draw();},1100);}
+  function male(){
+    const r=ring||(snapInfo&&(snapInfo.type==='ecke'||snapInfo.type==='linie')?snapInfo:null);if(!r||!da())return;
+    ctx.beginPath();ctx.arc(r.x,r.y,13/zoom,0,Math.PI*2);ctx.strokeStyle=tool==='ref'?'#1D9E75':'#0071e3';ctx.lineWidth=(r.type==='ecke'?3:1.5)/zoom;ctx.stroke();
+  }
+  function knopf(){const b=document.getElementById('btn-fang');b.style.display=da()?'':'none';b.classList.toggle('active',an);b.setAttribute('aria-pressed',an);}
+  function um(){an=!an;try{localStorage.setItem('measup-einrasten',an?'an':'aus');}catch(e){}ring=snapInfo=null;updStatus();draw();}
+  // Schieflage schon beim Wählen des Werkzeugs bestimmen, dann antwortet der erste Tipp sofort
+  const vor=()=>setTimeout(()=>{if(an&&da())try{winkel(plan());mass(plan());}catch(e){}},60);
+  return{suche,winkel,mass,bei,zeig,male,knopf,um,vor,da,an:()=>an&&da()};
+})();
 
 // ── BESCHRIFTUNG AUS LINIEN LESEN ──────────────────────────
 // Viele CAD-Programme zeichnen Schrift nur als Striche, das PDF enthält dann keinen Text. Hier werden die
