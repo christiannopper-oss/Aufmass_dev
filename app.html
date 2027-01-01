@@ -578,12 +578,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <div class="modal"><div class="mdrag" id="md-entry"><span class="mtitle" id="entry-modal-title">Abzug</span></div>
         <div class="mbody">
           <div class="seg2" id="e-art" style="display:none"><button type="button" data-art="Tür" onclick="setArt('Tür')">Tür</button><button type="button" data-art="Durchgang" onclick="setArt('Durchgang')">Durchgang</button></div>
+          <div class="seg2" id="e-art2" style="display:none"><button type="button" data-art="Fenster" onclick="setArt('Fenster')">Fenster</button><button type="button" data-art="Fenstertür" onclick="setArt('Fenstertür')">Fenstertür</button><button type="button" data-art="Außentür" onclick="setArt('Außentür')">Außentür</button></div>
           <label>Bezeichnung</label><input id="e-name" placeholder="z.B. Tür, Fenster, Stichwand">
           <div class="row2">
             <div><label>Breite (m)</label><input id="e-b" type="number" value="0.90" step="0.01" min="0.01"></div>
             <div><label>Höhe (m)</label><input id="e-h" type="number" value="2.00" step="0.01" min="0.01"></div>
           </div>
-          <div class="row2"><div><label>Anzahl</label><input id="e-n" type="number" value="1" step="1" min="1"></div><div id="e-d-box"><label>Wandstärke (cm)</label><input id="e-d" type="number" step="0.5" min="1"></div></div>
+          <div class="row2"><div><label>Anzahl</label><input id="e-n" type="number" value="1" step="1" min="1"></div><div id="e-d-box"><label id="e-d-l">Wandstärke (cm)</label><input id="e-d" type="number" step="0.5" min="0"></div></div>
           <p id="e-both" style="font-size:14px;color:var(--txt2);margin-bottom:12px;line-height:1.4"></p>
           <label class="vob-row" id="vob-row" for="e-vob">
             <input type="checkbox" id="e-vob"><span>VOB: bis 2,5 m² nicht abziehen</span>
@@ -1832,7 +1833,7 @@ function roomStats(rm){
   const zusSum=(rm.zusaetze||[]).reduce((s,e)=>s+calcZusatz(e),0);
   let wN=wG!==null?Math.max(0,wG-abzSum)+zusSum:null;
   // laufende Meter
-  const tuerBreite=(rm.abzuege||[]).filter(e=>e.typ==='Tür'||e.tuer||/tür|durchgang/i.test(e.name||'')).reduce((s,e)=>s+e.b*e.n,0);
+  const tuerBreite=(rm.abzuege||[]).filter(e=>e.typ==='Tür'||(e.tuer?e.tuer.art!=='Fenster':/tür|durchgang/i.test(e.name||''))).reduce((s,e)=>s+e.b*e.n,0);
   const sockel=per!==null?Math.max(0,per-tuerBreite):null;
   let acrylWD=per; // Wand-Decke = Umfang
   const innenecken=rm.points.length>=3?calcInnenecken(rm.points,rm.offen):0;
@@ -2349,7 +2350,7 @@ function updSidebar(){
         <button onclick="openEntry(${i},'abzug')">+ Abzug</button>
         <button onclick="openEntry(${i},'zusatz')">+ Zusatzfläche</button>
         ${rm.vor&&rm.warn?`<button class="go" onclick="Auto.checked(${i})">Passt so</button>`:''}
-        ${viewMode!=='schnitt'&&!rm.vor&&Tueren.can(rm)?`<button onclick="Tueren.find(rooms[${i}].id,true)">Türen suchen</button>`:''}
+        ${viewMode!=='schnitt'&&!rm.vor&&Tueren.can(rm)?`<button onclick="Tueren.find(rooms[${i}].id,true)">Türen und Fenster suchen</button>`:''}
         <button onclick="openEditRoom(${i})">Name und Höhe</button>
         <button onclick="activateSelectForRoom(${i})">Punkte ändern</button>
         ${viewMode!=='schnitt'&&scaleGrundriss?`<button onclick="Teilen.start(${i})">Raum teilen</button>`:''}
@@ -2360,7 +2361,7 @@ function updSidebar(){
     </div>`;
   }).join('');
 
-  list.innerHTML = schnittCard + refCard + roomHtml;
+  list.innerHTML = schnittCard + refCard + (viewMode==='schnitt'?'':Tueren.card()) + roomHtml;
 
   const tot=document.getElementById('totals');
   if(scaleGrundriss && rooms.length){
@@ -2566,17 +2567,17 @@ async function closeRef(ok){
 function openEntry(ri,mode,ei){
   const ab=mode==='abzug',$=id=>document.getElementById(id),e=ei==null?null:rooms[ri][ab?'abzuege':'zusaetze'][ei],t=e&&ab&&e.tuer;
   entryTarget={roomIdx:ri,mode,ei,art:t?t.art:null};
-  $('entry-modal-title').textContent=t?'Tür oder Durchgang':(ab?'Abzug ':'Zusatzfläche ')+(e?'ändern':'hinzufügen');$('e-ok').textContent=e?'Übernehmen':'Hinzufügen';
+  $('entry-modal-title').textContent=t?(Tueren.aus(e)?'Fenster oder Außentür':'Tür oder Durchgang'):(ab?'Abzug ':'Zusatzfläche ')+(e?'ändern':'hinzufügen');$('e-ok').textContent=e?'Übernehmen':'Hinzufügen';
   $('e-name').value=e?e.name:ab?'Tür':'Stichwand';$('e-b').value=e?e.b:ab?'0.90':'1.00';$('e-h').value=e?e.h:ab?'2.00':'1.20';$('e-n').value=e?e.n:'1';
-  $('e-vob').checked=!!(e&&e.vob);$('vob-row').style.display=ab?'flex':'none';$('e-art').style.display=t?'':'none';$('e-d').value=t?+(t.d*100).toFixed(1):'';
+  $('e-vob').checked=!!(e&&e.vob);$('vob-row').style.display=ab?'flex':'none';$('e-art').style.display=t&&!Tueren.aus(e)?'':'none';$('e-art2').style.display=t&&Tueren.aus(e)?'':'none';$('e-d').value=t?+(t.d*100).toFixed(1):'';
   setArt(t?t.art:null);centerModal('mw-entry');if(!t)setTimeout(()=>$('e-name').focus(),50);
 }
 function setArt(a){
   const $=id=>document.getElementById(id);if(!entryTarget)return;
-  if(a&&['Tür','Durchgang'].includes($('e-name').value.trim()))$('e-name').value=a;
-  entryTarget.art=a;document.querySelectorAll('#e-art button').forEach(b=>{b.classList.toggle('on',b.dataset.art===a);b.setAttribute('aria-pressed',b.dataset.art===a);});
-  $('e-d-box').style.visibility=a==='Durchgang'?'':'hidden';
-  $('e-both').style.display=a?'':'none';$('e-both').textContent=a==='Durchgang'?'Die Laibung kommt in Wandstärke dazu, je zur Hälfte in beiden Räumen. Änderungen gelten für beide Räume.':'Ohne Laibung gerechnet. Änderungen gelten für beide Räume.';
+  if(a&&['Tür','Durchgang','Fenster','Fenstertür','Außentür'].includes($('e-name').value.trim()))$('e-name').value=a;
+  entryTarget.art=a;const nachAussen=!!a&&!['Tür','Durchgang'].includes(a);document.querySelectorAll('#e-art button,#e-art2 button').forEach(b=>{b.classList.toggle('on',b.dataset.art===a);b.setAttribute('aria-pressed',b.dataset.art===a);});
+  $('e-d-box').style.visibility=a==='Durchgang'||nachAussen?'':'hidden';$('e-d-l').textContent=nachAussen?'Laibungstiefe (cm)':'Wandstärke (cm)';
+  $('e-both').style.display=a?'':'none';$('e-both').textContent=nachAussen?'Die Laibung kommt oben und an den Seiten dazu. Bei Tiefe 0 wird keine gerechnet.':a==='Durchgang'?'Die Laibung kommt in Wandstärke dazu, je zur Hälfte in beiden Räumen. Änderungen gelten für beide Räume.':'Ohne Laibung gerechnet. Änderungen gelten für beide Räume.';
 }
 async function closeEntry(ok){
   document.getElementById('mw-entry').style.display='none';
@@ -2585,7 +2586,7 @@ async function closeEntry(ok){
     const val=id=>document.getElementById(id).value,ab=T.mode==='abzug',key=ab?'abzuege':'zusaetze',rm=rooms[T.roomIdx],old=T.ei==null?null:rm[key][T.ei];
     const e={...(old||{}),name:val('e-name').trim()||(ab?'Öffnung':'Zusatz'),b:parseFloat(val('e-b'))||(old?old.b:.9),h:parseFloat(val('e-h'))||(old?old.h:2),n:parseInt(val('e-n'))||1,vob:ab&&document.getElementById('e-vob').checked};
     if(!rm[key])rm[key]=[];if(old)rm[key][T.ei]=e;else rm[key].push(e);
-    if(ab&&e.tuer){e.tuer={...e.tuer,art:T.art,d:Math.min(1,parseFloat(val('e-d'))/100||e.tuer.d)};await Tueren.changed(rm,e);}else await saveRoom(rm);
+    if(ab&&e.tuer){const tief=parseFloat(val('e-d'))/100;e.tuer={...e.tuer,art:T.art,d:tief>0?Math.min(1,tief):tief===0&&Tueren.aus(e)?0:e.tuer.d};delete e.tuer.ann;await Tueren.changed(rm,e);}else await saveRoom(rm);
   }
   updSidebar();draw();
 }
@@ -3496,6 +3497,45 @@ const Umriss=(()=>{
   // Öffnungen in den Wänden eines Raums, hinter denen ein weiterer Raum liegt. others() liefert die
   // schon gezeichneten Räume; wo noch keiner ist, wird die Fläche hinter der Öffnung gesucht.
   const DMAX=.42; // dickere Wände sind Außen- oder Haustrennwände
+  // Zahlen der Maßketten in Metern; hochgestellte 5 und einzeln gesetzte Ziffern werden zusammengefügt
+  let zD=null,zL=[];
+  function zahlen(){
+    if(zD===D)return zL;const e=3.4*MM,T=D.t,out=[];
+    for(let i=0;i<T.length;i++){
+      if(!/^\d[\d.,]*$/.test(T[i].s))continue;let q=T[i].s,k=i,x0=T[i].x,y0=T[i].y;
+      while(k+1<T.length&&/^[\d.,]{1,2}$/.test(T[k+1].s)&&Math.hypot(T[k+1].x-T[k].x,T[k+1].y-T[k].y)<(T[k].s.length>2?1.5:1)*e&&q.length<6){k++;q+=T[k].s;}
+      const v=/^\d{1,2}[.,]\d{1,3}$/.test(q)?parseFloat(q.replace(',','.')):/^\d{2}$/.test(q)?q/100:/^\d{2}5$/.test(q)?q/1000:/^\d{2}\.5$/.test(q)?q/100:0;
+      if(v>.2&&v<6)out.push({v:/^\d{2}\.5$/.test(q)?v/100:v,x:(x0+T[k].x)/2,y:(y0+T[k].y)/2});
+      i=k;
+    }
+    zD=D;return zL=out;
+  }
+  // Fenster und Außentüren: x,y = Mitte der Öffnung auf der Wandfläche innen (PDF-Punkte), n zeigt nach außen.
+  // Woran erkennbar: Brüstungshöhe daneben, Türblatt, Rahmen und Glas in der Wand oder Breite und Höhe in der Maßkette.
+  function aussen(x,y,nx,ny,ux,uy,w,dick,m,nurBR){
+    const loc=(a,b)=>{a=(a-x)/m;b=(b-y)/m;return[a*ux+b*uy+w/2,a*nx+b*ny];},V=new Map();let blatt=null;
+    for(let k=0;k<D.w.length;k++){
+      const [u1,v1]=loc(D.s[4*k],D.s[4*k+1]),[u2,v2]=loc(D.s[4*k+2],D.s[4*k+3]);
+      if(Math.abs(v1-v2)<.01){if(v1>.05&&v1<.7){const l=Math.min(w,Math.max(u1,u2))-Math.max(0,Math.min(u1,u2));if(l>.1){const q=Math.round(v1*100);V.set(q,(V.get(q)||0)+l);}}continue;}
+      if(Math.abs(u1-u2)<.02&&u1>-.03&&u1<w+.03){ // Türblatt: steht senkrecht in der Öffnung und ragt heraus
+        const l=Math.abs(v1-v2),lo=Math.min(v1,v2),hi=Math.max(v1,v2);if(l<.6||l>1.4||l>w+.05)continue;
+        if(lo<-.35&&hi>(dick>DMAX?-.05:.03)&&hi<.7)blatt=Math.max(blatt||0,hi);else if(lo>.03&&lo<.5&&hi>dick+.5)blatt=Math.max(blatt||0,lo);
+      }
+    }
+    const G=[...V].filter(e=>e[1]>.55*w).map(e=>e[0]/100).sort((a,b)=>a-b);
+    let br=null,bd=9;for(const t of D.t){if(!/^BRH?\b/.test(t.s))continue;const [u,v]=loc(t.x,t.y);if(u<-.1||u>w+.1||v<-.45||v>.7)continue;const d=Math.abs(u-w/2)+Math.abs(v);if(d<bd){const z=/(\d{1,2})[.,](\d{1,3})/.exec(t.s);bd=d;br=z?parseFloat(z[1]+'.'+z[2]):1;}}
+    if(nurBR&&br===null)return null;
+    let h=null,best=9;const Z=zahlen().map(z=>{const [u,v]=loc(z.x,z.y);return{u:u-w/2,v,z:z.v};}).filter(z=>Math.abs(z.u)<.45&&z.v>.3&&z.v<16);
+    const passt=z=>br===null||(br>.2?br+z<2.75:z>1.7); // Fenster mit Brüstung enden unter der Decke, bodentiefe sind hoch
+    for(const a of Z)if(a.z>w-.17&&a.z<w+.02&&Math.abs(a.u)<.32)for(const b of Z){
+      const q=Math.abs(a.v-b.v)*m/MM;if(a===b||!passt(b.z)||b.z<.3||b.z>3.2||q<1.5||q>6||Math.abs(a.u-b.u)>.2)continue;
+      const c=Math.abs(a.u)+.5*Math.min(Math.abs(a.z-w),Math.abs(a.z-w+.125))+.004*a.v+q*.005;if(c<best){best=c;h=b.z;}
+    }
+    if(!dick&&h===null)return null; // ohne Laibungen im Plan muss die Maßkette die Breite bestätigen
+    const art=br!==null?(br>.2?'Fenster':'Fenstertür'):blatt!==null?'Außentür':h!==null?(h>=1.95?'Fenstertür':'Fenster'):G.length>1?'Fenster':null;if(!art)return null;
+    const tief=blatt!==null&&art==='Außentür'?blatt:G.length?G[0]:dick||.175;
+    return{art,h,br,d:Math.round(Math.min(.5,tief)*200)/200};
+  }
   const STDB=[.51,.635,.76,.885,1.01,1.135,1.26,1.385,1.51,1.635,1.76,1.885,2.01];
   async function doors(pts,others){
     const m=perM(),me=job,W=pts.map(p=>toPage(p.x,p.y)),xs=W.map(p=>p[0]),ys=W.map(p=>p[1]),pp=W.map(p=>({x:p[0],y:p[1]}));
@@ -3520,7 +3560,7 @@ const Umriss=(()=>{
       if(L.length>5000)break;
       await pause();if(me!==job)return[];
       for(const o of walls(L).O){
-        if(o.w<.55||o.w>3.6||o.d>DMAX)continue;
+        if(o.w<.55||o.w>4.2||o.d>.62)continue;
         const [x1,y1,x2,y2]=o.l,mx=(x1+x2)/2,my=(y1+y2)/2,ux=(x2-x1)/o.w,uy=(y2-y1)/o.w;let s=0,fx,fy;
         for(const g of [1,-1]){const nx=-uy*g,ny=ux*g;fx=mx-nx*o.d/2;fy=my-ny*o.d/2;if(hit(P,fx,fy,{nx,ny,tol:.1})&&ptInPoly(fx-nx*.15,fy-ny*.15,P)&&!ptInPoly(mx+nx*(o.d/2+.12),my+ny*(o.d/2+.12),P)){s=g;break;}}
         if(!s||out.some(q=>Math.hypot(q.mx-fx,q.my-fy)<.3))continue;
@@ -3534,9 +3574,14 @@ const Umriss=(()=>{
           for(const K of [near(c[0]+qx*m,c[1]+qy*m,m)[pi]]){if(!K||K.length>5000)break;const r=face(K);if(!r||r.area<1||r.area>120)continue;const R=r.pts.map(p=>({x:p.x+qx,y:p.y+qy}));if(ptInPoly(0,0,R))continue;d=depth(R);if(d)break;}
           if(d)break;
         }
-        if(d<.06||d>DMAX||window_(fx+nx*d/2,fy+ny*d/2,ux,uy,o.w,d))continue; // Glaswand, Außenwand, Fenster
+        const innen=d>=.06&&d<=DMAX,glas=innen&&window_(fx+nx*d/2,fy+ny*d/2,ux,uy,o.w,d);let A=null;
+        if(!innen||glas){
+          if(d>0&&d<.06)continue; // Glaswand
+          if(!d&&Q.some(R=>[.1,.2,.3,.4,.5,.6].some(t=>ptInPoly(fx+nx*t,fy+ny*t,R))))continue;
+          A=aussen(c[0]+fx*m,c[1]+fy*m,nx,ny,ux,uy,o.w,o.d,m,glas);if(!A)continue;d=A.d;
+        }else if(o.w>3.6||o.d>DMAX)continue;
         const b=STDB.find(v=>Math.abs(v-o.w)<.015)||Math.round(o.w*100)/100,cx=fx+nx*d/2,cy=fy+ny*d/2,pg=k=>[(c[0]+(cx+ux*b/2*k)*m)/D.W,(c[1]+(cy+uy*b/2*k)*m)/D.H];
-        out.push({mx:fx,my:fy,b,d:Math.round(d*200)/200,p:[...pg(-1),...pg(1)].map(v=>+v.toFixed(5))});
+        out.push({mx:fx,my:fy,b,d:Math.round(d*200)/200,p:[...pg(-1),...pg(1)].map(v=>+v.toFixed(5)),...(A?{aus:A}:{})});
       }
       const r=face(L);if(r&&Math.abs(r.area/area-1)<.1)break; // dieser Stift zeichnet die Wände
     }
@@ -4000,7 +4045,8 @@ const Tueren=(()=>{
   const world=p=>[[p[0],p[1]],[p[2],p[3]]].map(([a,b])=>{const [u,v]=turnIn(a,b);return{x:imgX+u*imgW,y:imgY+v*imgH};});
   const mid=p=>{const [a,b]=world(p);return{x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
   const same=(p,q)=>{const a=mid(p),b=mid(q);return Math.hypot(a.x-b.x,a.y-b.y)<.3*scaleGrundriss;};
-  const own=rm=>(rm.abzuege||[]).filter(e=>e.tuer),hand=rm=>(rm.abzuege||[]).some(e=>!e.tuer&&/tür|durchgang/i.test(e.name||''));
+  const AUS={'Fenster':1.26,'Fenstertür':2.26,'Außentür':2.01},aus=e=>!!(e.tuer&&e.tuer.art in AUS); // nach außen: gehört nur zu einem Raum; Höhe, falls der Plan keine nennt
+  const own=rm=>(rm.abzuege||[]).filter(e=>e.tuer),handA=rm=>(rm.abzuege||[]).some(e=>!e.tuer&&/fenster|haust|außent|terrass|balkon/i.test(e.name||'')),hand=rm=>(rm.abzuege||[]).some(e=>!e.tuer&&/tür|durchgang/i.test(e.name||'')&&!/fenster|haust|außent|terrass|balkon/i.test(e.name||''));
   const has=(rm,p)=>own(rm).some(e=>same(e.tuer.p,p));
   const copy=e=>({...e,tuer:{...e.tuer,p:[...e.tuer.p]}});
   const goneKey=()=>'measup-tueren-weg-'+currentFloor.id,gone=()=>{try{return JSON.parse(localStorage.getItem(goneKey()))||[];}catch(e){return[];}};
@@ -4008,6 +4054,7 @@ const Tueren=(()=>{
   function laib(rm,e){
     rm.zusaetze=(rm.zusaetze||[]).filter(z=>z.tuer!==e.tuer.id);
     if(e.tuer.art==='Durchgang')rm.zusaetze.push({name:'Laibung Durchgang',b:+(e.b+2*e.h).toFixed(3),h:+(e.tuer.d/2).toFixed(4),n:e.n,vob:false,tuer:e.tuer.id});
+    if(aus(e)&&e.tuer.d>0)rm.zusaetze.push({name:'Laibung '+e.name,b:+(e.b+2*e.h).toFixed(3),h:e.tuer.d,n:e.n,vob:false,tuer:e.tuer.id}); // oben und seitlich, ohne Fensterbank
   }
   function put(rm,e){if(!rm.abzuege)rm.abzuege=[];const n=copy(e);rm.abzuege.push(n);laib(rm,n);}
   // Liegt die Tür an einer Wand dieses Raums? Beide Enden müssen vor derselben Kante liegen.
@@ -4019,27 +4066,34 @@ const Tueren=(()=>{
   const dist=(rm,e)=>{const c=mid(e.tuer.p),P=rm.points;return Math.min(...P.map((a,i)=>projSeg(c.x,c.y,a,P[(i+1)%P.length]).d));};
   async function find(id,byHand){
     const fl=currentFloor&&currentFloor.id,get=()=>currentFloor&&currentFloor.id===fl?rooms.find(r=>r.id===id):null;
-    let rm=get(),n=0,wide=0;if(!rm||!id||!scaleGrundriss)return;
+    let rm=get(),n=0,wide=0,nA=0,nAnn=0;const schon=byHand&&rm&&hand(rm);if(!rm||!id||!scaleGrundriss)return;
     const dirty=new Set();
     // 1. Türen, die ein Nachbarraum schon kennt (geht auch ohne Planlinien)
-    for(const o of rooms)if(o!==rm)for(const e of own(o))if(!has(rm,e.tuer.p)&&touches(rm,e.tuer)&&rooms.filter(r=>own(r).some(x=>x.tuer.id===e.tuer.id)).length<2){put(rm,e);dirty.add(rm.id);n++;}
+    for(const o of rooms)if(o!==rm)for(const e of own(o))if(!aus(e)&&!has(rm,e.tuer.p)&&touches(rm,e.tuer)&&rooms.filter(r=>own(r).some(x=>x.tuer.id===e.tuer.id)).length<2){put(rm,e);dirty.add(rm.id);n++;}
     // 2. Öffnungen aus den Planlinien
     if(Umriss.ready()){
       let L=[];try{L=await Umriss.doors(rm.points,()=>rooms.filter(r=>r.id!==id).map(r=>r.points));}catch(e){console.warn('Türen nicht lesbar',e);}
-      rm=get();if(!rm)return;const weg=gone();
+      rm=get();if(!rm)return;const weg=gone(),ohneA=handA(rm);
       for(const o of L){
         if(frei(rm,o.p)||has(rm,o.p)||(!byHand&&weg.some(p=>same(p,o.p))))continue;
+        const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        if(o.aus){ // Fenster oder Außentür
+          if(ohneA)continue;const A=o.aus,tor=o.b>2.3&&/garage/i.test(rm.name),max=Math.max(.3,(rm.height||9)-(A.br||0)),t={id,p:o.p,d:o.d,art:A.art};
+          if(A.br!==null)t.br=A.br;if(A.h===null){t.ann=1;nAnn++;}
+          put(rm,{name:tor?'Tor':A.art,b:o.b,h:+Math.min(max,A.h===null?AUS[A.art]:A.h).toFixed(3),n:1,vob:true,tuer:t});dirty.add(rm.id);nA++;continue;
+        }
+        if(schon)continue;
         if(o.b>2.1){wide++;continue;}
-        const e={name:'Tür',b:o.b,h:Math.min(H,rm.height||H),n:1,vob:true,tuer:{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),p:o.p,d:o.d,art:'Tür'}};
-        const da=rooms.flatMap(r=>r===rm?[]:own(r)).find(x=>same(x.tuer.p,o.p)&&rooms.filter(r=>own(r).some(y=>y.tuer.id===x.tuer.id)).length<2);
+        const e={name:'Tür',b:o.b,h:Math.min(H,rm.height||H),n:1,vob:true,tuer:{id,p:o.p,d:o.d,art:'Tür'}};
+        const da=rooms.flatMap(r=>r===rm?[]:own(r)).find(x=>!aus(x)&&same(x.tuer.p,o.p)&&rooms.filter(r=>own(r).some(y=>y.tuer.id===x.tuer.id)).length<2);
         if(da){put(rm,da);dirty.add(rm.id);n++;continue;} // der Nachbar war schneller
         put(rm,e);dirty.add(rm.id);n++;
         const nb=rooms.find(r=>r!==rm&&!has(r,o.p)&&!hand(r)&&touches(r,e.tuer));if(nb){put(nb,e);dirty.add(nb.id);}
       }
     }
-    const msg=(n?(n===1?'1 Tür':n+' Türen')+' eingetragen, Höhe 2,01 m angenommen. ':'')+(wide?(wide===1?'Eine breite Öffnung':wide+' breite Öffnungen')+' über 2,10 m bitte selbst prüfen. ':'');
+    const msg=(n?(n===1?'1 Tür':n+' Türen')+' eingetragen, Höhe 2,01 m angenommen. ':'')+(nA?(nA===1?'1 Öffnung':nA+' Öffnungen')+' nach außen eingetragen'+(nAnn?', bei '+nAnn+' fehlt die Höhe im Plan':'')+'. ':'')+(wide?(wide===1?'Eine breite Öffnung':wide+' breite Öffnungen')+' über 2,10 m bitte selbst prüfen. ':'');
     if(msg&&tool==='auto'&&!autoRes)autoMsg='„'+rm.name+'“: '+msg+'Nächsten Raum antippen.';
-    else if(byHand)alert(msg||'An diesem Raum ist keine Tür zu einem Nachbarraum zu finden.');
+    else if(byHand)alert(msg||'An diesem Raum sind keine weiteren Türen oder Fenster zu finden.');
     updStatus();updSidebar();draw();
     for(const r of rooms.filter(r=>dirty.has(r.id)))await saveRoom(r);
   }
@@ -4063,8 +4117,19 @@ const Tueren=(()=>{
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot?'rgba(176,116,10,.75)':'rgba(28,43,58,.45)';ctx.stroke();
     }));
   }
-  const can=rm=>Umriss.ready()&&!!scaleGrundriss&&!own(rm).length&&!hand(rm);
-  return{find,changed,remove,draw:drawAll,can,dist};
+  const can=rm=>Umriss.ready()&&!!scaleGrundriss&&((!own(rm).some(e=>!aus(e))&&!hand(rm))||(!own(rm).some(aus)&&!handA(rm)));
+  // Höhen, die im Plan nicht lesbar waren: einmal je Art bestätigen, gilt für alle im Geschoss
+  const offen=art=>rooms.flatMap(r=>own(r).filter(e=>e.tuer.ann&&e.tuer.art===art).map(e=>({r,e})));
+  function card(){
+    const L=Object.keys(AUS).map(a=>[a,offen(a)]).filter(x=>x[1].length);if(!L.length)return'';
+    return`<div class="rc"><div class="rn"><span>Höhe bitte prüfen</span></div><div class="rs">Diese Höhen stehen nicht lesbar im Plan. measup rechnet vorläufig mit diesen Werten:</div>${L.map(([a,x],i)=>`<div class="dz"><span>${x.length} × ${a}</span><input id="t-h${i}" inputmode="decimal" autocomplete="off" value="${String(x[0].e.h).replace('.',',')}" aria-label="Höhe ${a} in Metern"><span>m</span></div><div class="add-row"><button onclick="Tueren.hoehe('${a}',document.getElementById('t-h${i}').value)">Für alle übernehmen</button></div>`).join('')}</div>`;
+  }
+  async function hoehe(art,v){
+    const h=parseFloat(String(v).replace(',','.'));if(!(h>=.2&&h<=6)){alert('Bitte eine Höhe in Metern eingeben, zum Beispiel 1,26.');return;}
+    const D=new Set();for(const {r,e} of offen(art)){e.h=Math.min(h,r.height||h);delete e.tuer.ann;laib(r,e);D.add(r);}
+    updSidebar();updStatus();draw();for(const r of D)await saveRoom(r);
+  }
+  return{find,changed,remove,draw:drawAll,can,dist,card,hoehe,aus};
 })();
 
 // ── AUTOMATISCH ERKENNEN ───────────────────────────────────
@@ -4340,9 +4405,9 @@ const Auto=(()=>{
     if(!dach&&a.h){f.default_height=a.h;window.currentDefaultHeight=a.h;}
     Sync.floor(f.id,{dach_config:cfg,default_height:f.default_height});
     if(!here())return;await saveFloorState();selRoom=null;updStatus();updSidebar();draw();
-    if(Umriss.ready())for(const [i,r] of R.entries()){if(!here())return;busy='Türen werden gesucht: Raum '+(i+1)+' von '+R.length;render();await Tueren.find(r.id);}
-    if(!here())return;busy='';const T=new Set(rooms.flatMap(r=>(r.abzuege||[]).filter(e=>e.tuer).map(e=>e.tuer.id)));
-    done={id:f.id,r:R.length,t:T.size};updStatus();updSidebar();draw();$('sb-scroll').scrollTop=0;
+    if(Umriss.ready())for(const [i,r] of R.entries()){if(!here())return;busy='Türen und Fenster werden gesucht: Raum '+(i+1)+' von '+R.length;render();await Tueren.find(r.id);}
+    if(!here())return;busy='';const E=rooms.flatMap(r=>(r.abzuege||[]).filter(e=>e.tuer)),T=new Set(E.filter(e=>!Tueren.aus(e)).map(e=>e.tuer.id));
+    done={id:f.id,r:R.length,t:T.size,a:E.filter(Tueren.aus).length};updStatus();updSidebar();draw();$('sb-scroll').scrollTop=0;
   }
   async function drop(ask=true){
     if(!cur()||(ask&&!confirm('Alle Vorschläge verwerfen? Plan und Maßstab bleiben, die Räume zeichnest du dann selbst.')))return;
@@ -4374,7 +4439,7 @@ const Auto=(()=>{
     b.style.display='';
     if(busy){b.innerHTML=`<div class="rn"><span>${esc(busy)}</span></div><div class="rs">Einen Moment, bitte.</div>`;return;}
     if(!a){const n=next();b.innerHTML=`<div class="rn"><span>${done.r===1?'Ein Raum':done.r+' Räume'} übernommen</span></div>
-      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
+      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${done.a?' Dazu '+(done.a===1?'eine Öffnung':done.a+' Öffnungen')+' nach außen (Fenster und Außentüren) samt Laibung.':''}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
       <div class="add-row"><button class="go" onclick="${n?`openFloor('${n.id}')`:'Auto.back()'}">${n?'Weiter: '+esc(n.name):'Zur Übersicht'}</button></div>`;return;}
     if(!a.rooms){b.innerHTML=`<div class="rn"><span>Zuerst den Maßstab bestätigen</span></div><div class="rs">Danach schlägt measup alle Räume vor.</div>`;return;}
     const R=own(),W=rooms.map((r,i)=>[r,i]).filter(([r])=>r.vor&&r.warn),nn=R.filter(r=>/^Raum \d+$/.test(r.name)).length,dach=currentFloor.dach_config.aktiv,l=refLengthGrundrissM;
