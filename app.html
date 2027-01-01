@@ -839,6 +839,7 @@ const MAG=140,MAGZ=4,MAGOFF=85;
 const SNAP_PT=11,SNAP_CLOSE=20,SNAP_LINE=10,PT_HIT=16,EDGE_HIT=10;
 const LP_MS=480,MOVE_THR=7;
 
+const html=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // Eingaben nur so in innerHTML
 let img=null,imgX=0,imgY=0,imgW=0,imgH=0;
 let zoom=1,panX=0,panY=0;
 let tool='select';
@@ -1006,9 +1007,9 @@ function renderProjects(){
     const updated=p.updated_at&&p.updated_at!==p.created_at?new Date(p.updated_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
     return `<div class="project-card" onclick="openProject('${p.id}')">
       <div class="project-card-badge">Projekt</div>
-      <div class="project-card-name">${p.name}</div>
-      ${p.client?`<div class="project-card-client">Auftraggeber: ${p.client}</div>`:''}
-      ${p.author?`<div class="project-card-client">Von: ${p.author}</div>`:''}
+      <div class="project-card-name">${html(p.name)}</div>
+      ${p.client?`<div class="project-card-client">Auftraggeber: ${html(p.client)}</div>`:''}
+      ${p.author?`<div class="project-card-client">Von: ${html(p.author)}</div>`:''}
       <div class="project-card-dates">${created?'Erstellt: '+created+'<br>':''}${updated?'Geändert: '+updated:''}</div>
     </div>`;}).join('');
   list.innerHTML=cards||'<div id="project-empty" class="empty-state">Noch keine Projekte.<br>Tippe auf „+ Neues Projekt".</div>';
@@ -1050,7 +1051,7 @@ function renderFloors(){
   list.innerHTML=floors.map((f,i)=>`
     <div class="floor-card" onclick="openFloor('${f.id}')">
       <div>
-        <div class="floor-card-name">${f.name}</div>
+        <div class="floor-card-name">${html(f.name)}</div>
         <div class="floor-card-meta">${isFassade(f)?'Fassade · '+(n=>n===1?'1 Seite':n+' Seiten')(Skizze.count(f)):isSkizze(f)?'Freie Skizze · '+(n=>n===1?'1 Raum':n+' Räume')(Skizze.count(f)):Auto.info(f)?`<b style="color:var(--gold);font-weight:600">${Auto.info(f)}</b>`:f.scale_px_per_m?'Mit Grundriss · Maßstab gesetzt':'Mit Grundriss · Maßstab fehlt'}${f.dach_config&&f.dach_config.aktiv?(f.dach_config.kniestockH&&f.dach_config.firstH?` · Dach: Kniestock ${f.dach_config.kniestockH} m / First ${f.dach_config.firstH} m`:' · Dachschrägen'):''}</div>
       </div>
       <div class="floor-card-right">
@@ -1272,9 +1273,9 @@ function openOverlay(mode,art='plan'){
   } else if(mode==='project-edit'){
     title.textContent='Projekt bearbeiten';
     body.innerHTML=`
-      <label>Projektname</label><input id="ov-name" value="${currentProject.name}">
-      <label>Auftraggeber (optional)</label><input id="ov-client" value="${currentProject.client||''}">
-      <label>Erstellt von (optional)</label><input id="ov-author" value="${currentProject.author||''}">`;
+      <label>Projektname</label><input id="ov-name" value="${html(currentProject.name)}">
+      <label>Auftraggeber (optional)</label><input id="ov-client" value="${html(currentProject.client)}">
+      <label>Erstellt von (optional)</label><input id="ov-author" value="${html(currentProject.author)}">`;
     ok.textContent='Speichern';
   } else if(mode==='floor'){
     const frei=art!=='plan',basis=art==='fassade'?'Fassade':'Freie Skizze';let vor=basis,k=2;
@@ -1484,24 +1485,42 @@ document.addEventListener('DOMContentLoaded',()=>mkDrag('md-export','mw-export')
 if(document.readyState!=='loading')mkDrag('md-export','mw-export');
 
 function resize(){
-  const r=wrap.getBoundingClientRect();
-  cv.width=r.width;cv.height=r.height;
-  if(currentFloor && (currentFloor.plan_data || currentFloor.schnitt_plan_data) && r.width && r.height){
+  const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return; // Ansicht ist gerade nicht zu sehen
+  const f=currentFloor,alt={w:cv.width,h:cv.height};cv.width=r.width;cv.height=r.height;
+  if(!f){draw();return;}
+  if((img||schnittImg)&&(img||!f.plan_data)&&(schnittImg||!f.schnitt_plan_data)){umsetzen(r,alt);return;}
+  if(f.plan_data||f.schnitt_plan_data){
     restoreSavedPlans().then(()=>{
+      if(f!==currentFloor)return;
       applyPersistedGeometry();
       // Re-denormalize room points after resize so they stay on the plan
-      rooms=rooms.map(rm=>({
-        ...rm,
-        points:denormalizePtsForView((rm.pointsNorm||rm.points||[]),'grundriss')
-      }));
+      rooms.forEach(rm=>{rm.points=denormalizePtsForView((rm.pointsNorm||rm.points||[]),'grundriss');});
       // Fix 2: keep scale alias in sync
       scale=viewMode==='schnitt'?scaleSchnitt:scaleGrundriss;
       refPts=viewMode==='schnitt'?[...refPtsSchnitt]:[...refPtsGrundriss];
       updSidebar();draw();
     });
-  } else {
-    draw();
+  } else draw();
+}
+// Gerät gedreht oder Fenster geändert: Der Plan bekommt einen neuen Rahmen, und alles in Bildschirmkoordinaten zieht
+// im selben Schritt mit, auch Angefangenes (Umriss, Maßstab, Schnitt). Ausschnitt und Zoom bleiben.
+function umsetzen(r,alt){
+  const neu=(b,rot)=>{const odd=rot%180!==0,w=odd?b.height:b.width,h=odd?b.width:b.height,k=Math.min((r.width-40)/w,(r.height-40)/h);return{w:w*k,h:h*k,x:(r.width-w*k)/2,y:(r.height-h*k)/2};};
+  const zug=(a,b)=>p=>p&&typeof p.x==='number'?{...p,x:b.x+(p.x-a.x)/a.w*b.w,y:b.y+(p.y-a.y)/a.h*b.h}:p;
+  const g0=getFrameForView('grundriss'),s0=getFrameForView('schnitt'),g=img&&g0.w?neu(img,imgRotationGrundriss||0):null,t=schnittImg&&s0.w?neu(schnittImg,imgRotationSchnitt||0):null,S=viewMode==='schnitt';
+  const G=g?zug(g0,g):p=>p,T=t?zug(s0,t):p=>p,V=S?T:G;
+  const mitte=V({x:(alt.w/2-panX)/zoom,y:(alt.h/2-panY)/zoom});
+  if(g){
+    imgX=g.x;imgY=g.y;imgW=g.w;imgH=g.h;refPtsGrundriss=refPtsGrundriss.map(G);if(scaleGrundriss)scaleGrundriss*=g.w/g0.w;
+    rooms.forEach(rm=>{rm.points=(rm.points||[]).map(G);});
+    curPts=curPts.map(G);if(pendingPts)pendingPts=pendingPts.map(G);ptUndo.forEach(u=>{if(u.ri<0)u.pts=u.pts.map(G);});
+    if(autoRes)autoRes.forEach(a=>{a.pts=a.pts.map(G);});
   }
+  if(t){schnittX=t.x;schnittY=t.y;schnittW=t.w;schnittH=t.h;refPtsSchnitt=refPtsSchnitt.map(T);schnittPts=schnittPts.map(T);if(scaleSchnitt)scaleSchnitt*=t.w/s0.w;}
+  refPts=refPts.map(V);scale=S?scaleSchnitt:scaleGrundriss;
+  mouseW=null;snapInfo=null;hideMag();
+  if(zoom===1&&!panX&&!panY);else{panX=r.width/2-mitte.x*zoom;panY=r.height/2-mitte.y*zoom;}
+  updSidebar();draw();
 }
 window.addEventListener('resize',resize);
 window.__measup_BUILD='v41';
@@ -1642,41 +1661,6 @@ function calcInnenecken(pts,offen){
   return count>=n-count?count-cz:n-count-oz;
 }
 
-// Acryl Wand/Wand mit Dachschrägen-Logik:
-// Ecken an Traufwänden → Kniestockhöhe, alle anderen → volle Raumhöhe
-function calcAcrylWandWand(pts, raumH, traufKanten, knieH, offen){
-  if(!pts||pts.length<3)return 0;
-  const n=pts.length;
-  const traufSet=new Set(traufKanten||[]);
-  // Signed area via shoelace → positive = CCW in screen coords (Y down)
-  let signedArea=0;
-  for(let i=0;i<n;i++){
-    const a=pts[i],b=pts[(i+1)%n];
-    signedArea+=(b.x-a.x)*(b.y+a.y);
-  }
-  // isCCW in screen coords (Y-down) when signedArea < 0
-  const isCCW=signedArea<0;
-  let total=0;
-  for(let i=0;i<n;i++){
-    const prev=(i-1+n)%n;
-    const next=(i+1)%n;
-    const a=pts[prev],b=pts[i],c=pts[next];
-    // cross product of vectors BA and BC
-    const cross=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
-    // Interior (concave/reflex) corner: cross sign matches winding
-    const isInterior=isCCW?(cross>0):(cross<0);
-    if(!isInterior)continue;
-    // Which edges touch this corner
-    const edgeIn=prev;  // edge prev→i
-    const edgeOut=i;    // edge i→next
-    if(offen&&(offen.includes(edgeIn)||offen.includes(edgeOut)))continue;
-    const touchesTrauf=traufSet.has(edgeIn)||traufSet.has(edgeOut);
-    const h=touchesTrauf?Math.min(raumH,...[edgeIn,edgeOut].filter(e=>traufSet.has(e)).map(knieH)):raumH;
-    total+=h;
-  }
-  return total;
-}
-
 function getSchnittGeometry(pts,scaleValue,fallbackDc=null){
   if(!pts||pts.length<5||!scaleValue)return null;
   const n=pts.length;
@@ -1781,6 +1765,8 @@ function getSchnittGeometry(pts,scaleValue,fallbackDc=null){
 // Wände und Decke unter Dachschrägen, alles in Metern. T: Traufwände {i: Kante, k: Kniestock, t: Steigung}.
 // An jeder Stelle gilt die niedrigste Schräge, höchstens die Deckenhöhe H. So stimmt es auch, wenn die Wand
 // gegenüber noch unter der Schräge steht. Eine Schräge gilt nur vor ihrem markierten Wandstück (Gauben bleiben frei).
+// Für Acryl dazu in Metern: kante = Oberkante je Wand (an der Schräge in wahrer Länge), ecke = Höhe je Innenecke (sonst 0),
+// knick = Fugen zwischen Schräge und Decke sowie zwischen zwei Schrägen
 function dachFlaechen(P,H,T){
   const n=P.length,sg=P.reduce((s,p,i)=>{const q=P[(i+1)%n];return s+p.x*q.y-q.x*p.y;},0)<0?-1:1;
   const clip=(p,f)=>{const o=[];p.forEach((a,i)=>{const b=p[(i+1)%p.length],x=f(a),y=f(b);if(x>=0)o.push(a);if((x>=0)!==(y>=0)){const t=x/(x-y);o.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}});return o;};
@@ -1791,16 +1777,39 @@ function dachFlaechen(P,H,T){
     const v=P[(s.i-1+n)%n],w=P[(s.i+2)%n],u0=f(v)>-u(v)*.5?Math.min(0,u(v)):0,u1=f(w)>(u(w)-l)*.5?Math.max(l,u(w)):l;
     return{...s,u,f,u0,u1,h:p=>s.k+f(p)*s.t};
   }).filter(Boolean);
-  const wand=P.map((a,i)=>{
+  const oben=P.map((a,i)=>{
     const b=P[(i+1)%n],l=Math.hypot(b.x-a.x,b.y-a.y),at=t=>({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)}),ts=[0,1];
     // Giebelwände stehen auf der Grenze der Schräge: ein paar Zentimeter Zeichenungenauigkeit zulassen
     const A=S.map(s=>({s,e:Math.abs(s.u(b)-s.u(a))<Math.abs(s.f(b)-s.f(a))?.05:1e-6}));
     const root=g=>{const x=g(a),y=g(b);if((x<0)!==(y<0))ts.push(x/(x-y));};
     A.forEach(({s,e},j)=>{root(p=>s.u(p)-s.u0+e);root(p=>s.u(p)-s.u1-e);root(p=>s.f(p)+1e-6);root(p=>s.h(p)-H);A.slice(j+1).forEach(o=>root(p=>s.h(p)-o.s.h(p)));});
-    ts.sort((x,y)=>x-y);let F=0; // zwischen den Knickstellen verläuft die Oberkante gerade, die Mitte genügt
+    ts.sort((x,y)=>x-y);let F=0,K=0,h0=null,h1=H; // zwischen den Knickstellen verläuft die Oberkante gerade, die Mitte genügt
     for(let k=1;k<ts.length;k++){const m=at((ts[k]+ts[k-1])/2);
-      F+=(ts[k]-ts[k-1])*l*Math.min(H,...A.filter(({s,e})=>s.u(m)>=s.u0-e&&s.u(m)<=s.u1+e&&s.f(m)>=-1e-6).map(({s})=>s.h(m)));}
-    return F;
+      const d=(ts[k]-ts[k-1])*l;if(d<1e-9)continue;
+      const t=A.filter(({s,e})=>s.u(m)>=s.u0-e&&s.u(m)<=s.u1+e&&s.f(m)>=-1e-6&&s.h(m)<H).map(x=>x.s).sort((x,y)=>x.h(m)-y.h(m))[0],von=t?t.h(at(ts[k-1])):H,bis=t?t.h(at(ts[k])):H;
+      F+=d*(t?t.h(m):H);K+=Math.hypot(d,bis-von);if(h0===null)h0=von;h1=bis;}
+    return{F,K,h0:h0===null?H:h0,h1};
+  });
+  const wand=oben.map(o=>o.F),kante=oben.map(o=>o.K),ecke=P.map((b,i)=>{ // gerade weiterlaufende Wände sind keine Ecke
+    const a=P[(i-1+n)%n],c=P[(i+1)%n],ax=b.x-a.x,ay=b.y-a.y,cx=c.x-b.x,cy=c.y-b.y,sin=(ax*cy-ay*cx)*sg/(Math.hypot(ax,ay)*Math.hypot(cx,cy)||1);
+    return sin>.17?Math.max(0,Math.min(oben[(i-1+n)%n].h1,oben[i].h0)):0;
+  });
+  // Fuge entlang der Geraden g=0; da: gilt sie an dieser Stelle, z: Höhe dort
+  const fuge=(g,da,z)=>{
+    const o={x:0,y:0},c=g(o),gx=g({x:1,y:0})-c,gy=g({x:0,y:1})-c,m=Math.hypot(gx,gy);if(m<1e-6)return 0;
+    const at=t=>({x:-c*gx/m/m-gy/m*t,y:-c*gy/m/m+gx/m*t}),ts=[],null0=q=>{const x=q(at(0)),y=q(at(1));if(Math.abs(y-x)>1e-9)ts.push(x/(x-y));};
+    P.forEach((a,i)=>{const b=P[(i+1)%n],x=g(a),y=g(b);if((x>=0)!==(y>=0)){const t=x/(x-y),q={x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)};ts.push((-q.x*gy+q.y*gx)/m);}});
+    S.forEach(s=>{null0(s.f);null0(p=>s.u(p)-s.u0);null0(p=>s.u(p)-s.u1);null0(p=>s.h(p)-H);S.forEach(w=>{if(w!==s)null0(p=>s.h(p)-w.h(p));});});
+    ts.sort((x,y)=>x-y);let L=0;
+    for(let k=1;k<ts.length;k++){const d=ts[k]-ts[k-1];if(d<1e-4)continue;const q=at((ts[k]+ts[k-1])/2);
+      // genau über einer Wand ist es deren Oberkante
+      if(ptInPoly(q.x,q.y,P)&&P.every((a,i)=>projSeg(q.x,q.y,a,P[(i+1)%n]).d>.01)&&da(q))L+=Math.hypot(d,z(at(ts[k]))-z(at(ts[k-1])));}
+    return L;
+  };
+  const gilt=(s,p)=>s.f(p)>=-1e-6&&s.u(p)>=s.u0-1e-6&&s.u(p)<=s.u1+1e-6;let knick=0;
+  S.forEach((s,i)=>{
+    knick+=fuge(p=>s.h(p)-H,p=>gilt(s,p)&&!S.some((o,k)=>o!==s&&gilt(o,p)&&(o.h(p)<H-1e-6||k<i&&o.h(p)<H+1e-6)),()=>H);
+    S.slice(i+1).forEach(o=>knick+=fuge(p=>s.h(p)-o.h(p),p=>gilt(s,p)&&gilt(o,p)&&s.h(p)<H-1e-6&&!S.some(w=>w!==s&&w!==o&&gilt(w,p)&&w.h(p)<s.h(p)-1e-6),p=>s.h(p)));
   });
   let schraege=0,grund=0;
   S.forEach((s,x)=>{
@@ -1810,7 +1819,7 @@ function dachFlaechen(P,H,T){
         return[clip(p,z=>o.u0-o.u(z)),clip(p,z=>o.u(z)-o.u1),clip(m,z=>-o.f(z)),clip(clip(m,z=>o.f(z)),z=>o.h(z)-s.h(z)-(y<x?1e-9:0))];}).filter(p=>p.length>2);});
     const A=q.reduce((z,p)=>z+polyArea(p),0);grund+=A;schraege+=A*Math.sqrt(1+s.t*s.t);
   });
-  return{wand,schraege,grund};
+  return{wand,schraege,grund,kante,ecke,knick};
 }
 
 function roomStats(rm){
@@ -1825,16 +1834,9 @@ function roomStats(rm){
   // laufende Meter
   const tuerBreite=(rm.abzuege||[]).filter(e=>e.typ==='Tür'||e.tuer||/tür|durchgang/i.test(e.name||'')).reduce((s,e)=>s+e.b*e.n,0);
   const sockel=per!==null?Math.max(0,per-tuerBreite):null;
-  const acrylWD=per; // Wand-Decke = Umfang
+  let acrylWD=per; // Wand-Decke = Umfang
   const innenecken=rm.points.length>=3?calcInnenecken(rm.points,rm.offen):0;
-  // Acryl Wand/Wand: bei Dachgeschoss korrekte Höhe pro Ecke
-  const _dc=currentFloor?.dach_config;
-  const _isDachRm=!!(rm.traufKanten&&rm.traufKanten.length>0&&_dc?.aktiv);
-  const acrylWW=rm.points.length>=3
-    ?(_isDachRm
-      ?calcAcrylWandWand(rm.points,rm.height,rm.traufKanten,e=>traufHoehe(rm,_dc,e),rm.offen)
-      :innenecken*rm.height)
-    :0;
+  let acrylWW=innenecken*rm.height; // im Dachgeschoss unten aus der Geometrie
   // ── Dachschräge: vollständige Berechnung ──────────────────
   let dachStats=null;
   const dc=currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.aktiv?currentFloor.dach_config:null;
@@ -1912,7 +1914,10 @@ function roomStats(rm){
 
     // ── 4. Flächenberechnungen ──
     const F=dachFlaechen(pts.map(p=>({x:p.x/scale,y:p.y/scale})),raumH,[...traufSet].filter(i=>i>=0&&i<n).map(i=>({i,k:traufHoehe(rm,dc,i),t:Math.tan(neigRadForEdge(i))})));
-    (rm.offen||[]).forEach(i=>{if(i<n)F.wand[i]=0;});
+    const auf=i=>(rm.offen||[]).includes(i);
+    (rm.offen||[]).forEach(i=>{if(i<n)F.wand[i]=F.kante[i]=0;});
+    acrylWD=F.kante.reduce((s,l)=>s+l,0)+F.knick;
+    acrylWW=F.ecke.reduce((s,h,i)=>s+(auf(i)||auf((i-1+n)%n)?0:h),0);
     const wandArt=t=>F.wand.reduce((s,w,i)=>s+(edgeTypes[i]===t?w:0),0);
     const kniestockWand=wandArt('trauf');  // senkrechte Wand an der Traufe
     const giebelFlaeche=wandArt('giebel'); // Wände, die an eine Traufwand stoßen
@@ -2325,17 +2330,17 @@ function updSidebar(){
 
   const roomHtml = rooms.map((rm,i)=>{
     const sel=selRoom===i;
-    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><button class="entry-ed" onclick="openEntry(${i},'${art==='abzuege'?'abzug':'zusatz'}',${ei});event.stopPropagation()" aria-label="${e.name||'Eintrag'} ändern">${e.n>1?e.n+' × ':''}${e.name||(art==='abzuege'?'Abzug':'Zusatzfläche')} ${mz(e.b).replace('.',',')} ×&nbsp;${mz(e.h).replace('.',',')}&nbsp;m</button><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei});event.stopPropagation()">Entfernen</button></div>`;
+    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><button class="entry-ed" onclick="openEntry(${i},'${art==='abzuege'?'abzug':'zusatz'}',${ei});event.stopPropagation()" aria-label="${html(e.name||'Eintrag')} ändern">${e.n>1?e.n+' × ':''}${html(e.name||(art==='abzuege'?'Abzug':'Zusatzfläche'))} ${mz(e.b).replace('.',',')} ×&nbsp;${mz(e.h).replace('.',',')}&nbsp;m</button><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei});event.stopPropagation()">Entfernen</button></div>`;
     const abzHtml=(rm.abzuege||[]).map((e,ei)=>eintrag(e,ei,'abzuege',calcAbzug(e)?'− '+q(calcAbzug(e)):'durchgerechnet')).join('');
     const zusHtml=(rm.zusaetze||[]).map((e,ei)=>eintrag(e,ei,'zusaetze','+ '+q(calcZusatz(e)))).join('');
     const{a,wG,abzSum,zusSum,wN,sockel,acrylWD,acrylWW,dachStats:d}=roomStats(rm),cs=getCeilingStatsForRoom(rm);
     const werte=a===null?'':`<table class="st-t">${row('Boden',q(a))}`
       +(cs.hasDach?row('Decke flach',q(cs.deckeFlach))+row('Dachschräge',q(cs.schraege))+row('Decke gesamt',q(cs.deckeGesamt)):row('Decke',q(a)))
       +row('Wand brutto',q(wG))+(abzSum>0?row('Abzüge','− '+q(abzSum)):'')+(zusSum>0?row('Zusatzflächen','+ '+q(zusSum)):'')+row('Wand netto',q(wN),'sum')
-      +head('Laufende Meter')+row('Sockelleisten',lm(sockel))+row('Acryl Wand/Decke',lm(acrylWD))+row('Acryl Wand/Wand',lm(acrylWW))
+      +head('Laufende Meter')+row('Sockelleisten',lm(sockel))+row(d&&d.schraegeFlaeche>.005?'Acryl Decke und Schräge':'Acryl Wand/Decke',lm(acrylWD))+row('Acryl Wand/Wand',lm(acrylWW))
       +(d?head('Wände im Dachgeschoss')+row('Kniestockwand',q(d.kniestockWand))+row('Giebelwände',q(d.giebelFlaeche))+row('Volle Wände',q(d.normalWand))+row('Wand voll brutto',q(d.wandVollBrutto))+row('Abzug durch Schräge',q(d.wandAbzugDurchSchraege))+row('Wand Dach brutto',q(d.wandDachBrutto)):'')+'</table>';
     return`<div class="rc tap${sel?' sel':''}" data-room="${i}" onclick="selR(${i})">
-      <div class="rn"><span>${rm.name}</span><span class="rv">${a===null?'':q(wN)}</span></div>
+      <div class="rn"><span>${html(rm.name)}</span><span class="rv">${a===null?'':q(wN)}</span></div>
       <div class="rs">${a===null?'Maßstab fehlt':sel?'Höhe '+raumHoeheLabel(rm,d).replace(/(\d)\.(\d)/g,'$1,$2'):'Wand netto · Boden '+q(a)}</div>
       ${rm.vor&&rm.warn?`<div class="rs warn-c">Bitte prüfen: ${rm.warn}</div>`:''}
       ${sel&&scaleGrundriss&&rm.offen&&rm.offen.length?`<div class="rs">Offene Seite ohne Wand: ${lm(offenLm(rm,scaleGrundriss))}</div>`:''}
@@ -2711,7 +2716,7 @@ const Bericht=(()=>{
     gruppe('Deckenflächen',['decke','schraege'],o.decke,'m²',L=>{const s=teil(L,'schraege');return s>.005?'flach '+q(teil(L,'decke'))+'  ·  Dachschrägen '+q(s):'';});
     gruppe('Wandflächen netto',['wand'],o.wandNetto===false&&o.wandBrutto===false?false:true,'m²',()=>{const g=summe(inn,r=>r.wG),d=summe(inn,r=>r.delta);return o.wandBrutto===false||Math.abs(d)<.005?'':'brutto '+q(g)+'  ·  Abzüge/Zusätze '+(d>0?'+':'-')+q(Math.abs(d));});
     gruppe('Bodenflächen',['boden'],o.grundflaeche,'m²',()=>'');gruppe('Sockelleisten',['sockel'],o.sockel,'m',()=>'');
-    gruppe('Acryl',['acryl'],o.acryl,'m',()=>'Wand/Decke '+lm(summe(inn,r=>r.wd))+'  ·  Wand/Wand '+lm(summe(inn,r=>r.ww)));
+    gruppe('Acryl',['acryl'],o.acryl,'m',()=>(alleR.some(x=>x.roh.s&&x.roh.s.schraege>.005)?'Decke und Schräge ':'Wand/Decke ')+lm(summe(inn,r=>r.wd))+'  ·  Wand/Wand '+lm(summe(inn,r=>r.ww)));
     gruppe('Fassadenflächen netto',['fas'],true,'m²',()=>'');gruppe('Fassadensockel netto',['fassockel'],true,'m²',()=>'');
     const offenR=alleR.filter(x=>!(x.roh.s||x.roh.f)).length;y+=2;
     if(offenR){if(y+6>UNTEN)seite();font(9,ROT);text((offenR===1?'Eine Position':offenR+' Positionen')+' ohne vollständige Maße, in den Summen nicht enthalten.',ML+2,y+3);y+=5;}
@@ -2743,7 +2748,7 @@ const Bericht=(()=>{
         if(b.fas)r.notes.forEach(t=>z(t));
         else{
           const D=[];if(o.raumhoehe!==false&&r.hoehe)D.push((/^(Kniestock|Decke|First)/.test(r.hoehe)?'':'Höhe ')+r.hoehe);
-          if(r.s){if(o.sockel!==false&&r.s.sockel!=null)D.push('Sockelleisten '+lm(r.s.sockel));if(o.acryl!==false&&r.s.wd!=null)D.push('Acryl Wand/Decke '+lm(r.s.wd),'Acryl Wand/Wand '+lm(r.s.ww||0));if(r.offen)D.push('offene Seite ohne Wand '+lm(r.offen));}
+          if(r.s){if(o.sockel!==false&&r.s.sockel!=null)D.push('Sockelleisten '+lm(r.s.sockel));if(o.acryl!==false&&r.s.wd!=null)D.push((r.s.schraege>.005||r.raus.has('schraege')?'Acryl Decke und Schräge ':'Acryl Wand/Decke ')+lm(r.s.wd),'Acryl Wand/Wand '+lm(r.s.ww||0));if(r.offen)D.push('offene Seite ohne Wand '+lm(r.offen));}
           if(D.length)z(D.join('  ·  '));
           if(r.s&&o.decke!==false&&r.raus.has('decke'))z('Decke nicht enthalten');if(r.s&&o.decke!==false&&r.raus.has('schraege'))z('Dachschräge nicht enthalten');
           if(r.s&&r.s.schraege>.005&&r.s.flach!=null&&o.decke!==false)z('Decke flach '+q(r.s.flach)+'  ·  Dachschräge '+q(r.s.schraege));
@@ -5201,7 +5206,7 @@ function renderKIRooms(){
     <div class="ki-room-card ${rm.accepted?'accepted':''}" id="ki-room-${i}">
       <div class="ki-room-header">
         <div>
-          <div class="ki-room-name">${rm.name}</div>
+          <div class="ki-room-name">${html(rm.name)}</div>
           <div class="ki-room-pts">${rm.points.length} Punkte · Konfidenz: ${rm.confidence}</div>
         </div>
         <div class="ki-room-actions">
