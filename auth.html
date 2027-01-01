@@ -5,36 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Anmelden – measup</title>
 <style>
+/* Look wie index.html und app.html (A3), Werte dort mitändern */
 :root{
-  --ink:#1c2b3a;--ink-lt:#2f4459;--gold:#b0740a;--gold-lt:#c78c22;--gold-bg:#fdf3de;
-  --bg:#f1f2f3;--bg2:#fff;--bg3:#e8ebed;--txt:#1c2b3a;--txt2:#4b5866;--txt3:#66727d;
-  --border:#d9dcdf;--border2:#b9bfc5;--red:#a8321f;--green:#1a7a3a;
-  --radius:8px;--radius-lg:12px;--shadow:0 2px 10px rgba(28,43,58,.10);
+  --ak:#0071e3;--ak-lt:#0062c4;--gras:#d3e6bd;--txt:#1d1d1f;--txt2:#4f4f55;--bg3:#eeeef1;
+  --border2:#b9b9c0;--red:#b3261a;--rund:26px;--feld:14px;--radius-lg:30px;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.10);
 }
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
-a{color:inherit}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-size:22px;letter-spacing:-.5px;color:var(--txt)}
-.brand b{font-weight:700}.brand i{font-style:normal;font-weight:300;color:var(--gold)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
 [hidden]{display:none!important}
-body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px}
-.brand{font-size:26px;margin-bottom:24px}
-.card{width:100%;max-width:420px;background:var(--bg2);border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:28px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:24px}
-.tabs button{min-height:46px;border:0;background:var(--bg2);color:var(--txt2);font:inherit;cursor:pointer}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
-h1{font-size:22px;margin-bottom:8px}.sub{color:var(--txt2);margin-bottom:20px}
-label{display:block;font-size:15px;color:var(--txt2);margin-bottom:6px}
-input{width:100%;min-height:48px;padding:0 14px;margin-bottom:16px;border:1px solid var(--border2);border-radius:var(--radius);background:#fff;color:var(--txt);font:inherit}
-.btn{width:100%;min-height:48px;border:1px solid var(--ink);border-radius:var(--radius);background:var(--ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}.btn:hover{background:var(--ink-lt)}.btn:disabled{opacity:.55;cursor:default}
-.btn.alt{background:var(--bg2);border-color:var(--border);color:var(--txt);font-weight:400;margin-top:10px}.btn.alt:hover{border-color:var(--border2)}
-.link{display:block;margin:12px auto 0;min-height:44px;padding:0 12px;border:0;background:none;color:var(--txt2);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-#msg{padding:12px 14px;border-radius:var(--radius);margin-bottom:18px;background:var(--bg);color:var(--txt)}#msg.error{background:#fbeae7;color:var(--red)}#msg.success{background:#e6f3ea;color:#14602e}
-.foot{margin-top:24px;display:flex;gap:20px;font-size:15px;color:var(--txt2)}.foot a{text-decoration:none;padding:8px 0}.foot a:hover{color:var(--txt)}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--gras);color:var(--txt);color-scheme:light;font:17px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+a{color:inherit}button{font:inherit;color:inherit;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--ak);outline-offset:3px}
+header{width:100%;max-width:1180px;margin:0 auto;padding:12px 24px 0}
+header div{display:flex;align-items:center;justify-content:space-between;height:60px;border-radius:30px;background:#fff;padding:0 10px 0 24px;box-shadow:var(--shadow)}
+header a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;font-size:16px;font-weight:500;text-decoration:none}header a:not(.brand):hover{background:#f2f2f5}
+header .brand{font-size:22px;font-weight:700;letter-spacing:-.03em;padding:0;border-radius:8px}
+.mitte{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:32px 24px;display:flex;align-items:center;justify-content:center}
+.card{width:100%;max-width:440px;background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:28px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg3);border-radius:var(--rund);padding:4px;margin-bottom:26px}
+.tabs button{min-height:44px;border-radius:22px;background:none;font-size:16px;font-weight:500}.tabs button[aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}
+h1{font-size:28px;line-height:1.12;letter-spacing:-.025em;text-wrap:balance;margin-bottom:8px}.sub{color:var(--txt2);margin-bottom:22px}
+label{display:block;font-size:15px;font-weight:500;margin-bottom:6px}
+input{display:block;width:100%;height:52px;padding:0 16px;margin-bottom:18px;border:1px solid var(--border2);border-radius:var(--feld);background:#fff;color:var(--txt);font:inherit}
+input:focus{outline:3px solid var(--ak);outline-offset:-1px;border-color:transparent}
+.btn{display:block;width:100%;min-height:52px;margin-top:6px;padding:0 18px;border-radius:var(--rund);background:var(--ak);color:#fff;font-weight:600}.btn:hover{background:var(--ak-lt)}.btn:disabled{opacity:.6;cursor:default}
+.btn.alt{margin-top:10px;background:var(--bg3);color:var(--txt);font-weight:500}.btn.alt:hover{background:#e4e4e8}
+.link{display:block;margin:10px auto 0;min-height:44px;padding:0 14px;border-radius:22px;background:none;color:var(--ak-lt);font-size:16px;font-weight:500}.link:hover{text-decoration:underline;text-underline-offset:3px}
+#msg{padding:13px 16px;border-radius:var(--feld);margin-bottom:20px;font-size:16px;line-height:1.4;background:var(--bg3)}#msg.error{background:#fdecea;color:var(--red)}#msg.success{background:#e6f3e4;color:#17592c}
+.foot{display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;padding:0 24px 20px;font-size:16px;color:#33402a}.foot a{text-decoration:none;padding:10px 0}.foot a:hover{color:var(--txt);text-decoration:underline;text-underline-offset:3px}
+@media(min-width:900px){.mitte{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:48px}.mitte::before{content:"";height:min(620px,72vh);background:url(/haus.webp) center/contain no-repeat}}
+@media(max-width:640px){header{padding:12px 16px 0}.mitte{padding:20px 16px}.card{padding:20px}}
 </style>
 </head>
 <body>
-<a href="/" class="brand"><svg width="38" height="38" viewBox="0 0 60 60" fill="none" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#b8842a"/><path d="M13 46 L13 22 L30 38 L47 22 L47 46" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 38 L30 14 M25 19 L30 14 L35 19" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>meas</b><i>up</i></span></a>
+<header><div><a href="/" class="brand">measup</a><a href="/howto.html">Hilfe</a></div></header>
+<div class="mitte">
 <main class="card">
   <div class="tabs" id="tabs"><button type="button" id="t-login" onclick="show('login')">Anmelden</button><button type="button" id="t-reg" onclick="show('reg')">Konto anlegen</button></div>
   <div id="msg" role="status" hidden></div>
@@ -63,6 +68,7 @@ input{width:100%;min-height:48px;padding:0 14px;margin-bottom:16px;border:1px so
     <button class="btn">Passwort speichern</button>
   </form>
 </main>
+</div>
 <div class="foot"><a href="/">Startseite</a><a href="/impressum.html">Impressum</a><a href="/datenschutz.html">Datenschutz</a></div>
 <script>
 const SUPABASE_URL='https://dfobvtluyxikloyphfwf.supabase.co';
