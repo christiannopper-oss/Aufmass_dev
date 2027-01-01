@@ -6,83 +6,96 @@
 <title>measup</title>
 <style>
 :root{
-  --ink:#1c2b3a;--ink-lt:#2f4459;
-  --gold:#b0740a;--gold-lt:#c78c22;--gold-bg:#fdf3de;--gold-bg2:#f9e7c3;
-  --bg:#f1f2f3;--bg2:#ffffff;--bg3:#e8ebed;
-  --txt:#1c2b3a;--txt2:#4b5866;--txt3:#66727d;
-  --border:#d9dcdf;--border2:#c3c9ce;
-  --red:#a8321f;--green:#1a7a3a;--blue:#1f6aaa;--orange:#a8570a;
-  --radius:8px;--radius-lg:12px;
-  --shadow:0 2px 10px rgba(28,43,58,.10);--shadow-lg:0 10px 36px rgba(28,43,58,.24);
+  /* Farben: --ak = Bedienung und Auswahl, --gold = bitte prüfen, --gras = Grund um den Plan */
+  --ak:#0071e3;--ak-lt:#0062c4;--ak-bg:#e8f2fe;
+  --ink:#1d1d1f;
+  --gold:#96600a;--gold-lt:#c78c22;--gold-bg:#fdf3de;--gold-bg2:#f3dfb4;
+  --gras:#d3e6bd;--gras-lt:#eff6e7;
+  --bg:#f5f5f7;--bg2:#ffffff;--bg3:#eeeef1;
+  --txt:#1d1d1f;--txt2:#55555c;--txt3:#6b6b72;
+  --border:#e3e3e7;--border2:#b9b9c0;
+  --red:#c02a1c;--green:#1a7a3a;
+  /* Formen: --rund = Knöpfe, --feld = Eingaben, --radius = Karten, --radius-lg = schwebende Flächen und Dialoge */
+  --rund:26px;--feld:14px;--radius:20px;--radius-lg:28px;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 26px rgba(0,0,0,.12);--shadow-lg:0 2px 6px rgba(0,0,0,.06),0 18px 50px rgba(0,0,0,.24);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);height:100dvh;overflow:hidden;display:flex;flex-direction:column;font-size:14px;padding-bottom:env(safe-area-inset-bottom,0px)}
 
 /* ── Project Screen ── */
-#project-screen{display:flex;flex-direction:column;height:100dvh;background:var(--bg)}
-#project-header{padding:16px 24px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-shadow:var(--shadow)}
-#project-header .brand{font-size:22px;color:var(--txt);letter-spacing:0;display:flex;align-items:center;gap:10px}
-#project-header .brand small{font-weight:400;color:var(--txt3);font-size:13px;margin-left:8px;letter-spacing:.3px}
-.btn-new{padding:0 20px;background:var(--ink);border:none;border-radius:var(--radius);color:#fff;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;min-height:44px}
-.btn-new:hover{background:var(--ink-lt)}
-#project-list{flex:1;overflow-y:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;align-content:start}
-.project-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;cursor:pointer;transition:box-shadow .15s,border-color .15s,transform .1s;display:flex;flex-direction:column;gap:6px}
-.project-card:hover{border-color:var(--gold-lt);box-shadow:var(--shadow);transform:translateY(-1px)}
-.project-card-name{font-weight:700;font-size:15px;color:var(--txt)}
-.project-card-client{font-size:13px;color:var(--txt2)}
-.project-card-dates{font-size:11px;color:var(--txt3);margin-top:4px;font-family:system-ui,-apple-system,sans-serif;line-height:1.8}
-.project-card-badge{display:inline-flex;align-items:center;font-size:10px;color:var(--gold);background:var(--gold-bg);border:1px solid rgba(184,145,74,.2);border-radius:20px;padding:2px 8px;align-self:flex-start;margin-top:2px}
-.empty-state{text-align:center;padding:60px 20px;color:var(--txt3);font-size:13px;line-height:2.4;grid-column:1/-1}
+#project-screen{display:flex;flex-direction:column;height:100dvh;background:#fff}
+#project-header{padding:14px 36px 0;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#project-header .brand{font-size:22px;font-weight:700;letter-spacing:-.03em}
+#project-kopf{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 36px 18px;flex-shrink:0}#project-kopf h1{flex:1 1 200px;font-size:44px;line-height:1.1;letter-spacing:-.028em}
+.such{display:flex;align-items:center;gap:8px;flex:0 1 280px;height:48px;padding:0 16px;border-radius:var(--rund);background:var(--bg3);color:var(--txt2)}.such input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--txt);font:inherit;font-size:16px;outline:none}.such:focus-within{outline:3px solid var(--ak);outline-offset:2px}
+.btn-new{padding:0 24px;background:var(--ak);border:none;border-radius:var(--rund);color:#fff;font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;min-height:48px}
+.btn-new:hover{background:var(--ak-lt)}
+#project-list{flex:1;overflow-y:auto;padding:4px 36px 36px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:30px 26px;align-content:start}
+.project-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;position:relative;width:100%;border:0;background:none;padding:0;font:inherit;color:var(--txt);text-align:left;cursor:pointer}.project-card:focus-visible{outline-offset:5px;border-radius:var(--radius-lg)}
+.pb{display:flex;align-items:center;justify-content:center;height:230px;border-radius:var(--radius-lg);background:var(--gras);overflow:hidden}.pb canvas{width:100%;height:100%}.pb svg{width:76px;height:76px;fill:none;stroke:#5c8a3d;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.project-card:hover .pb,.floor-card:hover .pb{background:#c8deaf}
+.project-card-name{font-weight:600;font-size:20px;letter-spacing:-.01em;line-height:1.25;margin-top:12px;overflow-wrap:anywhere}
+.project-card-client,.project-card-dates{font-size:16px;line-height:1.45;color:var(--txt2)}
+.empty-state{text-align:center;padding:60px 20px;color:var(--txt2);font-size:17px;line-height:1.6;grid-column:1/-1}
 
 /* ── Floor Screen ── */
-#floor-screen{display:none;flex-direction:column;height:100%;height:100dvh;min-height:0;position:relative}
-#floor-header{overflow-x:auto;scrollbar-width:none;padding:8px 20px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0}
-#floor-header>*{flex-shrink:0}#floor-header .floor-project-name{flex:1 0 auto;max-width:60vw}
-.back-btn{padding:0 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);min-height:44px;white-space:nowrap;flex-shrink:0}
-.back-btn:hover{background:var(--bg)}
-.floor-project-name{font-weight:600;font-size:17px;color:var(--txt);flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#floor-list{flex:1;overflow-y:auto;padding:20px;min-height:0;padding-bottom:80px}
-.start-row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:20px 20px 0;flex-shrink:0}
-.start-tile{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;min-height:76px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);color:var(--txt);font-family:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.chips button{min-height:44px;padding:0 13px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;cursor:pointer}.chips button:hover{border-color:var(--gold-lt)}
+#floor-screen{display:none;flex-direction:column;height:100dvh;min-height:0;position:relative;background:#fff;overflow-y:auto}
+#floor-header{padding:16px 36px 6px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.floor-project-name{font-weight:600;font-size:20px;color:var(--txt);flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#floor-project-name{font-size:32px;font-weight:700;letter-spacing:-.025em;margin-left:6px}
+#floor-list{flex:1 0 auto;padding:26px 36px 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:30px 26px;align-content:start}
+.back-btn{padding:0 18px;border:0;border-radius:var(--rund);background:var(--bg3);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);min-height:44px;white-space:nowrap;flex-shrink:0}.back-btn:hover{background:var(--border)}
+.back-btn.zur{width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.ic{width:24px;height:24px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.start-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:14px 36px 0;flex-shrink:0}
+.start-tile{display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-align:left;padding:18px;min-height:76px;background:var(--gras-lt);border:0;border-radius:var(--radius);color:var(--txt);font-family:inherit;cursor:pointer}.start-tile:hover{background:#e3efd6}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.chips button{min-height:44px;padding:0 15px;border:0;border-radius:var(--rund);background:var(--bg3);color:var(--txt);font:inherit;font-size:15px;cursor:pointer}.chips button:hover{background:var(--border)}
 #auto-screen{position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}
 #auto-body{flex:1;overflow:auto;padding:16px 20px 28px;-webkit-overflow-scrolling:touch}
-#auto-foot{padding:12px 20px;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}#auto-foot .btn-new{flex:1}#auto-foot .btn-new:disabled{background:var(--border);color:var(--txt2);cursor:default}
-#auto-screen .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}.au-card .exp-check-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}.au-card .exp-check-row input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ink)}
+#auto-foot{padding:12px 20px;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}#auto-foot .btn-new{flex:1}#auto-foot .btn-new:disabled{background:var(--bg3);color:var(--txt2);cursor:default}
+#auto-screen .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}.au-card .exp-check-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}.au-card .exp-check-row input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ak)}
 #mw-room.dock{left:10px!important;right:10px!important;top:auto!important;bottom:10px!important;width:auto!important;max-width:none;transform:none!important}#mw-room.dock .modal{max-width:640px;margin:0 auto;width:auto}#mw-room.dock #m-h-row{display:none!important}#mw-room.dock .mbody>label{display:none}@media(max-width:820px){#mw-room.dock{position:fixed}#mw-room.dock .chips button{padding:0 10px}}
 .au-hint{max-width:70ch;font-size:16px;line-height:1.45;color:var(--txt2);margin-bottom:14px}
 .au-load{max-width:460px;margin:14vh auto 0;text-align:center;color:var(--txt)}.au-load b{font-size:18px;font-weight:600}.au-load p{margin:10px 0 20px;font-size:16px;line-height:1.45;color:var(--txt2)}
-.au-bar{height:6px;margin-top:18px;border-radius:3px;background:var(--border);overflow:hidden}.au-bar i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.au-bar{height:6px;margin-top:18px;border-radius:3px;background:var(--border);overflow:hidden}.au-bar i{display:block;height:100%;background:var(--ak);transition:width .3s}
 .au-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
 .au-card{background:var(--bg2);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}.au-card.weg .au-pic{opacity:.45}.au-card.big{grid-column:1/-1}
 .au-pic{display:flex;align-items:center;justify-content:center;width:100%;height:210px;padding:0;margin-bottom:10px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;cursor:zoom-in}.au-card.big .au-pic{height:72vh;cursor:zoom-out}
 .au-pic canvas{max-width:100%;max-height:100%;display:block}
 .au-card>label:not(.exp-check-row){display:block;font-size:14px;color:var(--txt2);margin-bottom:4px}
-.au-card select,.au-card>input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg2);color:var(--txt);font:inherit;font-size:16px;margin-bottom:8px}.au-card select.miss{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
-.au-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.au-row .edit-btn{min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;cursor:pointer}
-#auto-card{box-shadow:0 0 0 2px var(--ink)}#auto-card .rs{margin-top:6px}#auto-card .add-row{margin-top:12px}#auto-card .dz{margin-top:12px}#auto-card .dz.miss input{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.au-card select,.au-card>input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--feld);background:var(--bg2);color:var(--txt);font:inherit;font-size:16px;margin-bottom:8px}.au-card select.miss{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.au-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#auto-card .rs{margin-top:6px}#auto-card .add-row{margin-top:12px}#auto-card .dz{margin-top:12px}#auto-card .dz.miss input{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .au-warn{margin-top:12px;padding:10px 12px 4px;background:var(--gold-bg);border-radius:var(--radius)}.au-warn>b{font-size:14px;font-weight:600;color:var(--gold)}.au-warn button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 0;border:0;border-top:1px solid var(--gold-bg2);background:none;color:var(--txt);font:inherit;font-size:15px;text-align:left;cursor:pointer}.au-warn>b+button{border-top:0}.au-warn button b{font-weight:600}.au-warn span{color:var(--txt2);font-size:14px;text-align:right}
-.start-tile:hover{border-color:var(--gold-lt);box-shadow:var(--shadow)}
-.start-tile:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.start-tile svg{width:34px;height:34px;flex-shrink:0;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.start-tile:focus-visible{outline:3px solid var(--ak);outline-offset:2px}
+.start-tile svg{width:34px;height:34px;flex-shrink:0;fill:none;stroke:#4d7a30;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .start-tile b{display:block;font-size:17px;font-weight:600}
 .start-tile span span{display:block;font-size:14px;line-height:1.4;color:var(--txt2);margin-top:2px}
-@media(max-width:700px){.start-row{grid-template-columns:1fr;gap:8px;padding:14px 20px 0}.start-tile{min-height:60px;padding:9px 14px}}
-.floor-card{background:var(--bg2);border:1px solid transparent;border-radius:var(--radius);padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.floor-card:hover{border-color:var(--gold-lt);box-shadow:var(--shadow)}
-.floor-card-name{font-weight:600;font-size:17px;color:var(--txt)}
-.floor-card-meta{font-size:15px;color:var(--txt2);margin-top:4px}
-.floor-card-right{display:flex;align-items:center;gap:8px}
-.floor-del{font:inherit;font-size:16px;color:var(--red);padding:0 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);cursor:pointer;min-height:44px}
+@media(max-width:900px){.start-row{grid-template-columns:repeat(2,1fr);gap:10px}}
+@media(max-width:700px){#project-header,#project-kopf,.start-row,#floor-header,#floor-list,#project-list{padding-left:18px!important;padding-right:18px!important}#project-kopf h1{flex-basis:100%;font-size:36px}.such{flex:1 1 130px}#floor-header{flex-wrap:wrap}#floor-project-name{font-size:25px;flex:1 1 calc(100% - 64px)}.start-tile{padding:14px}.start-tile span span{font-size:15px}}
+.floor-card{position:relative;cursor:pointer}.floor-card:focus-visible{outline:3px solid var(--ak);outline-offset:5px;border-radius:var(--radius-lg)}
+.floor-card>div:nth-child(2){padding-right:80px}.floor-card-name{font-weight:600;font-size:20px;letter-spacing:-.01em;line-height:1.25;margin-top:12px;overflow-wrap:anywhere}
+.floor-card-meta{font-size:16px;line-height:1.45;color:var(--txt2)}
+.floor-card-right{position:absolute;right:0;top:236px}
+.floor-del{font:inherit;font-size:15px;color:var(--red);padding:0 10px;border:0;border-radius:var(--rund);background:none;cursor:pointer;min-height:44px}
 .floor-del:hover{background:var(--bg)}
-#floor-bottom{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;background:var(--bg2)}
+#floor-bottom{position:sticky;bottom:0;z-index:5;display:flex;justify-content:center;gap:10px;padding:14px 36px calc(18px + env(safe-area-inset-bottom,0px));flex-shrink:0;background:linear-gradient(rgba(255,255,255,0),#fff 34%)}#floor-bottom button{flex:0 1 320px!important;min-height:52px;font-size:17px;box-shadow:var(--shadow)}#floor-bottom .tbtn{background:#fff}
 
-/* ── App Screen ── */
-#app-screen{display:none;flex-direction:column;height:100dvh;background:var(--bg)}
-#toolbar{background:var(--bg2);flex-shrink:0;position:sticky;top:0;z-index:10;-webkit-transform:translateZ(0);transform:translateZ(0)}
+/* ── App Screen: Der Plan füllt den Bildschirm, alles andere schwebt darüber. Was davon verdeckt ist, steht in platz() ── */
+#app-screen{--karte:368px;--rand:20px;display:none;position:relative;height:100dvh;overflow:hidden;background:var(--gras)}
 .tb-row{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-bottom:1px solid var(--border)}.tb-row::-webkit-scrollbar{display:none}
 .tb-row>*{flex-shrink:0}
-.tb-sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+#tb-nav{position:absolute;z-index:120;left:var(--rand);top:calc(var(--rand) + env(safe-area-inset-top,0px));max-width:calc(100% - var(--karte) - 3*var(--rand));display:flex;align-items:center;gap:10px;pointer-events:none}#tb-nav>*{pointer-events:auto}
+#tb-nav .back-btn,#current-floor-label,#tb-nav .tb-seg{background:#fff;box-shadow:var(--shadow);height:52px;border-radius:26px}#tb-nav .back-btn{width:52px}
+#current-floor-label{flex:0 1 auto;min-width:80px;padding:0 20px;margin:0;line-height:52px;font-size:17px}
+#tb-nav .tb-seg{padding:4px;gap:2px}#tb-nav .tb-seg .tbtn{background:none;padding:0 16px;margin:0;border-radius:22px}#tb-nav .tb-seg .tbtn.active{background:var(--ak);font-weight:600}
+#tb-unten{position:absolute;z-index:120;left:var(--rand);right:calc(var(--karte) + 2*var(--rand));bottom:calc(var(--rand) + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}#tb-unten>*{pointer-events:auto;max-width:100%}
+#statusbar{padding:9px 18px;border-radius:22px;background:#fff;box-shadow:var(--shadow);font-size:16px;line-height:1.35;color:var(--txt);text-align:center;pointer-events:none!important}
+#statusbar:has(#st-m:empty),#st-s,#st-r,#st-z{display:none}
+#tb-tools{display:flex;align-items:center;gap:2px;padding:6px;border-radius:36px;background:#fff;box-shadow:var(--shadow);overflow-x:auto;scrollbar-width:none}#tb-tools::-webkit-scrollbar{display:none}#tb-tools>*{flex-shrink:0}#tb-tools .tb-group{gap:2px}
+.tl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:84px;height:60px;padding:0 10px;border:0;border-radius:30px;background:none;color:var(--txt);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.tl:hover{background:var(--bg)}.tl.active,.tl[aria-expanded=true]{background:var(--ak-bg);color:var(--ak-lt);font-weight:600}.tl.tb-locked{opacity:.4;pointer-events:none}
+#tb-tools .tbtn{min-height:48px;margin:0 3px}.kz{display:none}
+#tb-mehr{position:absolute;z-index:130;right:calc(var(--karte) + 2*var(--rand));bottom:calc(var(--rand) + 84px + env(safe-area-inset-bottom,0px));min-width:230px;padding:8px;border-radius:var(--radius-lg);background:#fff;box-shadow:var(--shadow-lg);display:flex;flex-direction:column}#tb-mehr[hidden]{display:none}
+#tb-mehr .tbtn{justify-content:flex-start;gap:12px;background:none;border-radius:var(--radius);min-height:48px;color:var(--txt)}#tb-mehr .tbtn:hover{background:var(--bg)}#tb-mehr .tbtn.danger{color:var(--red)}
 .floor-label{font-size:16px;color:var(--txt);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;margin-right:8px}
 .brand-sm{font-size:18px;color:var(--txt);white-space:nowrap;display:flex;align-items:center;gap:8px}
 .tb-group{display:flex;align-items:center;gap:8px}
@@ -92,146 +105,158 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 .tb-seg .tbtn:first-child{border-radius:var(--radius) 0 0 var(--radius);margin-left:0}
 .tb-seg .tbtn:last-child{border-radius:0 var(--radius) var(--radius) 0}
 
-.tbtn{padding:0 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);white-space:nowrap;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
-.tbtn:hover:not(.active):not(.primary):not(:disabled){background:var(--bg)}
-.tbtn.active,.tbtn.primary,.tbtn.export,.tbtn.confirm{background:var(--ink);border-color:var(--ink);color:#fff}
+.tbtn{padding:0 18px;border:0;border-radius:var(--rund);background:var(--bg3);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);white-space:nowrap;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.tbtn:hover:not(.active):not(.primary):not(:disabled){background:var(--border)}
+.tbtn.active,.tbtn.primary,.tbtn.export,.tbtn.confirm{background:var(--ak);border-color:var(--ak);color:#fff}
 .tbtn.primary,.tbtn.export,.tbtn.confirm{font-weight:600}
-.tbtn.confirm:hover:not(:disabled),.tbtn.export:hover:not(:disabled){background:var(--ink-lt)}
-.tb-group .tbtn.active{background:var(--gold-bg);border-color:var(--gold);color:var(--gold);font-weight:600}
+.tbtn.confirm:hover:not(:disabled),.tbtn.export:hover:not(:disabled){background:var(--ak-lt)}
 .tbtn.danger{color:var(--red)}
 .tbtn:disabled,.tbtn.tb-locked{opacity:.4;cursor:default;pointer-events:none}
 .spacer{flex:1 0 0}
-#btn-draw-active{padding:0 14px;background:var(--gold-bg);border-radius:var(--radius);font-size:16px;color:var(--gold);font-weight:600;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+#btn-draw-active{padding:0 16px;font-size:16px;font-weight:600;white-space:nowrap;min-height:48px;display:flex;align-items:center}
 
-#statusbar{padding:9px 16px;background:var(--gold-bg);border-bottom:1px solid var(--border);font-size:14px;color:var(--txt2);display:flex;gap:6px 18px;align-items:baseline;flex-shrink:0;flex-wrap:wrap}
-#st-m{flex:1 1 280px;font-size:16px;color:var(--txt)}
 .ok{color:var(--green)}.warn-c{color:var(--red)}
-#main{display:flex;flex:1;overflow:hidden;min-height:0}
-#cwrap{flex:1;position:relative;overflow:hidden;background:#e4e8eb;min-width:0}
+#main{position:absolute;inset:0}
+#cwrap{position:absolute;inset:0;overflow:hidden}
+#cv{width:100%;height:100%}
 canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none}
 button{-webkit-tap-highlight-color:transparent;}
-button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+button:focus-visible{outline:3px solid var(--ak);outline-offset:2px;}
 button:focus:not(:focus-visible){outline:none;}
-#magnifier{position:absolute;width:140px;height:140px;border-radius:50%;border:2.5px solid var(--ink);box-shadow:0 4px 24px rgba(28,43,58,.45);pointer-events:none;display:none;z-index:50}
+#magnifier{position:absolute;width:140px;height:140px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 24px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:50}
 #mag-cv{border-radius:50%;display:block}
 #mag-cross{position:absolute;inset:0;pointer-events:none}
-#mag-cross::before{content:'';position:absolute;width:1px;height:100%;left:calc(50% - .5px);top:0;background:rgba(200,169,110,.7)}
-#mag-cross::after{content:'';position:absolute;height:1px;width:100%;top:calc(50% - .5px);left:0;background:rgba(200,169,110,.7)}
-#m3{position:absolute;inset:0;display:none;background:#eceff1;z-index:110}
-#summe{position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}#summe .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
+#mag-cross::before{content:'';position:absolute;width:1px;height:100%;left:calc(50% - .5px);top:0;background:rgba(0,113,227,.7)}
+#mag-cross::after{content:'';position:absolute;height:1px;width:100%;top:calc(50% - .5px);left:0;background:rgba(0,113,227,.7)}
+#m3{position:absolute;inset:76px calc(var(--karte) + var(--rand)) 140px 0;display:none;background:var(--gras);z-index:110}
+#su-foot .btn-new{max-width:420px;margin-left:auto!important;margin-right:auto!important}#summe{position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}#summe .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
 #su-body{flex:1;overflow-y:auto;padding:16px 20px 28px;-webkit-overflow-scrolling:touch}#su-body>*{max-width:760px;margin-left:auto;margin-right:auto}#su-body .au-hint .tbtn{margin-left:6px}
 #su-foot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}#su-foot .btn-new{flex:1}
 .su-seg{display:flex;gap:8px;margin-bottom:14px}#su-body section{background:var(--bg2);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
 .su-z{display:flex;align-items:center;gap:12px;padding-left:14px;min-height:48px}.su-z+.su-z{border-top:1px solid var(--border)}.su-2{padding-left:34px}.su-3{padding-left:54px}
-.su-z input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ink);cursor:pointer}
+.su-z input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ak);cursor:pointer}
 .su-z>button,.su-z>div{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 14px 6px 0;border:0;background:none;font:inherit;font-size:16px;color:var(--txt);text-align:left}.su-z>button{cursor:pointer}.su-z>div{padding-right:38px}
 .su-z span{flex:1;min-width:0;overflow-wrap:anywhere}.su-z b{font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}.su-1 span,.su-1 b{font-weight:600}.su-z svg{width:12px;height:12px;flex-shrink:0;fill:none;stroke:var(--txt2);stroke-width:1.6}.su-z [aria-expanded=true] svg{transform:rotate(180deg)}
 .su-z.raus span,.su-z.raus b{color:var(--txt2);text-decoration:line-through}
 #haus{position:fixed;inset:0;z-index:20;background:var(--bg2);flex-direction:column}#haus .tb-row{flex-shrink:0;scrollbar-width:none}#haus .tb-row>*{flex-shrink:0}#hs-title{flex:1 1 60px!important;min-width:60px;max-width:none}
 #hs-farb{border-bottom:1px solid var(--border);background:#fff;flex-shrink:0;padding:4px 0}#hs-farb p{padding:10px 16px;font-size:15px;color:var(--txt2)}.hs-zeile{display:flex;align-items:center;gap:12px;padding-left:16px}.hs-zeile>span{flex:0 0 auto;min-width:64px;max-width:30%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.hs-toene{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 16px 6px 4px;scrollbar-width:none;min-width:0}.hs-toene>*{flex-shrink:0}.hs-ton{width:44px;height:44px;border-radius:var(--radius);border:1px solid rgba(28,43,58,.25);cursor:pointer;padding:0}.hs-ton.on{outline:3px solid var(--ink);outline-offset:1px}.hs-eigen{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.hs-eigen input{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}.hs-eigen:focus-within,.hs-ton:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-#hs-lab span.on{background:var(--ink);color:#fff;text-shadow:none;padding:4px 10px;border-radius:8px}
-#hs-bild{flex:1;position:relative;min-height:0;background:#eceff1}#hs-gl{width:100%;height:100%;cursor:grab}#hs-gl:active{cursor:grabbing}#hs-gl:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+.hs-toene{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 16px 6px 4px;scrollbar-width:none;min-width:0}.hs-toene>*{flex-shrink:0}.hs-ton{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.25);cursor:pointer;padding:0}.hs-ton.on{outline:3px solid var(--ak);outline-offset:1px}.hs-eigen{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.hs-eigen input{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}.hs-eigen:focus-within,.hs-ton:focus-visible{outline:3px solid var(--ak);outline-offset:2px}
+#hs-lab span.on{background:var(--ak);color:#fff;text-shadow:none;padding:4px 10px;border-radius:8px}
+#hs-bild{flex:1;position:relative;min-height:0;background:#eceff1}#hs-gl{width:100%;height:100%;cursor:grab}#hs-gl:active{cursor:grabbing}#hs-gl:focus-visible{outline:3px solid var(--ak);outline-offset:-3px}
 #hs-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#hs-lab span{position:absolute;transform:translate(-50%,-50%);font-size:14px;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}#hs-lab b{display:block;font-weight:600}
 #hs-cap{padding:8px 16px 0;font-size:14px;line-height:1.4;color:var(--txt2);min-height:28px;flex-shrink:0}#hs-stell{border-top:1px solid var(--border)}#hs-seg{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
 #m3-gl{width:100%;height:100%;cursor:grab}
 #m3-gl:active{cursor:grabbing}
-#m3-gl:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#m3-gl:focus-visible{outline:3px solid var(--ak);outline-offset:-3px}
 #m3-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #m3-lab span{position:absolute;transform:translate(-50%,-50%);font-size:14px;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
 #m3-lab b{display:block;font-weight:600}
-#m3-cap{position:absolute;left:12px;right:12px;bottom:10px;font-size:14px;color:var(--txt2);pointer-events:none;text-shadow:0 0 4px #fff,0 0 4px #fff}
+#m3-cap{position:absolute;left:24px;right:24px;top:10px;font-size:15px;color:var(--txt);pointer-events:none}
 #grp-3d{display:none}
-@media(max-width:600px){#tb-nav .back-btn{order:-3}#tb-nav .tb-seg{order:-2}#tb-nav #sep-views{display:none!important}} /* Ansichten auf dem Handy ohne Wischen erreichbar */
 .m3 #m3{display:block}
 .m3 #grp-3d{display:flex}
-.m3 #tb-tools>:not(#grp-3d),.m3 #btn-load,.m3 #btn-rotate,.m3 #btn-del-plan,.m3 #st-z{display:none!important}
-#cwrap .pt-b{position:absolute;z-index:90;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);font:inherit;font-size:15px;white-space:nowrap;box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation}
-#pt-del{color:var(--red)!important;font-weight:600!important}#pt-del:disabled{color:var(--ink)!important;font-weight:400!important;cursor:default}#pt-undo{top:12px;left:12px}
+.zeichnet #btn-ref,.zeichnet #btn-mehr,.zeichnet #btn-export,.zeichnet #btn-trauf{display:none!important}
+.m3 #cv,.m3 #tb-tools>:not(#grp-3d),.m3 #tb-mehr{display:none!important}
+#cwrap .pt-b{position:absolute;z-index:90;min-height:44px;padding:0 16px;border:0;border-radius:var(--rund);background:#fff;color:var(--ink);font:inherit;font-size:15px;white-space:nowrap;box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation}
+#pt-del{color:var(--red)!important;font-weight:600!important}#pt-del:disabled{color:var(--ink)!important;font-weight:400!important;cursor:default}#pt-undo{top:calc(var(--rand) + 4px + env(safe-area-inset-top,0px));right:calc(var(--karte) + 2*var(--rand));box-shadow:var(--shadow)}
 .m3 .pt-b{display:none!important}
-#page-nav{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:4px;display:flex;align-items:center;gap:4px;z-index:100;box-shadow:var(--shadow)}
+#page-nav{position:absolute;top:calc(84px + env(safe-area-inset-top,0px));left:calc((100% - var(--karte) - var(--rand))/2);transform:translateX(-50%);background:#fff;border-radius:var(--rund);padding:4px;display:flex;align-items:center;gap:4px;z-index:100;box-shadow:var(--shadow)}
 #page-nav button{background:none;border:0;color:var(--txt);cursor:pointer;font:inherit;font-size:22px;min-width:44px;min-height:44px}
 #page-info{font-size:15px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 
 /* ── Sidebar ── */
-#sidebar{width:360px;flex-shrink:0;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
-#sb-scroll{flex:1;overflow-y:auto;min-height:0;padding:16px;display:flex;flex-direction:column;gap:16px}
-#rlist{display:flex;flex-direction:column;gap:12px}
-.rc,#totals{padding:16px;border-radius:var(--radius);background:var(--bg2)}
-.rc.tap{cursor:pointer}
-.rc.sel{box-shadow:0 0 0 2px var(--gold)}
+#sidebar{position:absolute;z-index:115;right:var(--rand);top:calc(var(--rand) + env(safe-area-inset-top,0px));bottom:calc(var(--rand) + env(safe-area-inset-bottom,0px));width:var(--karte);display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:30px;box-shadow:var(--shadow)}
+#sidebar::before{content:"";display:none;width:38px;height:5px;margin:9px auto -4px;border-radius:3px;background:var(--border2);flex-shrink:0}
+#sb-scroll{flex:1;overflow-y:auto;min-height:0;padding:0 22px 22px;-webkit-overflow-scrolling:touch}
+#sb-scroll>.rc,#rlist>.rc{padding:20px 0;border-bottom:1px solid var(--border)}#sb-scroll>.rc:empty{display:none}#rlist>.rc:last-child{border-bottom:0}#totals{padding:20px 0 0}
 .rn{font-weight:600;font-size:17px;color:var(--txt);display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .rn .rv{font-variant-numeric:tabular-nums;white-space:nowrap}
 .rs{font-size:15px;color:var(--txt2);line-height:1.45;margin-top:4px}
 .st-t{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums;margin-top:8px}
-.st-t td{padding:6px 0;border-top:1px solid var(--border);color:var(--txt)}
+.st-t td{padding:9px 0;border-top:1px solid var(--border);color:var(--txt)}
 .st-t td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
 .st-t tr:first-child td{border-top:0}
 .st-t tr.sum td{font-weight:650}
 .st-t th{text-align:left;font-size:14px;font-weight:600;color:var(--txt2);padding:14px 0 4px}
 .st-t th+td,.st-t tr.h+tr td{border-top:0}
-.edit-btn,.add-row button{font:inherit;font-size:16px;color:var(--txt);border:1px solid var(--border);border-radius:var(--radius);padding:0 14px;background:var(--bg2);cursor:pointer;min-height:44px}
-.edit-btn:hover,.add-row button:hover{background:var(--bg)}
+.edit-btn,.add-row button{font:inherit;font-size:16px;color:var(--txt);border:0;border-radius:var(--rund);padding:0 16px;background:var(--bg3);cursor:pointer;min-height:44px}
+.edit-btn:hover,.add-row button:hover{background:var(--border)}
 .edit-btn.danger{color:var(--red)}
 .entry-list{margin-top:8px}
 .entry-item{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--txt2);border-top:1px solid var(--border);min-height:44px}
 .entry-ed{flex:1;font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;min-height:44px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:4px}
-.seg2{display:flex;gap:8px;margin-bottom:14px}.seg2 button{flex:1;min-height:44px;font:inherit;font-size:15px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);cursor:pointer}.seg2 button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg2{display:flex;gap:8px;margin-bottom:14px}.seg2 button{flex:1;min-height:44px;font:inherit;font-size:15px;border:0;border-radius:var(--rund);background:var(--bg3);color:var(--txt);cursor:pointer}.seg2 button.on{background:var(--ak);border-color:var(--ak);color:#fff}
 .entry-item .ev{color:var(--txt);white-space:nowrap;font-variant-numeric:tabular-nums}
-.entry-del{font:inherit;cursor:pointer;color:var(--red);background:none;border:0;min-height:44px;padding:0 0 0 8px}
+.entry-del{font:inherit;cursor:pointer;color:var(--red);background:none;border:0;min-width:44px;min-height:44px;padding:0;display:flex;align-items:center;justify-content:flex-end}.entry-del .ic{width:21px;height:21px}
 .add-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dz{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:var(--txt2)}
 .dz span:first-child{flex:1}
-.dz input{width:104px;height:44px;text-align:right;padding:0 12px;border:1px solid #b9bfc5;border-radius:var(--radius);font:inherit;font-size:16px;color:var(--txt);background:#fff}
-#kette{box-shadow:0 0 0 2px var(--gold)}
-#teilen{box-shadow:0 0 0 2px var(--ink)}#teilen .rs{margin-top:6px}#teilen button.an{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}#teilen button:disabled{opacity:.4;cursor:default}
-#kette-cv{width:100%;height:96px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;touch-action:manipulation}
-.add-row button.go{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.dz input{width:104px;height:44px;text-align:right;padding:0 12px;border:1px solid var(--border2);border-radius:var(--feld);font:inherit;font-size:16px;color:var(--txt);background:#fff}
+#teilen .rs{margin-top:6px}#teilen button.an{background:var(--ak-bg);box-shadow:inset 0 0 0 2px var(--ak);font-weight:600}#teilen button:disabled{opacity:.4;cursor:default}
+#kette-cv{width:100%;height:96px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--feld);cursor:pointer;touch-action:manipulation}
+.add-row button.go{background:var(--ak);color:#fff;font-weight:600;min-height:48px;padding:0 22px}.add-row button.go:hover{background:var(--ak-lt)}
 #kette .add-row{margin-top:8px}#kette .rs{margin-top:8px}
 @media(max-width:820px){#mw-entry{position:fixed;left:10px!important;right:10px;min-width:0;max-height:calc(100vh - 20px);overflow:auto}}
 @media(max-width:820px){#kette{padding:10px 12px 14px}#kette-cv{height:72px;margin-bottom:6px}#kette .add-row{gap:6px}#kette .add-row button{padding:0 10px}}
 #kette .alt{margin-top:12px!important;border-top:1px solid var(--border);padding-top:12px}
-.sb-empty{padding:16px;border-radius:var(--radius);background:var(--bg2);font-size:15px;color:var(--txt2);line-height:1.5}
-.sb-empty b{display:block;font-size:17px;color:var(--txt);margin-bottom:4px}
-#hint-header{padding:0 16px;min-height:44px;border:0;border-top:1px solid var(--border);font:inherit;font-size:16px;color:var(--txt);cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:var(--bg2);flex-shrink:0;width:100%}
+.sb-empty{padding:24px 0;font-size:16px;color:var(--txt2);line-height:1.5}
+.sb-empty b{display:block;font-size:22px;letter-spacing:-.02em;color:var(--txt);margin-bottom:6px}
+/* Raumliste und Raumkarte */
+.rl{margin:0 -10px}.sb-t{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;padding:22px 0 8px;overflow-wrap:anywhere}
+.rz{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:8px 10px;border:0;border-radius:16px;background:none;font:inherit;color:var(--txt);text-align:left;cursor:pointer}.rz:hover{background:var(--bg)}
+.rz i{width:44px;height:44px;border-radius:12px;flex-shrink:0;background-size:88px}.rz span{flex:1;min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}.rz small{display:block;font-size:15px;font-weight:400;color:var(--txt2)}.rz small.warn-c{color:var(--gold)}.rz b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.rk-bild{position:relative;margin:0 -22px;height:176px;background:var(--gras-lt)}.rk-bild canvas{width:100%;height:100%}
+.rk-zu{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 16px 0 8px;border:0;border-radius:var(--rund);background:#fff;box-shadow:var(--shadow);font:inherit;font-size:15px;color:var(--txt);cursor:pointer}.rk-bild .rk-zu{position:absolute;left:14px;top:14px}.rk-zu .ic{width:20px;height:20px}
+.rk-kopf{padding-top:18px}.rk-kopf h2{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;min-width:0;overflow-wrap:anywhere}.rk-kopf span{font-size:15px;color:var(--txt2)}
+.rk-gross{margin:10px 0 8px;font-size:15px;color:var(--txt2)}.rk-gross b{display:block;font-size:40px;letter-spacing:-.035em;line-height:1.1;color:var(--txt);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk{padding-top:0!important}.rk-oben{padding-top:16px}.rk-warn{margin-top:14px;padding:14px 16px;border-radius:var(--radius);background:var(--gold-bg);font-size:16px;line-height:1.4}.rk-warn b{display:block;color:var(--gold)}.rk-warn .tbtn{display:flex;margin-top:12px;background:#fff}
+.rliste{padding-top:0!important}.rl-h{display:flex;justify-content:space-between;font-size:15px;color:var(--txt2);padding-bottom:4px}.rk .add-row{margin:10px 0 18px}#sidebar details .rc{padding:0 0 18px}#totals .rk-gross{margin-top:0}
+.rk-t{font-size:20px;font-weight:600;margin:22px 0 2px}.rk-go{width:100%;min-height:52px;margin-top:16px;border:0;border-radius:var(--rund);background:var(--ak);color:#fff;font:inherit;font-size:17px;font-weight:600;cursor:pointer}.rk-go:hover{background:var(--ak-lt)}
+#sidebar details{border-top:1px solid var(--border)}#sidebar summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:16px;cursor:pointer;list-style:none}#sidebar summary::-webkit-details-marker{display:none}#sidebar summary::after{content:"";width:9px;height:9px;margin:-4px 4px 0;border-right:2px solid var(--txt2);border-bottom:2px solid var(--txt2);transform:rotate(45deg)}#sidebar details[open] summary::after{transform:rotate(-135deg);margin-top:4px}#sidebar summary:focus-visible{outline:3px solid var(--ak);outline-offset:-3px;border-radius:12px}
+#hint-header{padding:0 22px;min-height:48px;border:0;border-top:1px solid var(--border);font:inherit;font-size:16px;color:var(--txt);cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:none;flex-shrink:0;width:100%}
 #hint-arrow{width:9px;height:9px;border-right:2px solid var(--txt2);border-bottom:2px solid var(--txt2);transform:rotate(-135deg)}
-#hint{padding:0 16px 14px;font-size:15px;color:var(--txt2);line-height:1.5;flex-shrink:0;background:var(--bg2)}
+#hint{padding:0 22px 16px;overflow-y:auto;max-height:40%;font-size:15px;color:var(--txt2);line-height:1.5;flex-shrink:0;background:var(--bg2)}
 #hint p+p{margin-top:6px}
 
-#drop-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;gap:6px;padding:24px;text-align:center}
-#drop-hint svg{width:64px;height:64px;fill:none;stroke:var(--gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
-.dt{font-size:20px;color:var(--txt);font-weight:600}
-.dt+div{font-size:16px;color:var(--txt2);max-width:340px;line-height:1.45}
+#drop-hint{position:absolute;inset:80px calc(var(--karte) + 2*var(--rand)) 130px var(--rand);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;gap:6px;padding:24px;text-align:center}#drop-hint .btn-new{pointer-events:auto;margin-top:16px}
+#drop-hint svg{width:64px;height:64px;fill:none;stroke:#4d7a30;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
+.dt{font-size:28px;letter-spacing:-.02em;color:var(--txt);font-weight:700}
+.dt+div{font-size:17px;color:#3d4a33;max-width:340px;line-height:1.45}
 @media(max-width:820px){
-#main{flex-direction:column}
-#cwrap{flex:none;height:46dvh}
-#sidebar{width:auto;flex:1;min-height:0;border-left:0;border-top:1px solid var(--border)}
-#sb-scroll{padding:12px;gap:12px}
-#st-m{flex-basis:100%}
+#cwrap .mwrap{position:fixed}.modal{max-height:calc(100dvh - 24px);overflow-y:auto}
+#app-screen{--karte:0px;--rand:12px;--blatt:46dvh}
+#cwrap{inset:0 0 calc(var(--blatt) - 30px)}#m3{inset:0}
+#sidebar{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--blatt);border-radius:30px 30px 0 0}#sidebar::before{display:block}
+#tb-nav{max-width:none;right:var(--rand);flex-wrap:wrap;gap:8px}#tb-nav .back-btn,#current-floor-label,#tb-nav .tb-seg{height:48px}#tb-nav .back-btn{width:48px}#current-floor-label{line-height:48px;flex:1 1 0}#tb-nav .tb-seg{margin:0 auto}#tb-nav .tb-seg .tbtn{min-height:40px;padding:0 13px}
+#tb-unten{right:var(--rand);bottom:calc(var(--blatt) + 10px);gap:8px}#statusbar{font-size:15px;padding:7px 14px}#tb-mehr{right:var(--rand);bottom:calc(var(--blatt) + 84px)}
+#pt-undo{top:120px;right:var(--rand)}#page-nav{left:50%;top:120px}#drop-hint{inset:60px 12px 120px;padding:8px}#drop-hint svg{display:none}.dt{font-size:22px}
+.rk-bild{height:118px}#tb-nav .tb-seg .tbtn{font-size:15px}#m3{inset:60px 0 166px}#m3-cap{top:0}#sidebar{box-shadow:0 -6px 30px rgba(0,0,0,.14)}
 }
+@media(min-width:600px) and (max-width:820px){#tb-nav{flex-wrap:nowrap}#current-floor-label{flex:0 1 auto}#tb-nav .tb-seg{margin:0}}
+@media(max-width:600px){.lg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.kz{display:inline}#tb-tools button{position:relative}.tl{min-width:58px;padding:0 6px}#btn-draw-active{display:none!important}#tb-tools .tbtn{padding:0 13px;font-size:15px}#floor-bottom{padding-left:14px;padding-right:14px;gap:8px}#floor-bottom button{font-size:16px;padding:0 12px}#floor-bottom #btn-haus{flex:0 0 104px!important}#floor-bottom #btn-project-export{flex:1!important;white-space:nowrap}}
 
 /* ── Modals ── */
-.mwrap{position:absolute;z-index:200;user-select:none;min-width:300px}
+.mwrap{position:absolute;z-index:200;user-select:none;min-width:300px;width:min(440px,calc(100vw - 24px))}
 .modal{background:var(--bg2);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg)}
 .mdrag{padding:16px 20px 0;cursor:grab;display:flex;align-items:center;justify-content:space-between;touch-action:none}
 .mdrag:active{cursor:grabbing}
 .mtitle{font-size:18px;font-weight:600;color:var(--txt)}
 .mbody{padding:14px 20px 20px}
 .modal label,.overlay-modal label{display:block;font-size:15px;color:var(--txt2);margin-bottom:5px}
-.modal input,.modal select,.overlay-modal input{width:100%;height:46px;padding:0 12px;border:1px solid #b9bfc5;border-radius:var(--radius);font-family:inherit;font-size:16px;color:var(--txt);background:#fff;margin-bottom:14px}
-.modal input:focus,.modal select:focus,.overlay-modal input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.modal input,.modal select,.overlay-modal input{width:100%;height:48px;padding:0 14px;border:1px solid var(--border2);border-radius:var(--feld);font-family:inherit;font-size:16px;color:var(--txt);background:#fff;margin-bottom:14px}
+.modal input:focus,.modal select:focus,.overlay-modal input:focus{outline:3px solid var(--ak);outline-offset:1px}
 .row2{display:flex;gap:12px}.row2>div{flex:1}
 .mbtns{display:flex;gap:8px;margin-top:4px}
-.bcl{flex:1;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);min-height:46px}
-.bcl:hover{background:var(--bg)}
-.bok{flex:2;padding:0 12px;border:none;border-radius:var(--radius);background:var(--ink);cursor:pointer;font-family:inherit;font-size:16px;font-weight:600;color:#fff;min-height:46px}
+.bcl{flex:1;padding:0 12px;border:0;border-radius:var(--rund);background:var(--bg3);cursor:pointer;font-family:inherit;font-size:16px;color:var(--txt);min-height:48px}
+.bcl:hover{background:var(--border)}
+.bok{flex:2;padding:0 12px;border:none;border-radius:var(--rund);background:var(--ak);cursor:pointer;font-family:inherit;font-size:16px;font-weight:600;color:#fff;min-height:48px}
 .bok:disabled{opacity:.4;cursor:default}
-.bok:not(:disabled):hover{background:var(--ink-lt)}
-.modal .vob-row,.modal .exp-check-row,.overlay-modal label.exp-check-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;min-height:44px;font-size:15px;color:var(--txt)}
+.bok:not(:disabled):hover{background:var(--ak-lt)}
+.modal .vob-row,.modal .exp-check-row,.overlay-modal label.exp-check-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:0 14px;border:0;background:var(--bg);border-radius:var(--feld);cursor:pointer;min-height:44px;font-size:15px;color:var(--txt)}
 .modal .vob-row{margin-bottom:14px}
-.vob-row input[type=checkbox],.exp-check-row input[type=checkbox]{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--ink)}
+.vob-row input[type=checkbox],.exp-check-row input[type=checkbox]{width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--ak)}
 .vob-row span,.exp-check-row span{flex:1;line-height:1.3}
-.overlay{position:fixed;inset:0;background:rgba(28,43,58,.4);display:flex;align-items:center;justify-content:center;z-index:500}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:500}
 .overlay-modal{background:var(--bg2);border-radius:var(--radius-lg);padding:24px;width:min(420px,92vw);box-shadow:var(--shadow-lg)}
 .overlay-modal h3{font-size:20px;font-weight:600;color:var(--txt);margin-bottom:18px}
 /* KI Analyse Overlay */
@@ -255,23 +280,24 @@ button:focus:not(:focus-visible){outline:none;}
 /* API Key Modal */
 #ki-apikey-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:700;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
 #ki-apikey-modal{background:var(--bg2);border-radius:14px;padding:28px;width:min(420px,94vw);box-shadow:var(--shadow-lg)}
-#pdf-da{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(28,43,58,.45)}#pdf-da>div{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);padding:22px;background:var(--bg2);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}#pdf-da b{font-size:19px;margin-bottom:6px}
-.save-indicator{position:fixed;bottom:60px;right:16px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow);color:var(--green);padding:6px 14px;border-radius:var(--radius);font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999}
+#pdf-da{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45)}#pdf-da>div{display:flex;flex-direction:column;gap:10px;width:min(340px,100%);padding:22px;background:var(--bg2);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}#pdf-da b{font-size:19px;margin-bottom:6px}
+.save-indicator{position:fixed;top:30px;left:50%;transform:translateX(-50%);background:#fff;border:0;box-shadow:var(--shadow);color:var(--green);padding:9px 18px;border-radius:var(--rund);font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999}
 .save-indicator.show{opacity:1}
-.save-indicator.lauf{color:var(--txt2)}.save-indicator.offen{pointer-events:auto;cursor:pointer;left:16px;right:auto;bottom:16px;max-width:min(420px,calc(100vw - 32px));min-height:44px;padding:10px 14px;background:var(--gold-bg);border-color:#ecd9ae;color:var(--txt);text-align:left;font-family:inherit;line-height:1.4}
+.save-indicator.lauf{color:var(--txt2)}.save-indicator.offen{pointer-events:auto;cursor:pointer;left:16px;top:auto;transform:none;bottom:16px;max-width:min(420px,calc(100vw - 32px));min-height:44px;padding:10px 14px;background:var(--gold-bg);color:var(--txt);text-align:left;font-family:inherit;line-height:1.4}
 
 /* ── Aufmaß ohne Grundriss (alles unter #skizze) ── */
-#skizze{--ink:#1c2b3a;--ink2:#4b5866;--ink3:#7b8590;--line:#d9dcdf;--paper:#fff;--ground:#f1f2f3;--gold:#b0740a;--gold-bg:#fdf3de;--red:#a8321f;--r:8px}
+#skizze{--ink2:var(--txt2);--ink3:var(--txt3);--line:var(--border);--paper:#fff;--ground:var(--bg);--r:var(--radius)}
 #skizze *{box-sizing:border-box;margin:0;padding:0}
 #skizze{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--ground);display:none;flex-direction:column;height:100dvh;overflow:hidden;color-scheme:light}
 #skizze button,#skizze input,#skizze select{font:inherit;color:inherit}
-#skizze button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;touch-action:manipulation}
-#skizze button.main{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
-#skizze button.text{border-color:transparent;background:none;color:var(--ink2);padding:0 8px}
+#skizze button{min-height:44px;padding:0 16px;border:0;border-radius:var(--rund);background:var(--bg3);cursor:pointer;touch-action:manipulation}
+#skizze button.main{background:var(--ak);border-color:var(--ak);color:#fff;font-weight:600}
+#skizze button.zur{width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+#skizze button.text{background:none;color:var(--ink2);padding:0 8px}
 #skizze button.del{color:var(--red)}
-#skizze button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+#skizze button.on{background:var(--ak);border-color:var(--ak);color:#fff}
 #skizze button:disabled{opacity:.4;cursor:default}
-#skizze :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#skizze :focus-visible{outline:3px solid var(--ak);outline-offset:2px}
 #skizze header{display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto;flex-shrink:0}
 #skizze header strong{margin-right:8px}
 #skizze header button{white-space:nowrap;flex-shrink:0}
@@ -290,21 +316,19 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze #lab3 .q{color:#8a5a06}
 #skizze #lab3 button{position:absolute;pointer-events:auto}
 #skizze #lab3 .close{left:12px;top:8px}
-#skizze #lab3 .plus{transform:translate(-50%,-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:var(--ink);box-shadow:0 2px 8px rgba(28,43,58,.3)}
+#skizze #lab3 .plus{transform:translate(-50%,-50%);width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:var(--ak);box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #skizze #lab3 .plus::before,#skizze #lab3 .plus::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:2.5px;margin:-1.25px 0 0 -9px;background:#fff;border-radius:2px}
 #skizze #lab3 .plus::after{transform:rotate(90deg)}
 #skizze #cap{position:absolute;left:16px;right:16px;bottom:10px;font-size:14px;color:var(--ink2);pointer-events:none}
 #skizze #seg{position:absolute;right:12px;top:8px;display:flex}
-#skizze #seg button{border-radius:0;margin-left:-1px;padding:0 12px;font-size:15px}
-#skizze #seg button:first-child{border-radius:var(--r) 0 0 var(--r)}
-#skizze #seg button:last-child{border-radius:0 var(--r) var(--r) 0}
+#skizze #seg{padding:4px;border-radius:var(--rund);background:#fff;box-shadow:var(--shadow)}#skizze #seg button:not(.on){background:none}#skizze #seg button{padding:0 14px;font-size:15px;min-height:44px}
 #skizze #svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 #skizze #svg.has{cursor:default}
 #skizze #tip{position:absolute;left:0;right:0;top:24px;text-align:center;color:var(--ink2);pointer-events:none;padding:0 24px}
 #skizze #tip b{display:block;font-size:20px;color:var(--ink)}
 #skizze #panel{width:380px;flex-shrink:0;overflow-y:auto;border-left:1px solid var(--line);background:var(--ground);padding:16px;display:flex;flex-direction:column;gap:16px}
 #skizze section{background:var(--paper);border-radius:var(--r);padding:16px}
-#skizze section.ask{background:var(--gold-bg)}
+#skizze section.ask{background:var(--ak-bg)}#skizze section.ask button:not(.main):not(.on):not(.text){background:#fff}
 #skizze h2{font-size:17px;margin-bottom:4px}
 #skizze p{color:var(--ink2);font-size:15px}
 #skizze .pick{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -312,12 +336,12 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #skizze .field{display:flex;align-items:center;gap:8px;margin-top:12px}
 #skizze .field>span:first-child{flex:1;color:var(--ink2);font-size:15px}
-#skizze input[type=text]{height:44px;border:1px solid #b9bfc5;border-radius:var(--r);padding:0 12px;background:#fff;min-width:0}
+#skizze input[type=text]{height:44px;border:1px solid var(--border2);border-radius:var(--feld);padding:0 12px;background:#fff;min-width:0}
 #skizze input.num{width:104px;text-align:right;font-variant-numeric:tabular-nums}
 #skizze input.big{width:140px;font-size:22px;height:52px}
 #skizze input.bad{border-color:var(--red)}
 #skizze .unit{width:22px;color:var(--ink2)}
-#skizze select{height:44px;border:1px solid #b9bfc5;border-radius:var(--r);background:#fff;padding:0 8px;flex:1;min-width:0}
+#skizze select{height:44px;border:1px solid var(--border2);border-radius:var(--feld);background:#fff;padding:0 8px;flex:1;min-width:0}
 #skizze .list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:0;background:none}
 #skizze .warn{color:var(--red);font-size:15px;margin-top:8px}
 #skizze table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -339,19 +363,12 @@ button:focus:not(:focus-visible){outline:none;}
 /* Startseite auf dem Handy: Kopfzeile bricht um, statt die Seite breiter zu machen */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #proj-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
-#user-email-display{font-size:13px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#proj-actions .tbtn{display:inline-flex;align-items:center}
-@media(max-width:900px){
-#project-header{flex-direction:column;align-items:stretch;gap:12px;padding:12px 16px}
-#project-header .brand small,#user-email-display{display:none}
-#proj-actions{margin:0;gap:8px;flex-wrap:wrap}
-#proj-actions .tbtn{flex:1 1 auto;justify-content:center;padding:0 10px}
-#proj-actions .btn-new{flex:1 0 100%;order:-1}
-#project-list{padding:16px}
-}
+#user-email-display{font-size:15px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#proj-actions .tbtn{background:none;padding:0 14px}#proj-actions .tbtn:hover{background:var(--bg3)}
+@media(max-width:900px){#user-email-display{display:none}#proj-actions .tbtn{padding:0 12px}#proj-actions{gap:4px}}
 
 /* ── Einführung ── */
-#onboarding-overlay{display:none;position:fixed;inset:0;z-index:1000;background:rgba(28,43,58,.55);align-items:center;justify-content:center;padding:16px}
+#onboarding-overlay{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:16px}
 #ob-card{background:var(--bg2);color:var(--txt);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);width:100%;max-width:520px;max-height:calc(100dvh - 32px);overflow-y:auto;outline:none}
 #ob-scene{background:var(--bg);display:block;width:100%;aspect-ratio:8/5;max-height:42dvh}
 #ob-scene svg{display:block;width:100%;height:100%}
@@ -361,11 +378,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #ob-text p{font-size:16px;line-height:1.5;color:var(--txt2)}
 #ob-num{font-size:14px;color:var(--txt3)}
 #ob-off{display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 24px 0;font-size:15px;color:var(--txt);cursor:pointer}
-#ob-off input{width:22px;height:22px;flex-shrink:0;accent-color:var(--ink)}
+#ob-off input{width:22px;height:22px;flex-shrink:0;accent-color:var(--ak)}
 #ob-btns{display:flex;gap:8px;padding:12px 24px 20px}
-#ob-btns button{font:inherit;font-size:16px;min-height:46px;padding:0 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2);color:var(--txt);cursor:pointer}
-#ob-btns #ob-next{flex:1;background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
-#ob-card button:focus-visible,#ob-off input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#ob-btns button{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border:0;border-radius:var(--rund);background:var(--bg3);color:var(--txt);cursor:pointer}
+#ob-btns #ob-next{flex:1;background:var(--ak);border-color:var(--ak);color:#fff;font-weight:600}
+#ob-card button:focus-visible,#ob-off input:focus-visible{outline:3px solid var(--ak);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -376,44 +393,28 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <!-- ── PROJECT SCREEN ── -->
 <div id="project-screen">
   <div id="project-header">
-    <span class="brand" style="display:flex;align-items:center;gap:10px" id="proj-brand">
-      <svg width="34" height="34" viewBox="0 0 60 60" fill="none">
-        <rect width="60" height="60" rx="13" fill="#b8842a"/>
-        <path d="M13 46 L13 22 L30 38 L47 22 L47 46" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        <path d="M30 38 L30 14 M25 19 L30 14 L35 19" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span style="letter-spacing:-0.5px"><span style="font-weight:700;color:var(--txt)">meas</span><span style="font-weight:300;color:var(--gold)">up</span></span>
-      <small>Aufmaß &amp; Flächenberechnung</small>
-    </span>
+    <span class="brand" id="proj-brand">measup</span>
     <div id="proj-actions">
       <span id="user-email-display"></span>
       <button class="tbtn" onclick="Intro.open()">Einführung</button>
       <a href="/howto.html" target="_blank" class="tbtn">Hilfe</a>
-      <button class="tbtn" onclick="auth.logout()" >Abmelden</button>
-      <button class="btn-new" onclick="openOverlay('project')">+ Neues Projekt</button>
+      <button class="tbtn" onclick="auth.logout()">Abmelden</button>
     </div>
   </div>
-  <div style="padding:12px 24px 0;flex-shrink:0">
-    <input id="proj-search" type="text" placeholder="Projekt suchen" oninput="filterProjects()"
-      style="width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius);font-family:inherit;font-size:16px;color:var(--txt);background:var(--bg2);box-sizing:border-box">
-  </div>
+  <div id="project-kopf"><h1>Projekte</h1>
+    <label class="such"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M11.500 4a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M17 17l5 5"/></svg><input id="proj-search" type="text" placeholder="Projekt suchen" aria-label="Projekt suchen" oninput="filterProjects()"></label>
+    <button class="btn-new" onclick="openOverlay('project')">Neues Projekt</button></div>
   <div id="project-list"></div>
 </div>
 
 <!-- ── FLOOR SCREEN ── -->
 <div id="floor-screen">
   <div id="floor-header">
-    <button class="back-btn" onclick="showScreen('project')">← Projekte</button>
-    <svg width="26" height="26" viewBox="0 0 60 60" fill="none" style="flex-shrink:0">
-      <rect width="60" height="60" rx="13" fill="#b8842a"/>
-      <path d="M13 46 L13 22 L30 38 L47 22 L47 46" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      <path d="M30 38 L30 14 M25 19 L30 14 L35 19" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
+    <button class="back-btn zur" onclick="showScreen('project')" aria-label="Zurück zu den Projekten"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg></button>
     <span class="floor-project-name" id="floor-project-name"></span>
     <button class="tbtn warn" onclick="openOverlay('project-edit')" >Bearbeiten</button>
     <button class="tbtn danger" onclick="deleteCurrentProject()">Löschen</button>
     <a href="/howto.html" target="_blank" class="tbtn">Hilfe</a>
-    <button class="tbtn" onclick="auth.logout()" >Abmelden</button>
   </div>
   <div class="start-row" role="group" aria-label="Neues Aufmaß anlegen">
     <button class="start-tile" onclick="Auto.start()">
@@ -430,7 +431,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <span><b>Fassade</b><span>Außenansichten zeichnen und bemaßen</span></span></button>
   </div>
   <div id="floor-list"></div>
-  <div id="floor-bottom" style="padding:12px 16px;border-top:1px solid #e0ddd8;display:flex;gap:8px;flex-shrink:0;background:#ffffff;position:sticky;bottom:0;z-index:10">
+  <div id="floor-bottom" style="display:none">
     <button class="tbtn" id="btn-haus" style="display:none;flex:1" onclick="Haus.open()">3D-Haus</button>
     <button class="btn-new" id="btn-project-export" style="display:none;flex:1" onclick="Summe.open()">Zusammenfassung und PDF</button>
   </div>
@@ -446,14 +447,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 <!-- ── ZUSAMMENFASSUNG ── -->
 <div id="summe" style="display:none">
-  <div class="floor-header"><button class="back-btn" onclick="showScreen('floor')">← Zurück</button><span class="floor-project-name" id="su-title"></span></div>
+  <div class="floor-header"><button class="back-btn zur" onclick="showScreen('floor')" aria-label="Zurück zum Projekt"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg></button><span class="floor-project-name" id="su-title"></span></div>
   <div id="su-body"></div>
   <div id="su-foot" style="display:none"><button class="btn-new" onclick="exportProject()">PDF erstellen</button></div>
 </div>
 
 <!-- ── 3D-HAUS: alle Geschosse übereinander ── -->
 <div id="haus" style="display:none">
-  <div class="tb-row"><button class="back-btn" onclick="showScreen('floor')">← Zurück</button><span class="floor-label" id="hs-title"></span>
+  <div class="tb-row"><button class="back-btn zur" onclick="showScreen('floor')" aria-label="Zurück zum Projekt"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg></button><span class="floor-label" id="hs-title"></span>
     <button class="tbtn" id="hs-auf" onclick="Haus.oeffnen()">Geschoss öffnen</button>
     <button class="tbtn" id="hs-lage" onclick="Haus.lageAn()" aria-pressed="false">Lage anpassen</button>
     <button class="tbtn" id="hs-farbe" onclick="Haus.farben()" aria-pressed="false">Farben</button>
@@ -484,61 +485,56 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 <!-- ── APP SCREEN ── -->
 <div id="app-screen">
-  <div id="toolbar">
-    <div class="tb-row" id="tb-nav">
-      <button class="back-btn" onclick="showScreen('floor');renderFloors()">← Zurück</button>
-      <span class="floor-label" id="current-floor-label"></span>
-      <button class="tbtn" id="btn-load" onclick="document.getElementById('fi').click()">Plan laden</button>
-      <input id="fi" type="file" accept="application/pdf,image/*" style="display:none" onchange="loadFile(this)">
-      <button class="tbtn" id="btn-rotate" onclick="rotatePlan()">Drehen</button>
-      <button class="tbtn danger" id="btn-del-plan" style="display:none" onclick="deletePlan()">Plan löschen</button>
-      <div class="tb-sep" id="sep-views" style="display:none"></div>
-      <div class="tb-seg">
-        <button class="tbtn" id="btn-gdr" onclick="setView('grundriss')" style="display:none">Grundriss</button>
-        <button class="tbtn" id="btn-sch" onclick="setView('schnitt')" style="display:none">Schnitt</button>
-        <button class="tbtn" id="btn-3d" onclick="Modell.open()" style="display:none">3D</button>
-      </div>
-      <div class="spacer"></div>
-      <button class="tbtn export" onclick="openExportModal()" id="btn-export" style="display:none">PDF erstellen</button>
+  <div id="tb-nav">
+    <button class="back-btn zur" onclick="showScreen('floor');renderFloors()" aria-label="Zurück zum Projekt"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg></button>
+    <span class="floor-label" id="current-floor-label"></span>
+    <div class="tb-seg" role="group" aria-label="Ansicht">
+      <button class="tbtn" id="btn-gdr" onclick="ansicht('plan')" style="display:none">Plan</button>
+      <button class="tbtn" id="btn-raeume" onclick="ansicht('raeume')" style="display:none">Räume</button>
+      <button class="tbtn" id="btn-sch" onclick="setView('schnitt')" style="display:none">Schnitt</button>
+      <button class="tbtn" id="btn-3d" onclick="Modell.open()" style="display:none">3D</button>
     </div>
-    <div class="tb-row" id="tb-tools">
+  </div>
+  <div id="tb-unten">
+    <div id="statusbar"><span id="st-m" role="status"></span><span id="st-s"></span><span id="st-r"></span><span id="st-z"></span></div>
+    <div id="tb-tools">
       <div class="tb-group" id="grp-3d">
         <button class="tbtn" id="btn-m3-low" onclick="Modell.setLow()" aria-pressed="false">Wände halbhoch</button>
         <button class="tbtn" onclick="Modell.reset()">Ansicht zurücksetzen</button>
       </div>
-      <div class="tb-group">
-        <button class="tbtn" id="btn-ref" onclick="setTool('ref')">Maßstab setzen</button>
-        <button class="tbtn confirm" id="btn-ref-confirm" style="display:none" onclick="confirmRef()">Bestätigen</button>
-        <button class="tbtn" id="btn-ref-reset" onclick="resetRef()">Maßstab löschen</button>
-      </div>
-      <div class="tb-sep" id="sep-raum" style="display:none"></div>
       <div class="tb-group" id="grp-raum" style="display:none">
-        <button class="tbtn" id="btn-add-room" onclick="activateDraw()">Raum zeichnen</button>
-        <button class="tbtn" id="btn-auto" style="display:none" onclick="activateAuto()">Raum erkennen</button>
+        <button class="tl" id="btn-auto" style="display:none" onclick="activateAuto()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 9V4h5M17 4h5v5M22 17v5h-5M9 22H4v-5M9 9h8v8H9z"/></svg><span class="lg">Raum erkennen</span><span class="kz" aria-hidden="true">Erkennen</span></button>
+        <button class="tl" id="btn-add-room" onclick="activateDraw()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 21l1-5L17 5l4 4L10 20zM14.500 7.500l4 4"/></svg><span class="lg">Raum zeichnen</span><span class="kz" aria-hidden="true">Zeichnen</span></button>
         <span id="btn-draw-active" style="display:none">Raum wird gezeichnet</span>
-        <button class="tbtn" id="btn-undo" style="display:none" onclick="undoPoint()">Letzten Punkt löschen</button>
-        <button class="tbtn confirm" id="btn-close" style="display:none" onclick="openRoomModal()">Raum speichern</button>
+        <button class="tbtn" id="btn-undo" style="display:none" onclick="undoPoint()"><span class="lg">Letzten Punkt löschen</span><span class="kz" aria-hidden="true">Punkt löschen</span></button>
         <button class="tbtn" id="btn-auto-next" style="display:none" onclick="autoNext()">Anderer Vorschlag</button>
         <button class="tbtn" id="btn-esc" style="display:none" onclick="cancelDraw()">Abbrechen</button>
+        <button class="tbtn confirm" id="btn-close" style="display:none" onclick="openRoomModal()"><span class="lg">Raum speichern</span><span class="kz" aria-hidden="true">Speichern</span></button>
       </div>
       <!-- Dach-spezifische Werkzeuge -->
-      <div class="tb-sep" id="sep-dach" style="display:none"></div>
       <div class="tb-group" id="grp-dach" style="display:none">
-        <button class="tbtn" id="btn-trauf" onclick="setTool('trauf')">Traufseiten markieren</button>
-        <button class="tbtn" id="btn-schnitt-draw" onclick="startSchnittDraw()">Schnitt zeichnen</button>
-        <button class="tbtn" id="btn-schnitt-edit" style="display:none" onclick="editSchnitt()">Schnitt anpassen</button>
-        <button class="tbtn confirm" id="btn-schnitt-confirm" style="display:none" onclick="confirmSchnitt()">Auswerten</button>
-        <button class="tbtn" id="btn-schnitt-undo" style="display:none" onclick="schnittUndo()">Letzten Punkt löschen</button>
+        <button class="tl" id="btn-trauf" onclick="setTool('trauf')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 14L13 5l10 9M6 12v9M20 12v9"/></svg><span class="lg">Traufseiten markieren</span><span class="kz" aria-hidden="true">Traufe</span></button>
+        <button class="tl" id="btn-schnitt-draw" onclick="startSchnittDraw()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 21V12l8-7 8 7v9z"/></svg><span class="lg">Schnitt zeichnen</span><span class="kz" aria-hidden="true">Schnitt</span></button>
+        <button class="tl" id="btn-schnitt-edit" style="display:none" onclick="editSchnitt()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 21V12l8-7 8 7v9z"/></svg><span class="lg">Schnitt anpassen</span><span class="kz" aria-hidden="true">Anpassen</span></button>
+        <button class="tbtn" id="btn-schnitt-undo" style="display:none" onclick="schnittUndo()"><span class="lg">Letzten Punkt löschen</span><span class="kz" aria-hidden="true">Punkt löschen</span></button>
         <button class="tbtn" id="btn-schnitt-cancel" style="display:none" onclick="cancelSchnitt()">Abbrechen</button>
+        <button class="tbtn confirm" id="btn-schnitt-confirm" style="display:none" onclick="confirmSchnitt()">Auswerten</button>
       </div>
+      <div class="tb-group">
+        <button class="tl" id="btn-ref" onclick="setTool('ref')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 17L17 3l6 6L9 23zM7 13l2 2M10.500 9.500l3 3M14 6l2 2"/></svg><span class="lg">Maßstab setzen</span><span class="kz" aria-hidden="true">Maßstab</span></button>
+        <button class="tbtn confirm" id="btn-ref-confirm" style="display:none" onclick="confirmRef()">Bestätigen</button>
+      </div>
+      <button class="tl" id="btn-export" onclick="openExportModal()" style="display:none"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 16V3M8 7l5-4 5 4M7 11H5v11h16V11h-2"/></svg><span class="lg">PDF erstellen</span><span class="kz" aria-hidden="true">PDF</span></button>
+      <button class="tl" id="btn-mehr" onclick="mehr()" aria-expanded="false" aria-controls="tb-mehr"><svg class="ic" style="stroke-width:3.400" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 13h.01M13 13h.01M21 13h.01"/></svg>Mehr</button>
     </div>
   </div>
-  <div id="statusbar">
-    <span id="st-m" role="status"></span>
-    <span id="st-s" class="warn-c">Maßstab fehlt</span>
-    <span id="st-r">0 Räume</span>
-    <span id="st-z">Zoom 100 %</span>
+  <div id="tb-mehr" hidden>
+    <button class="tbtn" id="btn-load" onclick="document.getElementById('fi').click()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M7 3h8l5 5v15H7zM15 3v5h5"/></svg>Plan laden</button>
+    <button class="tbtn" id="btn-rotate" onclick="rotatePlan()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M20 8a9 9 0 1 0 2 5M21 3v5h-5"/></svg>Plan drehen</button>
+    <button class="tbtn" id="btn-ref-reset" onclick="resetRef()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 17L17 3l6 6L9 23z"/></svg>Maßstab löschen</button>
+    <button class="tbtn danger" id="btn-del-plan" style="display:none" onclick="deletePlan()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 7h16M10 7V4h6v3M7 7l1 15h10l1-15"/></svg>Plan löschen</button>
   </div>
+  <input id="fi" type="file" accept="application/pdf,image/*" style="display:none" onchange="loadFile(this)">
   <div id="main">
     <div id="cwrap" ondrop="handleDrop(event)" ondragover="event.preventDefault()">
       <canvas id="cv"></canvas>
@@ -555,7 +551,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div id="drop-hint">
         <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M4 5h26v24H4zM4 17h11M20 17h10M17 5v7M17 22v7"/></svg>
         <div class="dt" id="drop-title">Grundriss laden</div>
-        <div>Oben auf „Plan laden“ tippen oder ein PDF oder Bild hierher ziehen.</div>
+        <div>Ein PDF vom Architekten ist am besten. Ein Foto oder Scan geht auch.</div>
+        <button class="btn-new" onclick="document.getElementById('fi').click()">Plan laden</button>
       </div>
 
       <!-- room modal -->
@@ -1012,14 +1009,15 @@ function renderProjects(){
   const cards=projects.map(p=>{
     const created=p.created_at?new Date(p.created_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
     const updated=p.updated_at&&p.updated_at!==p.created_at?new Date(p.updated_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
-    return `<div class="project-card" onclick="openProject('${p.id}')">
-      <div class="project-card-badge">Projekt</div>
+    return `<button class="project-card" onclick="openProject('${p.id}')">
+      <span class="pb" data-pb="${p.id}">${Bild.HAUS}</span>
       <div class="project-card-name">${html(p.name)}</div>
-      ${p.client?`<div class="project-card-client">Auftraggeber: ${html(p.client)}</div>`:''}
-      ${p.author?`<div class="project-card-client">Von: ${html(p.author)}</div>`:''}
-      <div class="project-card-dates">${created?'Erstellt: '+created+'<br>':''}${updated?'Geändert: '+updated:''}</div>
-    </div>`;}).join('');
-  list.innerHTML=cards||'<div id="project-empty" class="empty-state">Noch keine Projekte.<br>Tippe auf „+ Neues Projekt".</div>';
+      ${p.client?`<div class="project-card-client">${html(p.client)}</div>`:''}
+      ${p.author?`<div class="project-card-client">Aufmaß von ${html(p.author)}</div>`:''}
+      <div class="project-card-dates">${updated?'Geändert am '+updated:created?'Erstellt am '+created:''}</div>
+    </button>`;}).join('');
+  list.innerHTML=cards||'<div id="project-empty" class="empty-state">Noch keine Projekte.<br>Lege mit „Neues Projekt“ dein erstes an.</div>';
+  if(projects.length)Bild.projekte(projects);filterProjects();
 }
 function openProject(id){
   currentProject=projects.find(p=>p.id===id);
@@ -1056,27 +1054,29 @@ function renderFloors(){
   const hb=document.getElementById('btn-haus');if(hb)hb.style.display=Haus.kann()?'':'none';
   if(!floors.length){list.innerHTML='<div class="empty-state">Noch kein Aufmaß in diesem Projekt.<br>Wähle oben, womit du anfangen möchtest.</div>';return;}
   list.innerHTML=floors.map((f,i)=>`
-    <div class="floor-card" onclick="openFloor('${f.id}')">
+    <div class="floor-card" role="button" tabindex="0" onclick="openFloor('${f.id}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openFloor('${f.id}');}">
+      <div class="pb" data-fb="${f.id}">${Bild.HAUS}</div>
       <div>
         <div class="floor-card-name">${html(f.name)}</div>
-        <div class="floor-card-meta">${isFassade(f)?'Fassade · '+(n=>n===1?'1 Seite':n+' Seiten')(Skizze.count(f)):isSkizze(f)?'Freie Skizze · '+(n=>n===1?'1 Raum':n+' Räume')(Skizze.count(f)):Auto.info(f)?`<b style="color:var(--gold);font-weight:600">${Auto.info(f)}</b>`:f.scale_px_per_m?'Mit Grundriss · Maßstab gesetzt':'Mit Grundriss · Maßstab fehlt'}${f.dach_config&&f.dach_config.aktiv?(f.dach_config.kniestockH&&f.dach_config.firstH?` · Dach: Kniestock ${f.dach_config.kniestockH} m / First ${f.dach_config.firstH} m`:' · Dachschrägen'):''}</div>
+        <div class="floor-card-meta">${isFassade(f)?'Fassade · '+(n=>n===1?'1 Seite':n+' Seiten')(Skizze.count(f)):isSkizze(f)?'Freie Skizze · '+(n=>n===1?'1 Raum':n+' Räume')(Skizze.count(f)):Auto.info(f)?`<b style="color:var(--gold);font-weight:600">${Auto.info(f)}</b>`:f.scale_px_per_m?'Mit Grundriss · Maßstab gesetzt':'Mit Grundriss · Maßstab fehlt'}${f.dach_config&&f.dach_config.aktiv?(f.dach_config.kniestockH&&f.dach_config.firstH?`<br>Kniestock ${zf(+f.dach_config.kniestockH)} m, ${f.dach_config.deckeH>0?'Decke':'First'} ${zf(+f.dach_config.firstH)} m`:' · Dachschrägen'):''}</div>
       </div>
       <div class="floor-card-right">
-        <button class="floor-del" onclick="deleteFloor('${f.id}');event.stopPropagation()">Löschen</button>
+        <button class="floor-del" onclick="deleteFloor('${f.id}');event.stopPropagation()" aria-label="${html(f.name)} löschen">Löschen</button>
       </div>
     </div>`).join('');
+  Bild.geschosse(floors);
 }
 
 let openLauf=0,floorReady=false; // floorReady: Punkte sind geladen, vorher darf saveFloorState nichts schreiben
 async function openFloor(id){
   const lauf=openLauf=(openLauf||0)+1,alt=()=>lauf!==openLauf; // schnell hintereinander getippt: nur das letzte Geschoss laden
-  saveNow();floorReady=false;selPt=null;ptUndo=[];drag=null;
+  saveNow();floorReady=false;selPt=null;selRoom=null;viewMode='grundriss';ptUndo=[];drag=null;
   currentFloor=floors.find(f=>f.id===id);
   if(isSkizze(currentFloor)){
     rooms=[];selRoom=null;curPts=[];tool='select'; // sonst wirken Tastenkürzel der Plan-Ansicht weiter
     showScreen('skizze');Skizze.open(currentFloor);return;
   }
-  document.getElementById('current-floor-label').textContent=currentProject.name+' / '+currentFloor.name;
+  document.getElementById('current-floor-label').textContent=currentFloor.name;
   // load floor state
   scaleGrundriss=currentFloor.scale_px_per_m||null;
   scaleSchnitt=currentFloor.scale_schnitt||null;
@@ -1143,8 +1143,7 @@ async function openFloor(id){
     check();
   });
   if(alt())return;
-  cv.width=wrap.getBoundingClientRect().width;
-  cv.height=wrap.getBoundingClientRect().height;
+  leinwand(wrap.getBoundingClientRect());
   if(tool==='auto'||tool==='split')setTool('select');autoMsg='';
   const linien=Umriss.restore(currentFloor.id,grundrissPage);
   const ketten=Kette.restore(currentFloor.id);
@@ -1186,7 +1185,7 @@ async function openFloor(id){
   if(_grpRaum)_grpRaum.style.display=_showRaum?'flex':'none';
   if(_sepRaum)_sepRaum.style.display=_showRaum?'':'none';
   if(_lblRaum)_lblRaum.style.display=_showRaum?'':'none';
-  await linien;if(alt())return;Auto.open();
+  await linien;if(alt())return;Auto.open();passend();updStatus();draw();
   await ketten;if(alt())return;Kette.offer();
 }
 
@@ -1205,8 +1204,8 @@ async function exportProject(){
   [['project','name'],['client','client'],['author','author']].forEach(([a,k])=>document.getElementById('exp-'+a).value=currentProject[k]||'');
   openExportModal();
 }
-async function raeumeInMetern(fl){ // Räume eines Geschosses, sc = Punkte je Meter (1, wenn schon in Metern)
-  const rawRooms=await Sync.rooms(fl.id);
+async function raeumeInMetern(fl,roh){ // Räume eines Geschosses, sc = Punkte je Meter (1, wenn schon in Metern); roh: schon geladene Zeilen
+  const rawRooms=roh||await Sync.rooms(fl.id);
   // Decode traufKanten and ensure points are in pixel space for rStats
   // Points from DB are normalized (rx/ry). We convert using floor's stored plan dimensions.
   // Calculate scale from stored ref points and ref length
@@ -1493,9 +1492,16 @@ function mkDrag(hId,wId){const h=document.getElementById(hId),w=document.getElem
 document.addEventListener('DOMContentLoaded',()=>mkDrag('md-export','mw-export'));
 if(document.readyState!=='loading')mkDrag('md-export','mw-export');
 
+let cvW=0,cvH=0; // Größe der Zeichenfläche in CSS-Pixeln, cv.width ist die Auflösung
+function leinwand(r){const d=Math.min(2,devicePixelRatio||1);cvW=r.width;cvH=r.height;cv.width=Math.round(cvW*d);cv.height=Math.round(cvH*d);}
+// Teil der Zeichenfläche, den die schwebenden Flächen nicht verdecken; dort hinein wird der Plan gelegt
+function platz(){
+  const r=wrap.getBoundingClientRect(),eng=innerWidth<=820,o=eng?document.getElementById('tb-nav').offsetHeight+30:96,u=eng?186:150,x=eng?14:28,re=eng?14:388+28;
+  return r.width&&r.height?{x,y:o,width:Math.max(120,r.width-x-re),height:Math.max(120,r.height-o-u)}:{x:0,y:0,width:0,height:0};
+}
 function resize(){
   const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return; // Ansicht ist gerade nicht zu sehen
-  const f=currentFloor,alt={w:cv.width,h:cv.height};cv.width=r.width;cv.height=r.height;
+  const f=currentFloor,alt={w:cvW,h:cvH};leinwand(r);
   if(!f){draw();return;}
   if((img||schnittImg)&&(img||!f.plan_data)&&(schnittImg||!f.schnitt_plan_data)){umsetzen(r,alt);return;}
   if(f.plan_data||f.schnitt_plan_data){
@@ -1513,8 +1519,9 @@ function resize(){
 }
 // Gerät gedreht oder Fenster geändert: Der Plan bekommt einen neuen Rahmen, und alles in Bildschirmkoordinaten zieht
 // im selben Schritt mit, auch Angefangenes (Umriss, Maßstab, Schnitt). Ausschnitt und Zoom bleiben.
-function umsetzen(r,alt){
-  const neu=(b,rot)=>{const odd=rot%180!==0,w=odd?b.height:b.width,h=odd?b.width:b.height,k=Math.min((r.width-40)/w,(r.height-40)/h);return{w:w*k,h:h*k,x:(r.width-w*k)/2,y:(r.height-h*k)/2};};
+function umsetzen(c,alt){
+  const r=platz(),eingepasst=passt&&passt.zoom===zoom&&passt.x===panX&&passt.y===panY;
+  const neu=(b,rot)=>{const odd=rot%180!==0,w=odd?b.height:b.width,h=odd?b.width:b.height,k=Math.min(r.width/w,r.height/h);return{w:w*k,h:h*k,x:r.x+(r.width-w*k)/2,y:r.y+(r.height-h*k)/2};};
   const zug=(a,b)=>p=>p&&typeof p.x==='number'?{...p,x:b.x+(p.x-a.x)/a.w*b.w,y:b.y+(p.y-a.y)/a.h*b.h}:p;
   const g0=getFrameForView('grundriss'),s0=getFrameForView('schnitt'),g=img&&g0.w?neu(img,imgRotationGrundriss||0):null,t=schnittImg&&s0.w?neu(schnittImg,imgRotationSchnitt||0):null,S=viewMode==='schnitt';
   const G=g?zug(g0,g):p=>p,T=t?zug(s0,t):p=>p,V=S?T:G;
@@ -1528,7 +1535,7 @@ function umsetzen(r,alt){
   if(t){schnittX=t.x;schnittY=t.y;schnittW=t.w;schnittH=t.h;refPtsSchnitt=refPtsSchnitt.map(T);schnittPts=schnittPts.map(T);if(scaleSchnitt)scaleSchnitt*=t.w/s0.w;}
   refPts=refPts.map(V);scale=S?scaleSchnitt:scaleGrundriss;
   mouseW=null;snapInfo=null;hideMag();
-  if(zoom===1&&!panX&&!panY);else{panX=r.width/2-mitte.x*zoom;panY=r.height/2-mitte.y*zoom;}
+  if(eingepasst){zoom=1;panX=0;panY=0;passt=null;passend();}else if(zoom!==1||panX||panY){panX=c.width/2-mitte.x*zoom;panY=c.height/2-mitte.y*zoom;}
   updSidebar();draw();
 }
 window.addEventListener('resize',resize);
@@ -1638,7 +1645,7 @@ function placePtUi(){
   const pts=ptsOf(selPt),p=pts[selPt.ptIdx],x=p.x*zoom+panX,y=p.y*zoom+panY;
   b.disabled=pts.length<=3;b.textContent=b.disabled?'Mindestens 3 Punkte nötig':'Punkt löschen';b.style.display='';
   const w=b.offsetWidth,h=b.offsetHeight;
-  b.style.left=Math.max(8,Math.min(cv.width-w-8,x-w/2))+'px';b.style.top=Math.max(8,Math.min(cv.height-h-8,y-h-22<8?y+22:y-h-22))+'px';
+  b.style.left=Math.max(8,Math.min(cvW-w-8,x-w/2))+'px';b.style.top=Math.max(8,Math.min(cvH-h-8,y-h-22<8?y+22:y-h-22))+'px';
 }
 
 // ── GEOMETRY ───────────────────────────────────────────────
@@ -1974,7 +1981,7 @@ function roomStats(rm){
 function draw(){
   Kette.place();placePtUi();
   const activeRotation=viewMode==='schnitt'?imgRotationSchnitt:imgRotationGrundriss;
-  ctx.clearRect(0,0,cv.width,cv.height);ctx.save();ctx.translate(panX,panY);ctx.scale(zoom,zoom);
+  ctx.setTransform(cv.width/(cvW||1),0,0,cv.height/(cvH||1),0,0);ctx.clearRect(0,0,cvW,cvH);ctx.save();ctx.translate(panX,panY);ctx.scale(zoom,zoom);
   if(viewMode==='schnitt'){
     if(schnittImg){
       ctx.save();
@@ -1986,10 +1993,6 @@ function draw(){
       ctx.drawImage(schnittImg,-drawW/2,-drawH/2,drawW,drawH);
       ctx.restore();
     } else {
-      // Show placeholder
-      ctx.fillStyle='#e4e8eb';ctx.fillRect(0,0,cv.width/zoom,cv.height/zoom);
-      ctx.fillStyle='#999';ctx.font=`14px system-ui,-apple-system,sans-serif`;ctx.textAlign='center';
-      ctx.fillText('Schnitt: PDF laden und zur Schnitt-Seite blättern',cv.width/zoom/2,cv.height/zoom/2);
     }
     Kette.draw();
     // Draw ref points if active
@@ -2055,7 +2058,7 @@ function draw(){
     }
     ctx.restore();if(magActive&&magWorldPos)renderMag(magWorldPos.x,magWorldPos.y);return;
   }
-  if(img){
+  const M=maltRaeume();if(M)Bild.plan();else if(img){
     ctx.save();
     const cx2=imgX+imgW/2, cy2=imgY+imgH/2;
     ctx.translate(cx2,cy2);
@@ -2067,17 +2070,15 @@ function draw(){
     ctx.restore();
   }
   Auto.draw();
-  rooms.forEach((rm,i)=>{
+  [...rooms.keys()].sort((a,b)=>(a===selRoom)-(b===selRoom)).forEach(i=>{const rm=rooms[i];
     const pts=rm.points,sel=selRoom===i;if(pts.length<2)return;
     ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(const p of pts)ctx.lineTo(p.x,p.y);ctx.closePath();
-    ctx.fillStyle=sel?'rgba(184,145,74,.18)':rm.vor&&rm.warn?'rgba(200,136,10,.2)':'rgba(60,120,200,.1)';ctx.fill();
-    ctx.strokeStyle=sel?'#b8914a':'#3a7ab8';ctx.lineWidth=(sel?2.5:1.8)/zoom;ctx.stroke();
-    const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length,cy=pts.reduce((s,p)=>s+p.y,0)/pts.length;
-    ctx.fillStyle=sel?'#8a5f00':'#1a1a1a';ctx.font=`600 ${13/zoom}px system-ui,-apple-system,sans-serif`;ctx.textAlign='center';ctx.fillText(rm.name,cx,cy-6/zoom);
-    if(scale){const{a}=roomStats(rm);ctx.font=`${10/zoom}px system-ui,-apple-system,sans-serif`;ctx.fillStyle='#666';ctx.fillText(zf(a)+' m\u00b2',cx,cy+9/zoom);}
+    if(!M){ctx.fillStyle=sel?'rgba(0,113,227,.16)':rm.vor&&rm.warn?'rgba(224,150,0,.26)':'rgba(222,160,92,.20)';ctx.fill();}
+    if(!M||sel){ctx.strokeStyle=sel?'#0071e3':rm.vor&&rm.warn?'#b87800':'#9a6a35';ctx.lineWidth=(sel?3.5:1.8)/zoom;ctx.lineJoin='round';ctx.stroke();}
+    Bild.schild(rm,sel,M);
     (rm.offen||[]).forEach(i=>{const a=pts[i],b=pts[(i+1)%pts.length];if(!a||!b)return;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='#fff';ctx.lineWidth=3.5/zoom;ctx.setLineDash([7/zoom,6/zoom]);ctx.stroke();ctx.setLineDash([]);});
     // draw trauf edges with side color
-    if(currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.aktiv){
+    if(!M&&currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.aktiv){
       const ts=rm.traufSeiten||{};
       (rm.traufKanten||[]).forEach(ei=>{
         const a=pts[ei],b=pts[(ei+1)%pts.length];
@@ -2102,22 +2103,22 @@ function draw(){
         ctx.fillText(lbl,mx,my-7/zoom);
       });
     }
-    pts.forEach((p,pi)=>{const isDrag=drag&&drag.roomIdx===i&&drag.ptIdx===pi,isHov=(hoverPt&&hoverPt.roomIdx===i&&hoverPt.ptIdx===pi)||(selPt&&selPt.roomIdx===i&&selPt.ptIdx===pi);ctx.beginPath();ctx.arc(p.x,p.y,(isDrag||isHov?6:3.5)/zoom,0,Math.PI*2);ctx.fillStyle=isDrag?'#1a1a1a':sel?'#b8914a':'#3a7ab8';ctx.fill();if(isDrag||isHov){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
-    if(hoverEdge&&hoverEdge.roomIdx===i){ctx.beginPath();ctx.arc(hoverEdge.x,hoverEdge.y,5/zoom,0,Math.PI*2);ctx.fillStyle='#a8e6cf';ctx.fill();}
+    if(!M||sel)pts.forEach((p,pi)=>{const isDrag=drag&&drag.roomIdx===i&&drag.ptIdx===pi,isHov=(hoverPt&&hoverPt.roomIdx===i&&hoverPt.ptIdx===pi)||(selPt&&selPt.roomIdx===i&&selPt.ptIdx===pi),on=isDrag||isHov;ctx.beginPath();ctx.arc(p.x,p.y,(on?8:sel?6:3)/zoom,0,Math.PI*2);ctx.fillStyle=on?'#0071e3':sel?'#fff':'#9a6a35';ctx.fill();if(sel||on){ctx.strokeStyle=on?'#fff':'#0071e3';ctx.lineWidth=2.5/zoom;ctx.stroke();}if(on){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='rgba(0,113,227,.45)';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
+    if(hoverEdge&&hoverEdge.roomIdx===i){ctx.beginPath();ctx.arc(hoverEdge.x,hoverEdge.y,5/zoom,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#0071e3';ctx.lineWidth=2/zoom;ctx.stroke();}
   });
-  Tueren.draw();Teilen.draw();
+  if(!M)Tueren.draw();Teilen.draw();
   if(autoRes&&curPts.length>2){
     ctx.beginPath();curPts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
-    ctx.fillStyle='rgba(200,136,10,.22)';ctx.fill();ctx.strokeStyle='#C8880A';ctx.lineWidth=2.5/zoom;ctx.stroke();
-    curPts.forEach((p,i)=>{const h=(selPt&&selPt.ptIdx===i)||(hoverPt&&hoverPt.ptIdx===i);ctx.beginPath();ctx.arc(p.x,p.y,(h?6:4)/zoom,0,Math.PI*2);ctx.fillStyle=h?'#1a1a1a':'#b0740a';ctx.fill();if(h){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
+    ctx.fillStyle='rgba(0,113,227,.16)';ctx.fill();ctx.strokeStyle='#0071e3';ctx.lineWidth=2.5/zoom;ctx.stroke();
+    curPts.forEach((p,i)=>{const h=(selPt&&selPt.ptIdx===i)||(hoverPt&&hoverPt.ptIdx===i);ctx.beginPath();ctx.arc(p.x,p.y,(h?6:4)/zoom,0,Math.PI*2);ctx.fillStyle=h?'#1a1a1a':'#0071e3';ctx.fill();if(h){ctx.beginPath();ctx.arc(p.x,p.y,PT_HIT/zoom,0,Math.PI*2);ctx.strokeStyle='#c8a96e88';ctx.lineWidth=1.5/zoom;ctx.stroke();}});
   } else if(curPts.length>0){
     // Die Linie zum Cursor nur im Zeichenmodus. Sonst haengt sie auch dann noch
     // am Mauszeiger, wenn der Raum-Dialog offen ist (tool==='none') - der Umriss
     // selbst bleibt sichtbar, damit man sieht, welchen Raum man gerade benennt.
     const sp=(tool==='draw')?(snapInfo||mouseW):null;
     ctx.beginPath();ctx.moveTo(curPts[0].x,curPts[0].y);for(const p of curPts)ctx.lineTo(p.x,p.y);if(sp)ctx.lineTo(sp.x,sp.y);
-    ctx.strokeStyle='#c8a96e';ctx.lineWidth=2/zoom;ctx.setLineDash([6/zoom,3/zoom]);ctx.stroke();ctx.setLineDash([]);
-    curPts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,i===0?6/zoom:4/zoom,0,Math.PI*2);ctx.fillStyle=i===0?'#e74c3c':'#c8a96e';ctx.fill();});
+    ctx.strokeStyle='#0071e3';ctx.lineWidth=2.5/zoom;ctx.setLineDash([6/zoom,3/zoom]);ctx.stroke();ctx.setLineDash([]);
+    curPts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,i===0?6/zoom:4/zoom,0,Math.PI*2);ctx.fillStyle=i===0?'#e74c3c':'#0071e3';ctx.fill();});
     if(curPts.length>=3){const closing=sp&&isClosing(sp.x,sp.y);ctx.beginPath();ctx.arc(curPts[0].x,curPts[0].y,SNAP_CLOSE/zoom,0,Math.PI*2);ctx.strokeStyle=closing?'#e74c3c':'#e74c3c55';ctx.lineWidth=(closing?2.5:1.5)/zoom;ctx.stroke();if(closing){ctx.fillStyle='rgba(231,76,60,.1)';ctx.fill();}}
   }
   // ── Angle snap visual hint ──
@@ -2166,7 +2167,7 @@ function draw(){
   Kette.draw();
   // ref points — draggable until confirmed
   // Always draw ref pts as persistent markers
-  if(refPts.length>0){
+  if(refPts.length>0&&!M){
     refPts.forEach((p,i)=>{
       ctx.beginPath();ctx.arc(p.x,p.y,5/zoom,0,Math.PI*2);
       ctx.fillStyle=refConfirmed?'rgba(29,158,117,0.6)':'#1D9E75';ctx.fill();
@@ -2201,6 +2202,7 @@ function draw(){
 
 // ── STATUS & SIDEBAR ───────────────────────────────────────
 function updStatus(){
+  ansichten();
   document.getElementById('st-z').textContent='Zoom '+Math.round(zoom*100)+' %';
   const ss=document.getElementById('st-s');ss.textContent=scale?'Maßstab gesetzt':'Maßstab fehlt';ss.className=scale?'ok':'warn-c';
   document.getElementById('st-r').textContent=rooms.length===1?'1 Raum':rooms.length+' Räume';
@@ -2222,7 +2224,7 @@ function updStatus(){
     } else if(tool==='ref'){
       document.getElementById('st-m').textContent=refMsg;
     } else {
-      document.getElementById('st-m').textContent=!plan?'Zuerst die Schnittzeichnung laden.':!scaleSchnitt?'Als Nächstes den Maßstab setzen.':currentFloor?.dach_config?.kniestockH!=null?'Der Schnitt ist ausgewertet. Weiter mit „Grundriss“.':'Als Nächstes „Schnitt zeichnen“ antippen.';
+      document.getElementById('st-m').textContent=!plan?'Zuerst die Schnittzeichnung laden.':!scaleSchnitt?'Als Nächstes den Maßstab setzen.':currentFloor?.dach_config?.kniestockH!=null?'Der Schnitt ist ausgewertet. Weiter mit „Plan“.':'Als Nächstes „Schnitt zeichnen“ antippen.';
     }
     document.getElementById('btn-ref-confirm').style.display=refReady?'':'none';
     const _bd=document.getElementById('btn-del');if(_bd)_bd.style.display='none';
@@ -2233,12 +2235,12 @@ function updStatus(){
     document.getElementById('btn-export').style.display=(scale&&rooms.length>0&&!Auto.on&&viewMode!=='schnitt')?'':'none';
     return;
   }
-  document.getElementById('st-m').textContent=Modell.on?'Mit einem Finger drehen, mit zwei Fingern zoomen und verschieben. Raum antippen zeigt seine Maße.':msgs[tool]||msgs.select;
+  document.getElementById('st-m').textContent=Modell.on?'Mit einem Finger drehen, mit zwei Fingern zoomen und verschieben.':msgs[tool]||msgs.select;
   const _bd2=document.getElementById('btn-del');if(_bd2)_bd2.style.display=selRoom!==null?'':'none';
   document.getElementById('btn-undo').style.display=(tool==='draw'&&curPts.length>0)?'':'none';
   document.getElementById('btn-close').style.display=((tool==='draw'||tool==='auto')&&can3)?'':'none';
   document.getElementById('btn-auto-next').style.display=(tool==='auto'&&autoRes&&autoRes.length>1)?'':'none';
-  document.getElementById('btn-esc').style.display=((tool==='draw'&&curPts.length>0)||tool==='auto')?'':'none';
+  document.getElementById('btn-esc').style.display=(tool==='draw'||tool==='auto')?'':'none';
   document.getElementById('btn-ref-confirm').style.display=refReady?'':'none';
   document.getElementById('btn-export').style.display=(scale&&rooms.length>0&&!Auto.on)?'':'none';
 }
@@ -2294,7 +2296,125 @@ function openRefEditor(){
 }
 
 
+// ── GEZEICHNETE ANSICHTEN ──────────────────────────────────
+// Böden, Wände und kleine 3D-Bilder aus den gezeichneten Räumen. Reine Ansicht: Der Belag ist aus dem Raumnamen
+// geraten, Flächen kommen weiter aus roomStats. Räume in Metern als {P,name,H,slopes,offen}, Öffnungen als {a,b,art,h,br,id}.
+const Bild=(()=>{
+  const AUSSEN=.36,GRAS='#b7cf9c',WAND='#fff',KANTE='#c6bfb2',GLAS='#a9dbf5',HOLZ='#c99a68';
+  const ART={holz:['#d9a871','#d3a069','#dfb07b','#cf9a62'],dielen:['#e9d2ac','#e4caa1','#eed9b6','#dfc498'],stein:['#dcd8d0','#d6d1c8','#e1ddd6','#d9d5cc'],fliese:['#cfe3ea','#c9dfe7','#d5e8ee','#cce1e8']};
+  const PX=100,tiles={},urls={}; // Kachel: 100 Bildpunkte je Meter
+  const art=n=>{n=n||'';if(/wohn|ess|salon|kamin|bibliothek/i.test(n))return'holz';if(/bad|wc|dusch|küche|koch|hwr|hauswirt|wasch|gäste-?wc|toilette|sauna/i.test(n))return'fliese';
+    if(/flur|diele|windfang|eingang|entr|garderobe|trepp|keller|garage|abst|technik|heiz|htr|terrasse|balkon|lager|speis|werkst|hobby/i.test(n))return'stein';return'dielen';};
+  function tile(a){
+    if(tiles[a])return tiles[a];const c=document.createElement('canvas'),F=ART[a],brett=a==='holz'||a==='dielen',w=brett?240:a==='stein'?120:80,h=brett?96:a==='stein'?120:80;c.width=w;c.height=h;const x=c.getContext('2d');
+    if(brett)for(let i=0;i<6;i++){const o=[0,140,70,190,40,110][i];[0,1].forEach(j=>{x.fillStyle=F[(i*3+j*2)%4];x.fillRect(j?o:0,i*16,j?w-o:o,16);});x.fillStyle='rgba(90,55,20,.20)';x.fillRect(0,i*16,w,1);if(o)x.fillRect(o,i*16,1,16);x.fillRect(0,i*16,1,16);}
+    else{const n=a==='stein'?60:40;for(let i=0;i<2;i++)for(let j=0;j<2;j++){x.fillStyle=F[i*2+j];x.fillRect(i*n,j*n,n,n);x.fillStyle=a==='stein'?'rgba(90,80,60,.16)':'rgba(255,255,255,.95)';x.fillRect(i*n,j*n,n,a==='stein'?1:2);x.fillRect(i*n,j*n,a==='stein'?1:2,n);}}
+    return tiles[a]=c;
+  }
+  const url=n=>{const a=art(n);return urls[a]=urls[a]||tile(a).toDataURL();};
+  const ton=n=>{const v=parseInt(ART[art(n)][0].slice(1),16);return[(v>>16)/255,(v>>8&255)/255,(v&255)/255,1];};
+  const fill=(c,n,k)=>{const m=c.createPattern(tile(art(n)),'repeat');m.setTransform(new DOMMatrix().scale(k/PX));return m;};
+  const weg=(c,P)=>{c.beginPath();P.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();};
+  const waende=(c,R,k,f,plus=0)=>{c.fillStyle=c.strokeStyle=f;c.lineJoin='miter';c.miterLimit=3;c.lineWidth=2*AUSSEN*k+plus;R.forEach(r=>{weg(c,r.P);c.fill();c.stroke();});};
+  // Öffnung als Viereck quer durch die Wand: bis zum Gegenstück im Nachbarraum, sonst bis nach außen
+  // Die Lage aus dem Plan kann etwas in der Wand liegen, deshalb zuerst auf die Raumkante setzen
+  function kante(o,R,k){
+    const P=R[o.room]&&R[o.room].P;if(!P)return o;const m={x:(o.a.x+o.b.x)/2,y:(o.a.y+o.b.y)/2},L=Math.hypot(o.b.x-o.a.x,o.b.y-o.a.y)||1;let best=null;
+    P.forEach((p,i)=>{const q=P[(i+1)%P.length],l=Math.hypot(q.x-p.x,q.y-p.y)||1,par=Math.abs((q.x-p.x)*(o.b.x-o.a.x)+(q.y-p.y)*(o.b.y-o.a.y))/l/L;if(par<.9)return;const d=projSeg(m.x,m.y,p,q).d;if(d<.6*k&&(!best||d<best.d))best={d,p,q};});
+    return best?{...o,a:projSeg(o.a.x,o.a.y,best.p,best.q),b:projSeg(o.b.x,o.b.y,best.p,best.q)}:o;
+  }
+  function quer(o,O,R,k){
+    const{a,b}=o,l=Math.hypot(b.x-a.x,b.y-a.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let nx=-(b.y-a.y)/l,ny=(b.x-a.x)/l;
+    const mate=O.find(q=>q!==o&&q.id===o.id&&q.room!==o.room);let d=AUSSEN*k;
+    if(mate){const u=(mate.a.x+mate.b.x)/2-mx,v=(mate.a.y+mate.b.y)/2-my;if(u*nx+v*ny<0){nx=-nx;ny=-ny;}d=Math.max(.04*k,Math.min(.6*k,u*nx+v*ny));}
+    else if(R[o.room]&&ptInPoly(mx+nx*.08*k,my+ny*.08*k,R[o.room].P)){nx=-nx;ny=-ny;}
+    const e=.02*k;return[{x:a.x-nx*e,y:a.y-ny*e},{x:b.x-nx*e,y:b.y-ny*e},{x:b.x+nx*(d+e),y:b.y+ny*(d+e)},{x:a.x+nx*(d+e),y:a.y+ny*(d+e)}];
+  }
+  const glas=o=>/fenster/i.test(o.art||'');
+  // Öffnungen mit Lage, ort rechnet die Anteile im Plan in Punkte um
+  const offen=(L,ort)=>ort?L.flatMap((rm,i)=>(rm.abzuege||[]).filter(e=>e.tuer&&e.tuer.p).map(e=>{const p=e.tuer.p;return{a:ort(p[0],p[1]),b:ort(p[2],p[3]),art:e.tuer.art||e.name,h:e.h,br:e.tuer.br,id:e.tuer.id,room:i};})):[];
+  function plan(){ // in draw(): Grundriss aus den Räumen anstelle des PDFs, in Bildschirmkoordinaten
+    const k=scaleGrundriss,L=rooms.filter(r=>(r.points||[]).length>2),R=L.map(r=>({P:r.points,name:r.name})),O=offen(L,(u,v)=>Tueren.ort(u,v)).map(o=>kante(o,R,k));
+    ctx.save();ctx.translate(.22*k,.28*k);waende(ctx,R,k,GRAS);ctx.restore();
+    waende(ctx,R,k,KANTE,2.4/zoom);waende(ctx,R,k,WAND);
+    R.forEach(r=>{weg(ctx,r.P);ctx.fillStyle=fill(ctx,r.name,k);ctx.fill();ctx.strokeStyle='rgba(80,64,40,.35)';ctx.lineWidth=1.2/zoom;ctx.stroke();});
+    O.forEach(o=>{weg(ctx,quer(o,O,R,k));ctx.fillStyle=glas(o)?GLAS:HOLZ;ctx.fill();});
+  }
+  const mitte=new WeakMap(); // Punkt möglichst weit innen, nur neu gesucht, wenn sich der Raum ändert
+  function innen(rm){const P=rm.points,key=P.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(),m=mitte.get(rm);if(m&&m.key===key)return m.at;const at=P.length>2?Modell.inner(P):P[0];mitte.set(rm,{key,at});return at;}
+  function schild(rm,sel,M){
+    const P=rm.points;if(P.length<3)return;const at=innen(rm),xs=P.map(p=>p.x),platzB=(Math.max(...xs)-Math.min(...xs))*zoom,F=' system-ui,-apple-system,sans-serif';
+    const t1=rm.name||'';let t2=scale?zf(roomStats(rm).a)+' m²':'';let f=M?16:15,w=0;ctx.save();ctx.textAlign='center';
+    for(;;f--){ctx.font=`600 ${f}px${F}`;w=ctx.measureText(t1).width;ctx.font=`${f-2}px${F}`;w=Math.max(w,t2?ctx.measureText(t2).width:0);if(f<=13||w+32<=platzB)break;}
+    if(t2&&w+14>platzB){t2='';ctx.font=`600 ${f}px${F}`;w=ctx.measureText(t1).width;}
+    if(!sel&&w>platzB*1.25){ctx.restore();return;}
+    ctx.translate(at.x,at.y);ctx.scale(1/zoom,1/zoom);
+    if(M){const b=w+24,h=t2?f*2+13:f+14;ctx.fillStyle=sel?'#0071e3':'rgba(255,255,255,.94)';ctx.beginPath();if(ctx.roundRect)ctx.roundRect(-b/2,-h/2,b,h,Math.min(h/2,16));else ctx.rect(-b/2,-h/2,b,h);ctx.fill();}
+    const put=(t,y,g,col)=>{ctx.font=g+F;if(!M){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(t,0,y);}ctx.fillStyle=col;ctx.fillText(t,0,y);};
+    put(t1,t2?-2:f*.36,`600 ${f}px`,M&&sel?'#fff':sel?'#0058b0':'#1d1d1f');if(t2)put(t2,f,`${f-2}px`,M&&sel?'#fff':'#4a4a50');ctx.restore();
+  }
+  const leg=(cv)=>{const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(2,devicePixelRatio||1);if(!w||!h)return null;cv.width=Math.round(w*d);cv.height=Math.round(h*d);const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,w,h,d};};
+  // Aufgeschnittenes Haus schräg von oben: die Wandfläche wird Scheibe für Scheibe gestapelt
+  function haus(cv,R,O){
+    const g=leg(cv);if(!g||!R.length)return;O=O.map(o=>kante(o,R,1));const{c,w,h,d}=g,C=Math.SQRT1_2,WH=1.15;
+    const E=R.flatMap(r=>r.P.flatMap(p=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>({x:p.x+x*AUSSEN,y:p.y+y*AUSSEN})))),U=E.map(p=>(p.x-p.y)*C),V=E.map(p=>(p.x+p.y)*C/2),u0=Math.min(...U),u1=Math.max(...U),v0=Math.min(...V),v1=Math.max(...V);
+    const k=Math.min((w-44)/(u1-u0),(h-40)/(v1-v0+WH)),ox=w/2-(u0+u1)/2*k,oy=h/2-(v0+v1-WH)/2*k;
+    const iso=(x,dy=0)=>x.setTransform(C*k*d,C/2*k*d,-C*k*d,C/2*k*d,ox*d,(oy+dy)*d),neu=()=>{const e=document.createElement('canvas');e.width=cv.width;e.height=cv.height;return[e,e.getContext('2d')];};
+    const[M,m]=neu();iso(m);waende(m,R,1,'#fff');m.globalCompositeOperation='destination-out';R.forEach(r=>{weg(m,r.P);m.fill();});O.filter(o=>!glas(o)).forEach(o=>{weg(m,quer(o,O,R,1));m.fill();});
+    const farb=f=>{const[e,x]=neu();x.drawImage(M,0,0);x.globalCompositeOperation='source-in';x.fillStyle=f;x.fillRect(0,0,e.width,e.height);return e;};
+    const S=farb('#cfc7ba'),hell=farb('#e9e3d9'),top=farb('#ffffff'),sx=S.getContext('2d');sx.globalCompositeOperation='source-atop';sx.drawImage(hell,-2*d*C,-d*C);
+    c.save();iso(c);c.translate(.9,.1);waende(c,R,1,GRAS);c.restore();
+    c.save();iso(c);waende(c,R,1,'#ddd5c8');R.forEach(r=>{weg(c,r.P);c.fillStyle=fill(c,r.name,1);c.fill();});c.restore();
+    c.setTransform(1,0,0,1,0,0);const n=Math.round(WH*k*d*.87);for(let i=0;i<n;i++)c.drawImage(S,0,-i);c.drawImage(top,0,-n);
+    iso(c,-n/d);O.filter(glas).forEach(o=>{weg(c,quer(o,O,R,1));c.fillStyle=GLAS;c.fill();});
+  }
+  // Ein Raum von schräg oben, nur die hinteren Wände. Mit Dachschräge flacher gesehen, damit die Schräge zu erkennen ist
+  function raum(cv,r,O){
+    const g=leg(cv);if(!g||r.P.length<3)return;const{c,w,h}=g,C=Math.SQRT1_2,dach=Object.keys(r.slopes||{}).length>0,el=(dach?17:31)*Math.PI/180,si=Math.sin(el)*C,co=Math.cos(el);
+    let S;try{S=Skizze.D3.room(r.P,r.H,r.slopes||{},{x:0,y:0},0);}catch(e){return;}
+    const V=r.P.flatMap(p=>[[p.x,0,p.y],[p.x,r.H,p.y]]),pr=([x,a,y])=>[(x-y)*C,(x+y)*si-a*co],Q=V.map(pr),us=Q.map(q=>q[0]),vs=Q.map(q=>q[1]),u0=Math.min(...us),u1=Math.max(...us),v0=Math.min(...vs),v1=Math.max(...vs);
+    const k=Math.min((w-136)/(u1-u0),(h-26)/(v1-v0)),ox=w/2+48-(u0+u1)/2*k,oy=h/2-(v0+v1)/2*k+2,at=q=>{const[a,b]=pr(q);return[ox+a*k,oy+b*k];};
+    const poly=(L,f,st)=>{c.beginPath();L.forEach((q,i)=>{const[a,b]=at(q);i?c.lineTo(a,b):c.moveTo(a,b);});c.closePath();c.fillStyle=f;c.fill();if(st){c.strokeStyle=st===1?f:'#fff';c.lineWidth=st===1?.8:st;c.lineJoin='round';c.stroke();}};
+    const tris=(L,f)=>{for(let i=0;i+2<L.length;i+=3)poly([L[i][0],L[i+1][0],L[i+2][0]],f,1);};
+    c.save();c.transform(C*k,si*k,-C*k,si*k,ox,oy);weg(c,r.P);c.fillStyle=fill(c,r.name,1);c.fill();c.restore();
+    S.walls.filter(x=>x.nx+x.ny>.01&&!(r.offen||[]).includes(x.i)).sort((a,b)=>a.mid[0]+a.mid[2]-b.mid[0]-b.mid[2]).forEach(x=>{
+      tris(x.fill,x.ny>x.nx?'#fdfaf5':'#efe7da');const A=r.P[x.i],B=r.P[(x.i+1)%r.P.length],l=Math.hypot(B.x-A.x,B.y-A.y)||1,e=[(B.x-A.x)/l,(B.y-A.y)/l];
+      O.forEach(o=>{const t=q=>({s:(q.x-A.x)*e[0]+(q.y-A.y)*e[1],d:Math.abs((q.x-A.x)*e[1]-(q.y-A.y)*e[0])}),p=t(o.a),q=t(o.b);if(p.d>.2||q.d>.2)return;const s0=Math.max(0,Math.min(p.s,q.s)),s1=Math.min(l,Math.max(p.s,q.s));if(s1-s0<.1)return;
+        const H=Math.min(o.h||2,r.H),y0=o.br!=null?+o.br:o.art==='Fenster'?Math.max(0,Math.min(r.H-.1,2.13)-H):0,y1=Math.min(r.H,y0+H),W=(z,a)=>[A.x+e[0]*z,a,A.y+e[1]*z];
+        poly([W(s0,y0),W(s1,y0),W(s1,y1),W(s0,y1)],glas(o)?GLAS:HOLZ,2.5);if(glas(o)&&s1-s0>.8){const m=(s0+s1)/2;c.beginPath();c.moveTo(...at(W(m,y0)));c.lineTo(...at(W(m,y1)));c.strokeStyle='#fff';c.lineWidth=2;c.stroke();}});});
+    // Schräge und Decke nur zeigen, wenn man sie von unten sieht
+    for(let i=0;i+2<S.roof.length;i+=3){const[a,b,d]=[S.roof[i][0],S.roof[i+1][0],S.roof[i+2][0]],u=b.map((v,j)=>v-a[j]),v=d.map((z,j)=>z-a[j]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(z=>-z);if(n[0]*co*C+n[2]*co*C+n[1]*Math.sin(el)>1e-6)poly([a,b,d],'#f6f0e4',1);}
+  }
+  function gewaehlt(){ // Bild in der Raumkarte
+    const cv=document.getElementById('rk-cv'),rm=rooms[selRoom];if(!cv||!rm||!scaleGrundriss||(rm.points||[]).length<3)return;const k=scaleGrundriss,m=p=>({x:p.x/k,y:p.y/k}),dc=currentFloor&&currentFloor.dach_config;
+    raum(cv,{P:rm.points.map(m),name:rm.name,offen:rm.offen,...raumDach(rm,dc&&dc.aktiv?dc:null)},offen([rm],(u,v)=>m(Tueren.ort(u,v))));
+  }
+  // ── Bilder auf Projekt- und Geschosskarten ──
+  const da=new Map(); // Geschoss-ID -> {R,O}
+  const HAUS='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23L24 9l17 14M12 20v19h24V20M20 39V28h8v11"/></svg>';
+  const male=(el,f)=>{const x=da.get(f);if(!x||!el)return;const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');el.textContent='';el.appendChild(cv);haus(cv,x.R,x.O);};
+  async function laden(F){ // Räume mehrerer Geschosse auf einmal, ohne Planbilder
+    F=F.filter(f=>!isSkizze(f)&&f.ref_length_grundriss_m);
+    for(let i=0;i<F.length;i+=50){const L=F.slice(i,i+50),Z=await sb.get('rooms','?select=id,floor_id,name,height,points,abzuege,trauf_kanten&floor_id=in.('+L.map(f=>f.id).join(',')+')')||[];
+      for(const f of L){const X=await raeumeInMetern(f,Z.filter(z=>z.floor_id===f.id)),G=X.rooms.filter(z=>z.points.length>2);if(G.length&&X.sc===1)da.set(f.id,{R:G.map(z=>({P:z.points,name:z.name})),O:offen(G,X.ort)});else da.delete(f.id);}}
+  }
+  async function projekte(P){
+    const set=m=>P.forEach(p=>{if(m[p.id])male(document.querySelector(`[data-pb="${p.id}"]`),m[p.id]);});set(projekte.m||{});
+    try{
+      const F=await sb.get('floors','?select=id,project_id,name,sort_order,plan_w,plan_h,img_rotation,ref_pts_grundriss,ref_length_grundriss_m,scale_px_per_m,dach_config&order=sort_order.asc')||[];await laden(F);
+      const m=projekte.m={};F.forEach(f=>{if(!m[f.project_id]&&da.has(f.id))m[f.project_id]=f.id;});set(m);
+    }catch(e){console.warn('Bilder der Projekte nicht geladen',e);} // dann bleibt das Haussymbol
+  }
+  async function geschosse(F){
+    const set=()=>F.forEach(f=>male(document.querySelector(`[data-fb="${f.id}"]`),f.id));set();
+    F.filter(isSkizze).forEach(f=>{if(isFassade(f))return;try{const r=Skizze.umriss(f);if(r){da.set(f.id,{R:[r],O:[]});male(document.querySelector(`[data-fb="${f.id}"]`),f.id);}}catch(e){console.warn(e);}});
+    try{await laden(F);if(floors===F)set();}catch(e){console.warn('Bilder der Geschosse nicht geladen',e);}
+  }
+  return{plan,schild,ton,url,gewaehlt,projekte,geschosse,HAUS};
+})();
+
 const zf=(v,n=2)=>v==null||!Number.isFinite(v)?'?':v.toFixed(n).replace('.',',');
+const auf={}; // welche Abschnitte der Seitenleiste aufgeklappt sind
 function updSidebar(){
   Modell.sync();Auto.render();
   const list=document.getElementById('rlist');
@@ -2332,44 +2452,48 @@ function updSidebar(){
     : '';
 
   if(!rooms.length && !refCard && !schnittCard){
-    list.innerHTML='<div class="sb-empty"><b>Noch keine Räume</b>Zuerst den Plan laden und den Maßstab setzen, dann die Räume einzeichnen.</div>';
+    list.innerHTML=Auto.on?'':'<div class="sb-empty"><b>Noch keine Räume</b>Zuerst den Plan laden und den Maßstab setzen, dann die Räume einzeichnen.</div>';
     document.getElementById('totals').style.display='none';
     return;
   }
 
-  const roomHtml = rooms.map((rm,i)=>{
-    const sel=selRoom===i;
-    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><button class="entry-ed" onclick="openEntry(${i},'${art==='abzuege'?'abzug':'zusatz'}',${ei});event.stopPropagation()" aria-label="${html(e.name||'Eintrag')} ändern">${e.n>1?e.n+' × ':''}${html(e.name||(art==='abzuege'?'Abzug':'Zusatzfläche'))} ${mz(e.b).replace('.',',')} ×&nbsp;${mz(e.h).replace('.',',')}&nbsp;m</button><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei});event.stopPropagation()">Entfernen</button></div>`;
+  const raum=(rm,i)=>{
+    const eintrag=(e,ei,art,wert)=>`<div class="entry-item"><button class="entry-ed" onclick="openEntry(${i},'${art==='abzuege'?'abzug':'zusatz'}',${ei})" aria-label="${html(e.name||'Eintrag')} ändern">${e.n>1?e.n+' × ':''}${html(e.name||(art==='abzuege'?'Abzug':'Zusatzfläche'))} ${mz(e.b).replace('.',',')} ×&nbsp;${mz(e.h).replace('.',',')}&nbsp;m</button><span class="ev">${wert}</span><button class="entry-del" onclick="delEntry(${i},'${art}',${ei})" aria-label="${html(e.name||'Eintrag')} entfernen" title="Entfernen"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 7h16M10 7V4h6v3M7 7l1 15h10l1-15"/></svg></button></div>`;
     const abzHtml=(rm.abzuege||[]).map((e,ei)=>eintrag(e,ei,'abzuege',calcAbzug(e)?'− '+q(calcAbzug(e)):'durchgerechnet')).join('');
     const zusHtml=(rm.zusaetze||[]).map((e,ei)=>eintrag(e,ei,'zusaetze','+ '+q(calcZusatz(e)))).join('');
     const{a,wG,abzSum,zusSum,wN,sockel,acrylWD,acrylWW,dachStats:d}=roomStats(rm),cs=getCeilingStatsForRoom(rm);
-    const werte=a===null?'':`<table class="st-t">${row('Boden',q(a))}`
-      +(cs.hasDach?row('Decke flach',q(cs.deckeFlach))+row('Dachschräge',q(cs.schraege))+row('Decke gesamt',q(cs.deckeGesamt)):row('Decke',q(a)))
-      +row('Wand brutto',q(wG))+(abzSum>0?row('Abzüge','− '+q(abzSum)):'')+(zusSum>0?row('Zusatzflächen','+ '+q(zusSum)):'')+row('Wand netto',q(wN),'sum')
-      +head('Laufende Meter')+row('Sockelleisten',lm(sockel))+row(d&&d.schraegeFlaeche>.005?'Acryl Decke und Schräge':'Acryl Wand/Decke',lm(acrylWD))+row('Acryl Wand/Wand',lm(acrylWW))
+    const werte=a===null?'':`<table class="st-t">${row('Wand brutto',q(wG))+(abzSum>0?row('Abzüge','− '+q(abzSum)):'')+(zusSum>0?row('Zusatzflächen','+ '+q(zusSum)):'')+row('Wand netto',q(wN),'sum')+(cs.hasDach?row('Decke gesamt',q(cs.deckeGesamt)):'')}`
+      +row(d&&d.schraegeFlaeche>.005?'Acryl Decke und Schräge':'Acryl Wand/Decke',lm(acrylWD))+row('Acryl Wand/Wand',lm(acrylWW))
       +(d?head('Wände im Dachgeschoss')+row('Kniestockwand',q(d.kniestockWand))+row('Giebelwände',q(d.giebelFlaeche))+row('Volle Wände',q(d.normalWand))+row('Wand voll brutto',q(d.wandVollBrutto))+row('Abzug durch Schräge',q(d.wandAbzugDurchSchraege))+row('Wand Dach brutto',q(d.wandDachBrutto)):'')+'</table>';
-    return`<div class="rc tap${sel?' sel':''}" data-room="${i}" onclick="selR(${i})">
-      <div class="rn"><span>${html(rm.name)}</span><span class="rv">${a===null?'':q(wN)}</span></div>
-      <div class="rs">${a===null?'Maßstab fehlt':sel?'Höhe '+raumHoeheLabel(rm,d).replace(/(\d)\.(\d)/g,'$1,$2'):'Wand netto · Boden '+q(a)}</div>
-      ${rm.vor&&rm.warn?`<div class="rs warn-c">Bitte prüfen: ${rm.warn}</div>`:''}
-      ${sel&&scaleGrundriss&&rm.offen&&rm.offen.length?`<div class="rs">Offene Seite ohne Wand: ${lm(offenLm(rm,scaleGrundriss))}</div>`:''}
-      ${!sel?'':`${werte}<div class="entry-list">${abzHtml}${zusHtml}</div>
-      <div class="add-row" onclick="event.stopPropagation()">
-        <button onclick="openEntry(${i},'abzug')">+ Abzug</button>
-        <button onclick="openEntry(${i},'zusatz')">+ Zusatzfläche</button>
-        ${rm.vor&&rm.warn?`<button class="go" onclick="Auto.checked(${i})">Passt so</button>`:''}
-        ${viewMode!=='schnitt'&&!rm.vor&&Tueren.can(rm)?`<button onclick="Tueren.find(rooms[${i}].id,true)">Türen und Fenster suchen</button>`:''}
-        <button onclick="openEditRoom(${i})">Name und Höhe</button>
+    return`<div class="rc rk" data-room="${i}">
+      ${a===null?'<div class="rk-oben">':'<div class="rk-bild"><canvas id="rk-cv" aria-hidden="true"></canvas>'}<button class="rk-zu" onclick="selR(${i})"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg>Alle Räume</button></div>
+      <div class="rk-kopf"><h2>${html(rm.name)}</h2><span>${a===null?'Maßstab fehlt':'Höhe '+raumHoeheLabel(rm,d).replace(/(\d)\.(\d)/g,'$1,$2')}</span></div>
+      ${rm.vor&&rm.warn?`<div class="rk-warn"><b>Bitte prüfen</b>${rm.warn}<button class="tbtn" onclick="Auto.checked(${i})">Passt so</button></div>`:''}
+      ${a===null?'':`<div class="rk-gross">Wand netto<b>${q(wN)}</b></div>
+      <table class="st-t gr">${cs.hasDach?row('Decke flach',q(cs.deckeFlach))+row('Dachschräge',q(cs.schraege)):row('Decke',q(a))}${row('Boden',q(a))}${row('Sockelleisten',lm(sockel))}${rm.offen&&rm.offen.length&&scaleGrundriss?row('Offene Seite ohne Wand',lm(offenLm(rm,scaleGrundriss))):''}</table>`}
+      ${abzHtml||zusHtml?`<div class="rk-t">Abzüge und Zusatzflächen</div><div class="entry-list">${abzHtml}${zusHtml}</div>`:''}
+      <button class="rk-go" onclick="openEntry(${i},'abzug')">Abzug hinzufügen</button>
+      <div class="add-row"><button onclick="openEntry(${i},'zusatz')">Zusatzfläche hinzufügen</button><button onclick="openEditRoom(${i})">Name und Höhe</button></div>
+      ${werte?`<details${auf.werte?' open':''} ontoggle="auf.werte=this.open"><summary>Alle Werte</summary>${werte}</details>`:''}
+      <details${auf.mehr?' open':''} ontoggle="auf.mehr=this.open"><summary>Raum bearbeiten</summary><div class="add-row">
         <button onclick="activateSelectForRoom(${i})">Punkte ändern</button>
         ${viewMode!=='schnitt'&&scaleGrundriss?`<button onclick="Teilen.start(${i})">Raum teilen</button>`:''}
+        ${viewMode!=='schnitt'&&!rm.vor&&Tueren.can(rm)?`<button onclick="Tueren.find(rooms[${i}].id,true)">Türen und Fenster suchen</button>`:''}
         ${rm.offen&&rm.offen.length?`<button onclick="Teilen.wall(${i})">Offene Seite als Wand rechnen</button>`:''}
         ${Teilen.can(rm)?'<button onclick="Teilen.undo()">Teilen rückgängig</button>':''}
-        <button class="edit-btn danger" onclick="delRoomByIdx(${i})">${rm.vor?'Weglassen':'Löschen'}</button>
-      </div>`}
+        <button class="edit-btn danger" onclick="delRoomByIdx(${i})">${rm.vor?'Weglassen':'Raum löschen'}</button>
+      </div></details>
     </div>`;
-  }).join('');
-
-  list.innerHTML = schnittCard + refCard + (viewMode==='schnitt'?'':Tueren.card()) + roomHtml;
+  };
+  const zeile=(rm,i)=>{const{a,wN}=roomStats(rm);return`<button class="rz" data-room="${i}" onclick="selR(${i})"><i style="background-image:url(${Bild.url(rm.name)})"></i><span>${html(rm.name)}<small${rm.vor&&rm.warn?' class="warn-c">Bitte prüfen':'>'+(a===null?'Maßstab fehlt':'Boden '+q(a))}</small></span><b>${a===null?'':q(wN)}</b></button>`;};
+  const einer=selRoom!==null&&rooms[selRoom],fertig=activeRefScale&&rooms.length,tuer=viewMode==='schnitt'?'':Tueren.card();
+  const scr=document.getElementById('sb-scroll'),war=list.dataset.einer||'';
+  if(!war&&einer)list.dataset.oben=scr.scrollTop;
+  list.innerHTML = einer ? tuer+raum(rooms[selRoom],selRoom)
+    : schnittCard+(fertig?'':refCard)+tuer
+      +(rooms.length?`<div class="rc rliste"><div class="sb-t">Räume</div>${scaleGrundriss?'<div class="rl-h"><span>Raum</span><span>Wand netto</span></div>':''}<div class="rl">${rooms.map(zeile).join('')}</div></div>`:'');
+  list.dataset.einer=einer?'1':'';
+  if(einer)Bild.gewaehlt();else if(war)scr.scrollTop=+list.dataset.oben||0;
 
   const tot=document.getElementById('totals');
   if(scaleGrundriss && rooms.length){
@@ -2391,7 +2515,8 @@ function updSidebar(){
         tFlachD+=ds.deckeFlach;
       }
     });
-    tot.innerHTML=`<div class="rn"><span>Alle Räume</span></div><table class="st-t">${row('Wand brutto',q(twG))}${row('Wand netto',q(twN),'sum')}${row('Decke gesamt',q(tDeckeGes),'sum')}${hasDach?row('Decke flach',q(tFlachD))+row('Dachschräge',q(tSchraege))+row('Kniestockwand',q(tKnie))+row('Giebelwände',q(tGiebel)):''}</table>`;
+    if(einer){tot.style.display='none';return;}
+    tot.innerHTML=`<div class="rk-gross">Wand netto, alle Räume<b>${q(twN)}</b></div><table class="st-t gr">${hasDach?row('Decke flach',q(tFlachD))+row('Dachschräge',q(tSchraege)):''}${row('Decke gesamt',q(tDeckeGes))}${row('Wand brutto',q(twG))}${hasDach?row('Kniestockwand',q(tKnie))+row('Giebelwände',q(tGiebel)):''}</table>${refCard&&fertig?`<details${auf.ref?' open':''} ontoggle="auf.ref=this.open"><summary>Maßstab</summary>${refCard}</details>`:''}`;
   } else {
     tot.style.display='none';
   }
@@ -2400,6 +2525,7 @@ function updSidebar(){
 // ── ACTIONS ────────────────────────────────────────────────
 function activateDraw(){
   if(!scale){alert('Bitte zuerst das Maßstab setzen!');setTool('ref');return;}
+  if(selRoom!==null){selRoom=null;updSidebar();}
   setTool('draw');
 }
 function setTool(t){if(t!=='ref')Kette.end();tool=t;if(t!=='split')Teilen.stop();autoRes=null;selPt=null;ptUndo=[];
@@ -2418,8 +2544,8 @@ function selR(i){
   // Scroll selected room into view in sidebar
   if(selRoom!==null){
     setTimeout(()=>{
-      const el=document.querySelector('.rc[data-room="'+selRoom+'"]');
-      if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});
+      const el=document.querySelector('.rk[data-room="'+selRoom+'"]');
+      if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
     },50);
   }
 }
@@ -2431,7 +2557,7 @@ function activateSelectForRoom(i){
   setTool('select');
   updStatus();updSidebar();syncDebugState();draw();
   // scroll room into view
-  setTimeout(()=>{const el=document.querySelector('.rc[data-room="'+i+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});},50);
+  setTimeout(()=>{const el=document.querySelector('.rk[data-room="'+i+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
 function undoPoint(){if(curPts.length>0){curPts.pop();updStatus();draw();}}
 function cancelDraw(){curPts=[];drag=null;snapInfo=null;mouseW=null;hoverPt=null;hoverEdge=null;hideMag();setTool('select');updStatus();draw();}
@@ -2475,7 +2601,7 @@ function centerModal(id){
       mw.style.top=Math.max(10,Math.min(vh-mh-10, vh/2-mh/2))+'px';
     } else {
       const wr=wrap.getBoundingClientRect();
-      mw.style.left=Math.max(10,Math.min(wr.width-mww-10, wr.width/2-mww/2))+'px';
+      const f=platz();mw.style.left=Math.max(10,Math.min(wr.width-mww-10,f.x+f.width/2-mww/2))+'px';
       mw.style.top=Math.max(10,Math.min(wr.height-mh-10, wr.height/2-mh/2))+'px';
     }
   });
@@ -2976,7 +3102,7 @@ function handleTap(wx,wy){
     selRoom=found>=0?found:null;
     updStatus();updSidebar();syncDebugState();draw();
     if(selRoom!==null){
-      setTimeout(()=>{const els=document.querySelectorAll('.rc');if(els[selRoom])els[selRoom].scrollIntoView({behavior:'smooth',block:'nearest'});},50);
+      setTimeout(()=>{const el=document.querySelector('.rk[data-room]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},50);
     }
     return;
   }
@@ -4024,9 +4150,9 @@ const Teilen=(()=>{
     if(Q[1]){const B=pos(Q[1]),R=parts();
       if(R)R.forEach((V,i)=>{ctx.beginPath();V.forEach((p,k)=>k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=i?'rgba(29,158,117,.24)':'rgba(176,116,10,.24)';ctx.fill();});
       ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);
-      if(art==='wand'){ctx.lineCap='butt';ctx.strokeStyle='rgba(28,43,58,.75)';ctx.lineWidth=Math.max(dick*scaleGrundriss,2/zoom);}else{ctx.strokeStyle='#1c2b3a';ctx.lineWidth=2.5/zoom;ctx.setLineDash([8/zoom,5/zoom]);}
+      if(art==='wand'){ctx.lineCap='butt';ctx.strokeStyle='rgba(40,40,44,.75)';ctx.lineWidth=Math.max(dick*scaleGrundriss,2/zoom);}else{ctx.strokeStyle='#0071e3';ctx.lineWidth=2.5/zoom;ctx.setLineDash([8/zoom,5/zoom]);}
       ctx.stroke();ctx.setLineDash([]);}
-    Q.forEach(q=>{const p=pos(q);ctx.beginPath();ctx.arc(p.x,p.y,8/zoom,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#1c2b3a';ctx.lineWidth=3/zoom;ctx.stroke();});
+    Q.forEach(q=>{const p=pos(q);ctx.beginPath();ctx.arc(p.x,p.y,8/zoom,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#0071e3';ctx.lineWidth=3/zoom;ctx.stroke();});
     ctx.restore();
   }
   function hint(){return msg||(!Q.length?'Auf die Wand tippen, an der die Trennlinie beginnt.':!Q[1]?'Jetzt auf die Wand gegenüber tippen.':'Linie prüfen. Die Enden lassen sich ziehen.');}
@@ -4122,7 +4248,7 @@ const Tueren=(()=>{
     rooms.forEach((rm,i)=>own(rm).forEach(e=>{
       if(seen.has(e.tuer.id))return;seen.add(e.tuer.id);
       const [a,b]=world(e.tuer.p),hot=selRoom!==null&&rooms[selRoom]&&own(rooms[selRoom]).some(x=>x.tuer.id===e.tuer.id);
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot?'rgba(176,116,10,.75)':'rgba(28,43,58,.45)';ctx.stroke();
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot?'rgba(0,113,227,.7)':'rgba(40,40,44,.45)';ctx.stroke();
     }));
   }
   const can=rm=>Umriss.ready()&&!!scaleGrundriss&&((!own(rm).some(e=>!aus(e))&&!hand(rm))||(!own(rm).some(aus)&&!handA(rm)));
@@ -4137,7 +4263,7 @@ const Tueren=(()=>{
     const D=new Set();for(const {r,e} of offen(art)){e.h=Math.min(h,r.height||h);delete e.tuer.ann;laib(r,e);D.add(r);}
     updSidebar();updStatus();draw();for(const r of D)await saveRoom(r);
   }
-  return{find,changed,remove,draw:drawAll,can,dist,card,hoehe,aus};
+  return{find,changed,remove,draw:drawAll,can,dist,card,hoehe,aus,ort:(a,b)=>world([a,b,a,b])[0]};
 })();
 
 // ── AUTOMATISCH ERKENNEN ───────────────────────────────────
@@ -4429,8 +4555,8 @@ const Auto=(()=>{
     if(!naming||i<0){naming=false;w.classList.remove('dock');selRoom=null;zoom=1;panX=0;panY=0;updStatus();updSidebar();draw();return;}
     rooms[i].asked=true;selRoom=i;w.classList.add('dock');openEditRoom(i);$('room-modal-title').textContent='Welcher Raum ist das?';$('m-name').value='';$('m-name').blur();$('m-ok').disabled=true;
     // Raum groß über den Dialog holen, damit der Name im Plan lesbar ist
-    const c=wrap.getBoundingClientRect(),d=w.getBoundingClientRect(),h=Math.max(120,Math.min(c.bottom,d.top)-c.top),P=rooms[i].points,x=P.map(p=>p.x),y=P.map(p=>p.y),x0=Math.min(...x),y0=Math.min(...y),bw=Math.max(...x)-x0,bh=Math.max(...y)-y0;
-    zoom=Math.min(6,(c.width-40)/bw,(h-40)/bh);panX=c.width/2-(x0+bw/2)*zoom;panY=h/2-(y0+bh/2)*zoom;updStatus();updSidebar();draw();}
+    const c=wrap.getBoundingClientRect(),d=w.getBoundingClientRect(),f=platz(),h=Math.max(120,Math.min(c.bottom,d.top)-c.top-f.y),P=rooms[i].points,x=P.map(p=>p.x),y=P.map(p=>p.y),x0=Math.min(...x),y0=Math.min(...y),bw=Math.max(...x)-x0,bh=Math.max(...y)-y0;
+    zoom=Math.min(6,f.width/bw,(h-30)/bh);panX=f.x+f.width/2-(x0+bw/2)*zoom;panY=f.y+h/2-(y0+bh/2)*zoom;updStatus();updSidebar();draw();}
   function named(ok){if(!naming)return;if(!ok)naming=false;nextName();}
   function chip(n){const e=$('m-name');let v=n,k=2;while(rooms.some((r,i)=>r.name===v&&i!==editRoomIdx))v=n+' '+k++;e.value=v;$('m-ok').disabled=false;if(naming)closeRoom(true);}
   const next=()=>floors.filter(f=>f!==currentFloor&&f.dach_config&&f.dach_config.auto).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))[0];
@@ -4522,14 +4648,14 @@ function loadFile(inp){
       const pageNum=(isSchnitt?src.schnitt_page:src.grundriss_page)||1;
       const i=new Image();
       i.onload=async()=>{
-        const r=wrap.getBoundingClientRect();
-        const ratio=Math.min((r.width-40)/i.width,(r.height-40)/i.height);
+        const r=platz();
+        const ratio=Math.min(r.width/i.width,r.height/i.height);
         if(isSchnitt){
           schnittImg=i;schnittW=i.width*ratio;schnittH=i.height*ratio;
-          schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+          schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
         } else {
           img=i;imgW=i.width*ratio;imgH=i.height*ratio;
-          imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
+          imgX=r.x+(r.width-imgW)/2;imgY=r.y+(r.height-imgH)/2;
           zoom=1;panX=0;panY=0;
           document.getElementById('drop-hint').style.display='none';
           Umriss.copyFrom(src.id);
@@ -4558,7 +4684,7 @@ async function loadPageImage(pageNum){
 
 async function restoreSavedPlans(){
   if(!currentFloor)return;
-  const r=wrap.getBoundingClientRect();
+  const r=platz();
   if(!r.width || !r.height)return;
 
   const alteKopie=(v,p)=>p===0?null:getPlanCache(v); // Seite 0: Plan wurde gelöscht
@@ -4571,8 +4697,8 @@ async function restoreSavedPlans(){
     const rot=imgRotationGrundriss||0;
     const odd=rot===90||rot===270;
     const srcW=odd?i.height:i.width, srcH=odd?i.width:i.height;
-    const ratio=Math.min((r.width-40)/srcW,(r.height-40)/srcH);
-    imgW=srcW*ratio;imgH=srcH*ratio;imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
+    const ratio=Math.min(r.width/srcW,r.height/srcH);
+    imgW=srcW*ratio;imgH=srcH*ratio;imgX=r.x+(r.width-imgW)/2;imgY=r.y+(r.height-imgH)/2;
     zoom=1;panX=0;panY=0;
     grundrissPage=grundrissPageSaved||1;
     const dh=document.getElementById('drop-hint');
@@ -4588,8 +4714,8 @@ async function restoreSavedPlans(){
     const rot2=imgRotationSchnitt||0;
     const odd2=rot2===90||rot2===270;
     const srcW2=odd2?si.height:si.width, srcH2=odd2?si.width:si.height;
-    const ratio2=Math.min((r.width-40)/srcW2,(r.height-40)/srcH2);
-    schnittW=srcW2*ratio2;schnittH=srcH2*ratio2;schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+    const ratio2=Math.min(r.width/srcW2,r.height/srcH2);
+    schnittW=srcW2*ratio2;schnittH=srcH2*ratio2;schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
     schnittPage=schnittPageSaved||1;
   }
 }
@@ -4601,19 +4727,19 @@ async function showPage(pageNum,isSchnitt=false){
   const dataUrl=await loadPageImage(pageNum);
   const i=new Image();
   await new Promise(res=>{i.onload=res;i.src=dataUrl;});
-  const r=wrap.getBoundingClientRect();
+  const r=platz();
   const rot=isSchnitt?imgRotationSchnitt:imgRotationGrundriss;
   const odd=rot===90||rot===270;
   const srcW=odd?i.height:i.width, srcH=odd?i.width:i.height;
-  const ratio=Math.min((r.width-40)/srcW,(r.height-40)/srcH);
+  const ratio=Math.min(r.width/srcW,r.height/srcH);
   if(isSchnitt){
     schnittImg=i;schnittW=srcW*ratio;schnittH=srcH*ratio;
-    schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+    schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
     if(pdfDoc){const id=currentFloor&&currentFloor.id;pdfDoc.getPage(pageNum).then(g=>Umriss.extract(g,pageNum)).then(d=>{if(pdfDoc)Kette.take(d,'schnitt',id);}).catch(e=>console.warn('Schnitt nicht lesbar',e));}
     await savePlanSnapshot(dataUrl,true,pageNum);
   } else {
     img=i;imgW=srcW*ratio;imgH=srcH*ratio;
-    imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
+    imgX=r.x+(r.width-imgW)/2;imgY=r.y+(r.height-imgH)/2;
     img._kiRatioX=imgW; img._kiRatioY=imgH; // store for KI coord mapping
     img._kiOffX=imgX;   img._kiOffY=imgY;
     zoom=1;panX=0;panY=0;
@@ -4680,25 +4806,25 @@ async function loadPDF(file){
       reader.onload=async e=>{
         const i=new Image();
         await new Promise(res=>{i.onload=res;i.src=e.target.result;});
-        const r=wrap.getBoundingClientRect();
-        const ratio=Math.min((r.width-40)/i.width,(r.height-40)/i.height);
+        const r=platz();
+        const ratio=Math.min(r.width/i.width,r.height/i.height);
         if(viewMode==='schnitt'){
           schnittImg=i;
           const rot=getCurrentRotation();
           const odd=rot===90||rot===270;
           const srcW=odd?i.height:i.width, srcH=odd?i.width:i.height;
-          const ratioRot=Math.min((r.width-40)/srcW,(r.height-40)/srcH);
+          const ratioRot=Math.min(r.width/srcW,r.height/srcH);
           schnittW=srcW*ratioRot;schnittH=srcH*ratioRot;
-          schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+          schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
           await savePlanSnapshot(e.target.result,true,1);
         } else {
           img=i;Umriss.clear();
           const rot=getCurrentRotation();
           const odd=rot===90||rot===270;
           const srcW=odd?i.height:i.width, srcH=odd?i.width:i.height;
-          const ratioRot=Math.min((r.width-40)/srcW,(r.height-40)/srcH);
+          const ratioRot=Math.min(r.width/srcW,r.height/srcH);
           imgW=srcW*ratioRot;imgH=srcH*ratioRot;
-          imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
+          imgX=r.x+(r.width-imgW)/2;imgY=r.y+(r.height-imgH)/2;
           zoom=1;panX=0;panY=0;
           document.getElementById('drop-hint').style.display='none';
           await savePlanSnapshot(e.target.result,false,1);
@@ -4711,6 +4837,34 @@ async function loadPDF(file){
   }catch(err){alert('Fehler: '+err.message);}
 }
 
+// „Räume“ zeigt den von measup gezeichneten Grundriss, „Plan“ das PDF. Beim Zeichnen, Messen und Prüfen ist immer der Plan zu sehen.
+let gemalt=true;try{gemalt=localStorage.getItem('measup-ansicht')!=='plan';}catch(e){}
+const maltRaeume=()=>gemalt&&viewMode!=='schnitt'&&!!scaleGrundriss&&tool==='select'&&!Auto.on&&rooms.some(r=>(r.points||[]).length>2);
+// Gezeichnete Räume füllen die freie Fläche. Hat der Nutzer selbst gezoomt oder geschoben, bleibt alles, wie es ist.
+let passt=null;
+function passend(){
+  const da=passt&&passt.zoom===zoom&&passt.x===panX&&passt.y===panY;if(!da&&(zoom!==1||panX||panY))return;
+  if(!maltRaeume()){if(da){zoom=1;panX=0;panY=0;passt=null;}return;}
+  const P=rooms.flatMap(r=>r.points||[]),f=platz(),xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),m=scaleGrundriss;
+  const z=Math.min(6,f.width/(x1-x0+m),f.height/(y1-y0+m));if(!(z>0)||!f.width)return;
+  zoom=z;panX=f.x+f.width/2-(x0+x1)/2*z;panY=f.y+f.height/2-(y0+y1)/2*z;passt={zoom,x:panX,y:panY};
+}
+function ansicht(a){
+  gemalt=a==='raeume';try{localStorage.setItem('measup-ansicht',a);}catch(e){}
+  if(gemalt&&tool!=='select'&&!curPts.length)setTool('select');
+  if(Modell.on||viewMode!=='grundriss')setView('grundriss');passend();updStatus();draw();
+}
+function ansichten(){ // Knöpfe oben: nur was es gibt, gewählt ist genau einer
+  const $=id=>document.getElementById(id),d=!!(currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.aktiv),k=Modell.kann(),S=viewMode==='schnitt',m=maltRaeume()&&!Modell.on;
+  const set=(id,da,an)=>{const b=$(id);b.style.display=da?'':'none';b.classList.toggle('active',an);b.setAttribute('aria-pressed',an);};
+  set('btn-gdr',k||d,!Modell.on&&!S&&!m);set('btn-raeume',k&&!Auto.on,m);set('btn-sch',d,S);set('btn-3d',k,Modell.on);
+  $('btn-raeume').disabled=curPts.length>0;$('btn-raeume').parentElement.style.display=k||d?'':'none';
+  $('app-screen').classList.toggle('zeichnet',tool==='draw'||tool==='auto'||schnittDrawMode);
+}
+function mehr(zu){const m=document.getElementById('tb-mehr'),b=document.getElementById('btn-mehr');m.hidden=zu===true||!m.hidden;b.setAttribute('aria-expanded',!m.hidden);if(!m.hidden)m.querySelector('button').focus({preventScroll:true});}
+document.addEventListener('click',e=>{const m=document.getElementById('tb-mehr');if(m&&!m.hidden&&!e.target.closest('#btn-mehr'))mehr(true);});
+document.addEventListener('pointerdown',e=>{if(e.target.id==='cv')mehr(true);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('tb-mehr').hidden){mehr(true);document.getElementById('btn-mehr').focus();}});
 function setView(v){
   if(tool==='split')setTool('select');Modell.close();Kette.end();selPt=null;ptUndo=[];
   viewMode=v;
@@ -4899,10 +5053,10 @@ function confirmSchnitt(){
 
 function fitSchnitt(){
   if(!schnittImg)return;
-  const r=wrap.getBoundingClientRect();
-  const ratio=Math.min((r.width-40)/schnittImg.width,(r.height-40)/schnittImg.height);
+  const r=platz();
+  const ratio=Math.min(r.width/schnittImg.width,r.height/schnittImg.height);
   schnittW=schnittImg.width*ratio;schnittH=schnittImg.height*ratio;
-  schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+  schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
 }
 
 async function rotatePlan(){
@@ -4915,15 +5069,15 @@ async function rotatePlan(){
   const ref=turn(v==='schnitt'?refPtsSchnitt:refPtsGrundriss),cur=turn(refPts),sp=v==='schnitt'?turn(schnittPts):null,rp=v==='schnitt'?[]:rooms.map(rm=>turn(rm.points));
   const newRot=(getCurrentRotation()+90)%360;
   setCurrentRotation(newRot);
-  const r=wrap.getBoundingClientRect();
+  const r=platz();
   const odd=newRot===90||newRot===270;
   const srcW=odd?activeImg.height:activeImg.width, srcH=odd?activeImg.width:activeImg.height;
-  const ratio=Math.min((r.width-40)/srcW,(r.height-40)/srcH);
+  const ratio=Math.min(r.width/srcW,r.height/srcH);
   if(viewMode==='schnitt'){
     schnittW=srcW*ratio;schnittH=srcH*ratio;
-    schnittX=(r.width-schnittW)/2;schnittY=(r.height-schnittH)/2;
+    schnittX=r.x+(r.width-schnittW)/2;schnittY=r.y+(r.height-schnittH)/2;
   } else {
-    imgW=srcW*ratio;imgH=srcH*ratio;imgX=(r.width-imgW)/2;imgY=(r.height-imgH)/2;
+    imgW=srcW*ratio;imgH=srcH*ratio;imgX=r.x+(r.width-imgW)/2;imgY=r.y+(r.height-imgH)/2;
   }
   const back=pts=>denormalizePtsForView(pts,v),k=getFrameForView(v).w/f0.h; // der Plan ist nach dem Drehen anders groß
   refPts=back(cur);
@@ -4946,13 +5100,12 @@ function initSwipeDelete(){
   const list=document.getElementById('rlist');
   let startX=0,startY=0,target=null,targetIdx=-1;
   list.addEventListener('touchstart',e=>{
-    const rc=e.target.closest('.rc');
+    const rc=e.target.closest('.rz');
     if(!rc)return;
     startX=e.touches[0].clientX;startY=e.touches[0].clientY;
     target=rc;
     // find room index
-    const all=[...list.querySelectorAll('.rc')];
-    targetIdx=all.indexOf(rc);
+    targetIdx=+rc.dataset.room;
   },{passive:true});
   list.addEventListener('touchmove',e=>{
     if(!target)return;
@@ -4989,7 +5142,6 @@ function updToolbarLockState(){
   ['btn-rotate','btn-del-plan'].forEach(id=>{
     const b=document.getElementById(id);if(b)b.classList.toggle('tb-locked',!hasViewPlan);
   });
-  document.getElementById('btn-load').classList.toggle('primary',!hasViewPlan);
   document.getElementById('drop-hint').style.display=hasViewPlan?'none':'';
   document.getElementById('drop-title').textContent=viewMode==='schnitt'?'Schnittzeichnung laden':'Grundriss laden';
   updStatus();
@@ -5487,14 +5639,14 @@ function updSchnittParam(key,val){
 const OB_KEY='measup_intro_aus',OB_SEEN='measup_intro_gezeigt';
 const Intro=(()=>{
   // data-a: Art der Bewegung, data-t: Beginn,Dauer in Sekunden
-  const I='stroke="#1c2b3a" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"',N='fill="none"',G='stroke="#b0740a" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"';
+  const I='stroke="#1d1d1f" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"',N='fill="none"',G='stroke="#0071e3" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"';
   const draw=(d,t,l,s=I)=>`<path d="${d}" ${N} ${s} pathLength="1" data-a="draw" data-t="${t},${l}"/>`;
   const show=(x,t,l=.4,a='in')=>`<g data-a="${a}" data-t="${t},${l}">${x}</g>`;
-  const pen=(d,t,l)=>`<path d="${d}" fill="none"/><g data-a="pen" data-t="${t},${l}"><circle r="13" fill="#b0740a" opacity=".22"/><circle r="5" fill="#b0740a"/></g>`;
-  const tap=(x,y,t)=>`<circle cx="${x}" cy="${y}" r="16" fill="#b0740a" data-a="tap" data-t="${t},.6"/>`;
+  const pen=(d,t,l)=>`<path d="${d}" fill="none"/><g data-a="pen" data-t="${t},${l}"><circle r="13" fill="#0071e3" opacity=".22"/><circle r="5" fill="#0071e3"/></g>`;
+  const tap=(x,y,t)=>`<circle cx="${x}" cy="${y}" r="16" fill="#0071e3" data-a="tap" data-t="${t},.6"/>`;
   const txt=(x,y,s,m='middle')=>`<text x="${x}" y="${y}" text-anchor="${m}">${s}</text>`;
   const pill=(x,y,s,w=48)=>`<rect x="${x-w/2}" y="${y-11}" width="${w}" height="18" rx="4" fill="#fff" stroke="#d9dcdf"/>${txt(x,y+2,s)}`;
-  const tile=(y,i,s)=>`<rect x="78" y="${y}" width="164" height="42" rx="7" fill="#fff" stroke="#d9dcdf"/><g transform="translate(90 ${y+9}) scale(.72)" fill="none" stroke="#b0740a" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="${i}"/></g>${txt(126,y+25,s,'start')}`;
+  const tile=(y,i,s)=>`<rect x="78" y="${y}" width="164" height="42" rx="7" fill="#fff" stroke="#d9dcdf"/><g transform="translate(90 ${y+9}) scale(.72)" fill="none" stroke="#0071e3" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="${i}"/></g>${txt(126,y+25,s,'start')}`;
   const rough='M88 48C130 42 190 52 236 46C240 80 230 118 238 154C190 160 130 148 86 156C92 120 82 84 88 48',room='M88 48H236V154H88Z';
   const S=[
     {h:'Projekt anlegen, Aufmaß wählen',p:'Ein Projekt je Auftrag. Darin wählst du: measup liest den Plan automatisch aus, oder du startest selbst mit Geschoss, freier Skizze oder Fassade.',d:5.5,
@@ -5504,7 +5656,7 @@ const Intro=(()=>{
      s:show('<rect x="52" y="20" width="216" height="160" rx="3" fill="#fff" stroke="#d9dcdf"/><path d="M76 44H244V152H76ZM160 44V88M160 112V152" fill="none" stroke="#8d979f" stroke-width="5"/>',.2,.5,'up')
       +tap(76,166,1.1)+tap(244,166,1.6)+draw('M76 166H244',1.7,.6,'stroke="#1a7a3a" stroke-width="2"')+show(pill(160,166,'8,00 m'),2.3)
       +tap(79,47,3.1)+tap(157,47,3.6)+tap(157,149,4.1)+tap(79,149,4.6)+draw('M79 47H157V149H79Z',3.2,1.9,G)
-      +show('<path d="M79 47H157V149H79Z" fill="#b0740a" opacity=".16"/>'+txt(118,94,'Wohnen')+txt(118,110,'20,00 m²'),5.2)},
+      +show('<path d="M79 47H157V149H79Z" fill="#0071e3" opacity=".16"/>'+txt(118,94,'Wohnen')+txt(118,110,'20,00 m²'),5.2)},
     {h:'Freie Skizze: ohne Plan',p:'Raum mit Stift oder Finger grob zeichnen. measup zieht die Linien gerade und fragt nach den fehlenden Maßen. Das 3D-Modell wächst mit.',d:8,
      s:`<g data-a="out" data-t="2.400,.4">${draw(rough,.4,1.8)}${pen(rough,.4,1.8)}</g>`
       +`<g data-a="out" data-t="5.200,.5">${show(`<path d="${room}" fill="#fff" ${I}/>`,2.4)}${draw('M88 48H236',3,.4,G)}${show(pill(162,48,'5,00 m'),3.3)}${draw('M236 48V154',3.9,.4,G)}${show(pill(236,101,'4,00 m'),4.2)}</g>`
@@ -5512,11 +5664,11 @@ const Intro=(()=>{
     {h:'Fassade: Seite für Seite zum Haus',p:'Ansicht zeichnen, bemaßen, Fenster und Türen eintragen. Setzt du die nächste Seite an, entsteht daraus das ganze Haus.',d:7.5,
      s:draw('M62 158V86L112 46L162 86V158Z',.4,1.6)+pen('M62 158V86L112 46L162 86V158Z',.4,1.6)
       +show('<path d="M62 158V86L112 46L162 86V158Z" fill="#efe6d6"/><path d="M62 158V86L112 46L162 86V158Z" fill="none" '+I+'/>',2)
-      +show(`<path d="M76 100H98V122H76ZM126 100H148V122H126Z" fill="#cfe0ea" ${I}/>`,2.5,.4)+show(`<path d="M102 158V126H122V158Z" fill="#b98a4a" ${I}/>`,2.9)
+      +show(`<path d="M76 100H98V122H76ZM126 100H148V122H126Z" fill="#cfe0ea" ${I}/>`,2.5,.4)+show(`<path d="M102 158V126H122V158Z" fill="#9a6a35" ${I}/>`,2.9)
       +tap(162,122,3.6)+show(`<path d="M162 158V86L262 66V134Z" fill="#dccfb8" ${I}/><path d="M190 104V124L212 119V99ZM226 96V116L246 111V91Z" fill="#cfe0ea" ${I}/>`,4,.6,'left')
       +show(`<path d="M112 46L162 86L262 66L212 28Z" fill="#a35f49" ${I}/>`,4.9,.6,'drop')+show(pill(112,174,'8,00 m')+pill(222,164,'10,00 m',54),5.7)},
     {h:'Fertig: PDF mit allen Flächen',p:'Wände, Decken, Abzüge und Laibungen stehen übersichtlich in einem PDF. Alles bleibt gespeichert, im Büro machst du einfach weiter.',d:6,
-     s:show('<rect x="92" y="14" width="136" height="172" rx="4" fill="#fff" stroke="#d9dcdf"/><rect x="92" y="14" width="136" height="26" rx="4" fill="#1c2b3a"/><text x="102" y="31" style="fill:#fff">Aufmaß</text>',.2,.5,'up')
+     s:show('<rect x="92" y="14" width="136" height="172" rx="4" fill="#fff" stroke="#d9dcdf"/><rect x="92" y="14" width="136" height="26" rx="4" fill="#1d1d1f"/><text x="102" y="31" style="fill:#fff">Aufmaß</text>',.2,.5,'up')
       +[['Wohnen','40,60'],['Küche','31,20'],['Bad','24,20']].map(([a,b],i)=>show(txt(102,64+i*24,a,'start')+txt(218,64+i*24,b+' m²','end')+`<path d="M102 ${71+i*24}H218" stroke="#d9dcdf"/>`,1+i*.6,.4,'up')).join('')
       +draw('M102 140H218',3,.5,G)+show(txt(102,160,'Gesamt','start')+txt(218,160,'96,00 m²','end'),3.4)
       +show(`<circle cx="228" cy="172" r="15" fill="#1a7a3a"/><path d="M221 172l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,4.1,.4,'pop')},
@@ -5954,7 +6106,7 @@ function drawF(r,c,X,Y){ // Sockel und Öffnungen in der Skizze
   const p=(x,y)=>({x:x+c.x0,y:c.yb-y});let o='';
   if(c.sF.length>2)o+=`<polygon points="${c.sF.map(q=>X(p(q.x,q.y))+','+Y(p(q.x,q.y))).join(' ')}" fill="url(#hs)" opacity=".7"/>`;
   c.rects.forEach(q=>{const a=p(q.x0,q.y1),b=p(q.x1,q.y0),on=q.o.id===sel;
-    o+=`<rect x="${X(a)}" y="${Y(a)}" width="${Math.max(1,X(b)-X(a))}" height="${Math.max(1,Y(b)-Y(a))}" fill="${q.o.typ==='Tür'?'#d9cbb6':q.o.typ==='Fenster'?'#cfe0ea':'#e4e4e4'}" stroke="${on?'#b0740a':'#1c2b3a'}" stroke-width="${on?4:1.5}"/>`;});
+    o+=`<rect x="${X(a)}" y="${Y(a)}" width="${Math.max(1,X(b)-X(a))}" height="${Math.max(1,Y(b)-Y(a))}" fill="${q.o.typ==='Tür'?'#d9cbb6':q.o.typ==='Fenster'?'#cfe0ea':'#e4e4e4'}" stroke="${on?'#0071e3':'#1c2b3a'}" stroke-width="${on?4:1.5}"/>`;});
   return o;
 }
 function build3dF(r,hot,o3){
@@ -6199,7 +6351,7 @@ function drawSvg(c,ask){
     let o='';
     if(path.length){
       o+=`<polyline points="${path.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#1c2b3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-      o+=`<circle cx="${path[0].x}" cy="${path[0].y}" r="11" fill="#fff" stroke="#b0740a" stroke-width="3"/>`;
+      o+=`<circle cx="${path[0].x}" cy="${path[0].y}" r="11" fill="#fff" stroke="#0071e3" stroke-width="3"/>`;
       if(tapsOnly)path.slice(1).forEach(p=>o+=`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#1c2b3a"/>`);
     }
     s.innerHTML=o;return;
@@ -6219,13 +6371,13 @@ function drawSvg(c,ask){
   P.forEach((a,i)=>{
     const b=P[(i+1)%n],e=r.edges[i],l=dist(a,b)||1e-9,nx=(b.y-a.y)/l*sg,ny=-(b.x-a.x)/l*sg;
     const active=e.id===sel||i===hot;
-    o+=`<line x1="${X(a)}" y1="${Y(a)}" x2="${X(b)}" y2="${Y(b)}" stroke="${active?'#b0740a':'#1c2b3a'}" stroke-width="${active?7:4}" stroke-linecap="round"/>`;
+    o+=`<line x1="${X(a)}" y1="${Y(a)}" x2="${X(b)}" y2="${Y(b)}" stroke="${active?'#0071e3':'#1c2b3a'}" stroke-width="${active?7:4}" stroke-linecap="round"/>`;
     placed(r,e,l,sg).forEach(q=>{const A={x:a.x+(b.x-a.x)*q.s/l,y:a.y+(b.y-a.y)*q.s/l},B={x:a.x+(b.x-a.x)*q.e/l,y:a.y+(b.y-a.y)*q.e/l};
       o+=`<line x1="${X(A)}" y1="${Y(A)}" x2="${X(B)}" y2="${Y(B)}" stroke="#fff" stroke-width="${q.o.typ==='Tür'?9:3}"/>`;});
     labels.push({i,l,nx,ny,px:l*view.k,mx:(+X(a)+ +X(b))/2,my:(+Y(a)+ +Y(b))/2,e});
   });
-  if(ask&&ask.v!=null){const v=P[ask.v];o+=`<line x1="${X(v)}" y1="${Y(v)}" x2="${X(v)}" y2="${Y({x:0,y:c.yb})}" stroke="#b0740a" stroke-width="3" stroke-dasharray="8 7"/>`;}
-  if(ask&&ask.d)o+=`<line x1="${X(P[ask.d[0]])}" y1="${Y(P[ask.d[0]])}" x2="${X(P[ask.d[1]])}" y2="${Y(P[ask.d[1]])}" stroke="#b0740a" stroke-width="3" stroke-dasharray="8 7"/>`;
+  if(ask&&ask.v!=null){const v=P[ask.v];o+=`<line x1="${X(v)}" y1="${Y(v)}" x2="${X(v)}" y2="${Y({x:0,y:c.yb})}" stroke="#0071e3" stroke-width="3" stroke-dasharray="8 7"/>`;}
+  if(ask&&ask.d)o+=`<line x1="${X(P[ask.d[0]])}" y1="${Y(P[ask.d[0]])}" x2="${X(P[ask.d[1]])}" y2="${Y(P[ask.d[1]])}" stroke="#0071e3" stroke-width="3" stroke-dasharray="8 7"/>`;
   P.forEach(p=>o+=`<circle cx="${X(p)}" cy="${Y(p)}" r="6" fill="#fff" stroke="#1c2b3a" stroke-width="2"/>`);
   // Lange Wände zuerst beschriften. Wo kein Platz ist, nach innen, sonst nur der Buchstabe.
   labels.sort((a,b)=>b.px-a.px).forEach(q=>{
@@ -6234,7 +6386,7 @@ function drawSvg(c,ask){
       const bw=t.length*9.5,off=Math.abs(q.nx)>.7?18+bw/2:26,x=q.mx+q.nx*off*f,y=q.my+q.ny*off*f;return{t,x,y,x0:x-bw/2,x1:x+bw/2,y0:y-11,y1:y+11};});
     const hitsWall=t=>P.some((a,i)=>{const b=P[(i+1)%n],ax=+X(a),ay=+Y(a),bx=+X(b),by=+Y(b);for(let z=0;z<=20;z++){const x=ax+(bx-ax)*z/20,y=ay+(by-ay)*z/20;if(x>t.x0-3&&x<t.x1+3&&y>t.y0-2&&y<t.y1+2)return true;}return false;});
     const t=tries.find(t=>!boxes.some(b=>t.x0<b.x1&&t.x1>b.x0&&t.y0<b.y1&&t.y1>b.y0)&&!hitsWall(t))||tries[2];
-    boxes.push(t);lab+=`<text x="${t.x}" y="${t.y+5}" text-anchor="middle" font-size="16" font-weight="${q.e.len?650:400}" fill="${known?(q.e.len?'#1c2b3a':'#5f6a75'):'#b0740a'}">${t.t}</text>`;
+    boxes.push(t);lab+=`<text x="${t.x}" y="${t.y+5}" text-anchor="middle" font-size="16" font-weight="${q.e.len?650:400}" fill="${known?(q.e.len?'#1c2b3a':'#5f6a75'):'#0071e3'}">${t.t}</text>`;
   });
   s.innerHTML=o+lab;
 }
@@ -6290,7 +6442,7 @@ function results(r,c,open){
 let focusAsk=false,hotI=-1,lastAsk=null;
 function render(){
   const r=R(),has=r.verts.length>2,c=has?compute(r):null;
-  $('head').innerHTML=`<button data-do="back">← Zurück</button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="${fas&&has&&freeEnds(r).r?'plus:r:'+S.rooms.indexOf(freeEnds(r).r):'newRoom'}">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}${has||S.rooms.length>1?'<button class="del" data-do="delRoom">'+(fas?'Seite':'Raum')+' löschen</button>':''}`;
+  $('head').innerHTML=`<button data-do="back" class="zur" aria-label="Zurück zum Projekt"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M16 5l-8 8 8 8"/></svg></button><span class="where">${esc((currentProject?currentProject.name+' / ':'')+floor.name)}</span>${S.rooms.map((x,i)=>`<button data-do="room:${i}" class="${i===S.cur?'on':''}">${esc(x.name)}</button>`).join('')}<button data-do="${fas&&has&&freeEnds(r).r?'plus:r:'+S.rooms.indexOf(freeEnds(r).r):'newRoom'}">+ ${fas?'Seite':'Raum'}</button><span class="sp"></span><span id="st" class="st${state==='err'?' err':''}" role="status">${stText()}</span><button data-do="undo" ${undo.length||path.length?'':'disabled'}>Rückgängig</button>${has?'<button data-do="redraw">Neu zeichnen</button>':''}${has||S.rooms.length>1?'<button class="del" data-do="delRoom">'+(fas?'Seite':'Raum')+' löschen</button>':''}`;
   const md=has?curMode():'skizze';$('stage').className=md==='skizze'?'only2':md==='3d'?'only3':'';
   $('seg').innerHTML=has?[['skizze','Skizze'],['beide','Beide'],['3d','3D']].filter(x=>x[0]!=='beide'||!small()).map(x=>`<button data-do="mode:${x[0]}" class="${x[0]===md?'on':''}" aria-pressed="${x[0]===md}">${x[1]}</button>`).join(''):'';
   const open=has?issues(r,c):[],ask=open.find(q=>!r.skipped.includes(q.id))||null;
@@ -6490,7 +6642,7 @@ function build3d(r,hot,cut){ // cut: Wände in dieser Höhe abschneiden, ohne Da
     const b=P[(i+1)%n],l=dist(a,b)||1e-9,dx=(b.x-a.x)/l,dy=(b.y-a.y)/l,nx=-dy*sg,ny=dx*sg,e=r.edges[i];
     const at=(s,d=0)=>({x:a.x+dx*s-nx*d,y:a.y+dy*s-ny*d}),tops=c.tops[i],hot1=e.id===sel||i===hot;
     const top=s=>{const t=s/l;for(let k=1;k<tops.length;k++)if(t<=tops[k][0]+1e-9){const[u,g]=tops[k-1],[w,h]=tops[k];return w-u<1e-9?h:g+(h-g)*(t-u)/(w-u);}return tops[tops.length-1][1];};
-    const k=.90+.10*(nx*.5+ny*.86),col=hot1?rgb([.93,.76,.44],k):rgb([.97,.97,.96],k),out={a,b,nx,ny,i,l,fill:[],deco:[],line:[],mid:W(at(l/2),top(l/2)/2),foot:W(at(l/2,.3),0)};
+    const k=.90+.10*(nx*.5+ny*.86),col=hot1?rgb([.60,.79,.98],k):rgb([.97,.97,.96],k),out={a,b,nx,ny,i,l,fill:[],deco:[],line:[],mid:W(at(l/2),top(l/2)/2),foot:W(at(l/2,.3),0)};
     const ops=placed(r,e,l,sg).map(q=>{const y0=q.o.typ==='Tür'?0:q.o.sill!=null?q.o.sill:Math.max(0,Math.min(.9,H-q.o.h-.1));return{...q,y0,y1:y0+q.o.h};});
     const cut=[...new Set([0,l,...tops.map(t=>t[0]*l),...ops.flatMap(q=>[q.s,q.e])])].sort((x,y)=>x-y);
     for(let z=1;z<cut.length;z++){
@@ -6547,7 +6699,7 @@ function kamera(cv,cam,S3){ // Abbildung Raum -> Bildpunkt, dazu Strahl und Vers
 }
 function gl3(G,cv,cam,S3){ // zeichnet die Szene und gibt die Abbildung Raum -> Bildpunkt zurück
   const{gl,m}=G,{rows,pr,E}=kamera(cv,cam,S3);
-  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.925,.935,.945,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...(S3.grund||[.925,.935,.945]),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(m,false,new Float32Array([0,1,2,3].flatMap(c=>rows.map(x=>x[c]))));
   const put=(vs,kind)=>{if(!vs.length)return;gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vs.flatMap(x=>[...x[0],...x[1]])),gl.DYNAMIC_DRAW);gl.drawArrays(kind,0,vs.length);};
   const ink=(ps,al)=>ps.map(p=>[p,[.11,.17,.23,al]]);
@@ -6717,7 +6869,7 @@ async function nachsenden(id){
 }
 const count=f=>{const d=docOf(f);return d?d.rooms.filter(r=>r.verts.length>2).length:0;};
 window.addEventListener('pagehide',()=>{if(floor&&state!=='ok')push();});
-return{open,exportRooms,count,raus,D3:{init:init3d,paint:gl3,kamera,room:room3d,tri:triangulate,orbit,hit:hitTri}};
+return{open,exportRooms,count,raus,umriss:f=>{const d=docOf(f),x=d&&d.rooms.find(q=>!q.fas&&q.verts.length>2);return x?{P:solve(x).P.map(p=>({x:p.x,y:p.y})),name:x.name}:null;},D3:{init:init3d,paint:gl3,kamera,room:room3d,tri:triangulate,orbit,hit:hitTri}};
 })();
 
 // ── 3D-Ansicht des Geschosses ──────────────────────────────
@@ -6747,10 +6899,10 @@ function build(){
   if(!list.length){S3=null;return;}
   const all=list.flatMap(x=>x.P),xs=all.map(p=>p.x),ys=all.map(p=>p.y),mm=a=>[Math.min(...a),Math.max(...a)],[x0,x1]=mm(xs),[y0,y1]=mm(ys),cx=(x0+x1)/2,cy=(y0+y1)/2;
   const H=Math.max(...list.map(x=>low?Math.min(CUT,x.H):x.H));
-  S3={H,walls:[],floor:[],roof:[],roofL:[],rad:Math.hypot(x1-x0,y1-y0,H)/2};
+  S3={H,walls:[],floor:[],roof:[],roofL:[],rad:Math.hypot(x1-x0,y1-y0,H)/2,grund:[.827,.902,.741]};
   list.forEach(x=>{
-    const s=V.room(x.P,x.H,x.slopes,{x:cx,y:cy},low?CUT:0),hot=x.i===selRoom;if(x.rm.offen)s.walls=s.walls.filter(w=>!x.rm.offen.includes(w.i));
-    if(hot){s.floor.forEach(v=>v[1]=[.95,.80,.52,1]);s.walls.forEach(w=>w.fill.forEach(v=>v[1]=[v[1][0]*.99,v[1][1]*.93,v[1][2]*.78,1]));}
+    const s=V.room(x.P,x.H,x.slopes,{x:cx,y:cy},low?CUT:0),hot=x.i===selRoom,bo=Bild.ton(x.rm.name);s.floor.forEach(v=>v[1]=bo);s.roof.forEach(v=>v[1]=[.93,.89,.82,v[1][3]]);if(x.rm.offen)s.walls=s.walls.filter(w=>!x.rm.offen.includes(w.i));
+    if(hot){s.floor.forEach(v=>v[1]=[.42,.70,.96,1]);s.walls.forEach(w=>w.fill.forEach(v=>v[1]=[v[1][0]*.86,v[1][1]*.94,1,1]));}
     s.walls.forEach(w=>w.room=x.i);const p=inner(x.P);x.at=[p.x-cx,(low?Math.min(CUT,x.H):x.H)*.5,p.y-cy];x.floor=s.floor;
     ['walls','floor','roof','roofL'].forEach(q=>S3[q].push(...s[q]));
   });
@@ -6777,10 +6929,9 @@ function note(){
 }
 // Nach jeder Änderung an Räumen, Maßstab oder Auswahl (aus updSidebar)
 function sync(){
-  const ok=can(),b=$('btn-3d');b.style.display=ok?'':'none';
+  const ok=can();
   if(on&&(!ok||viewMode!=='grundriss')){close();return;}
-  const g=$('btn-gdr');g.style.display=ok||dach()?'':'none';$('sep-views').style.display=g.style.display;
-  b.classList.toggle('active',on);g.classList.toggle('active',!on&&viewMode==='grundriss');
+  ansichten();
   if(on){build();$('m3-cap').textContent=note();paint();}
 }
 function open(){if(on||!can())return;if(tool==='split')setTool('select');if(viewMode!=='grundriss')setView('grundriss');hideMag();on=true;Object.assign(cam,START);apply();}
@@ -6799,7 +6950,7 @@ $('m3-gl').addEventListener('contextmenu',e=>e.preventDefault());
 $('m3-gl').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;});
 $('m3-gl').addEventListener('webglcontextrestored',paint);
 new ResizeObserver(paint).observe($('m3'));
-return{open,close,sync,setLow,reset,inner,get on(){return on;}};
+return{kann:can,inner,open,close,sync,setLow,reset,inner,get on(){return on;}};
 })();
 // ── 3D-HAUS: alle Geschosse übereinander ───────────────────
 // Reine Ansicht für den Kunden, Flächen kommen weiter aus roomStats. Rechnet in Metern, y zeigt wie im Plan nach unten.
