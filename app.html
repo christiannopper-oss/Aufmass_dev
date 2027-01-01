@@ -53,7 +53,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:v
 #auto-foot{padding:12px 20px;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0}#auto-foot .btn-new{flex:1}#auto-foot .btn-new:disabled{background:var(--bg3);color:var(--txt2);cursor:default}
 #auto-screen .floor-header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}.au-card .exp-check-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}.au-card .exp-check-row input{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:var(--ak)}
 #mw-room.dock{left:10px!important;right:10px!important;top:auto!important;bottom:10px!important;width:auto!important;max-width:none;transform:none!important}#mw-room.dock .modal{max-width:640px;margin:0 auto;width:auto}#mw-room.dock #m-h-row{display:none!important}#mw-room.dock .mbody>label{display:none}@media(max-width:820px){#mw-room.dock{position:fixed}#mw-room.dock .chips button{padding:0 10px}}
-.au-hint{max-width:70ch;font-size:16px;line-height:1.45;color:var(--txt2);margin-bottom:14px}
+.au-mehr{margin-top:16px;min-height:48px}.au-hint{max-width:70ch;font-size:16px;line-height:1.45;color:var(--txt2);margin-bottom:14px}
 .au-load{max-width:460px;margin:14vh auto 0;text-align:center;color:var(--txt)}.au-load b{font-size:18px;font-weight:600}.au-load p{margin:10px 0 20px;font-size:16px;line-height:1.45;color:var(--txt2)}
 .au-bar{height:6px;margin-top:18px;border-radius:3px;background:var(--border);overflow:hidden}.au-bar i{display:block;height:100%;background:var(--ak);transition:width .3s}
 .au-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
@@ -654,6 +654,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </div>
 
 <script src="/lib/pdf-3.11.174.min.js"></script>
+<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='/lib/pdf.worker-3.11.174.min.js';</script>
 <script src="/lib/jspdf-2.5.1.umd.min.js"></script>
 <script>
 // ── SUPABASE CONFIG ────────────────────────────────────────
@@ -4080,15 +4081,20 @@ const Umriss=(()=>{
     }
     const sure=Math.abs(h)+Math.abs(v)>=4&&h!==0&&v!==0;
     // Drehung im Uhrzeigersinn, die den Plan aufrichtet
-    return{rot:h>0?(v>=0?0:270):h<0?(v>0?90:180):0,sure,h,v};
+    return{rot:drehung(h,v),sure,h,v};
   }
+  const drehung=(h,v)=>h>0?(v>=0?0:270):h<0?(v>0?90:180):0;
   const GESCH=/^(\d\.\s?)?(keller|unter|erd|ober|dach|staffel|zwischen)geschoss( \d)?$|^(\d\.\s?)(ober|unter)geschoss$|^(spitz|dach)boden$|^(KG|UG|EG|OG|DG|\d\.\s?OG)$/i;
   const LANG={KG:'Kellergeschoss',UG:'Untergeschoss',EG:'Erdgeschoss',OG:'Obergeschoss',DG:'Dachgeschoss'};
   // Ohne Text im PDF: Beschriftung aus den Strichen lesen, Maßzahlen senkrechter Ketten stehen um 90° gedreht
   async function readText(P,C,pause){
-    let u=null;for(const c of C.slice(0,5)){const Q=crop(P,c),K=chains(Q);if(!K||!K.seg.length)continue;const v=upright(Q,K.seg);if(!u||v.sure)u=v;if(v.sure)break;}
+    // Stehen die Ketten einzeln, kennt jedes Stück nur eine Richtung: erst alle zusammen ergeben die Drehung
+    let u=null,h=0,v=0;for(const c of C){const Q=crop(P,c),K=chains(Q);if(!K||!K.seg.length)continue;u=upright(Q,K.seg);if(u.sure)break;h+=u.h;v+=u.v;}
     if(!u)return;
-    try{await pause();const a=Schrift.read(P,u.rot);await pause();P.t=P.t.concat(a,Schrift.read(P,(u.rot+90)%360).filter(t=>/^\d+([.,]\d+)?$/.test(t.s)));P.gelesen=true;}catch(e){console.warn('Beschriftung nicht lesbar',e);}
+    try{await pause();let a=null;
+      if(!u.sure){u={rot:drehung(h,v)};
+        if(!h||!v){let b=-1;for(const rot of [0,90,180,270]){const t=Schrift.read(P,rot),n=t.reduce((n,t)=>n+(/[a-zäöü]{3}/i.test(t.s)?t.s.length:0),0);if(n>b){b=n;a=t;u={rot};}await pause();}}} // zu wenig Ketten: die Richtung mit den meisten Wörtern
+      P.rot=u.rot;if(!a)a=Schrift.read(P,u.rot);await pause();P.t=P.t.concat(a,Schrift.read(P,(u.rot+90)%360).filter(t=>/^\d+([.,]\d+)?$/.test(t.s)));P.gelesen=true;}catch(e){console.warn('Beschriftung nicht lesbar',e);}
   }
   async function sheet(P,step=()=>{}){
     const out=[],C=parts(P),rest=[];let no=0,hint=null;
@@ -4098,12 +4104,13 @@ const Umriss=(()=>{
     const words=P.t.filter(t=>GESCH.test(t.s)&&t.s.length>3),txt=P.t.map(t=>t.s).join(' ');
     for(const c of C){
       step(no++/C.length);await pause();
-      const Q=crop(P,c),K=chains(Q);if(!K||!K.seg.length)continue; // Legende, Schriftfeld
-      let n=K.sc||null,sure=!!n;const g=await guessScale(Q,n||hint,pause);
+      // Ohne Maßkette: Legende, Schriftfeld oder ein Grundriss, dessen Ketten weiter weg stehen. Den verraten die Türen
+      const Q=crop(P,c),K0=chains(Q),K=K0&&K0.seg.length?K0:null;
+      let n=K&&K.sc||null,sure=!!n;const g=await guessScale(Q,n||hint,pause);
       if(!n&&g.hit>=3&&g.hit>=2*g.alt){n=g.n;sure=g.hit>=4;}
       if(!hint&&sure)hint=n;
       const m=n?72/.0254/n:0;let ok=false;
-      if(m&&(g.hit>=3||(words.length&&!P.gelesen))){
+      if(m&&(g.hit>=3||(K&&words.length&&!P.gelesen))){
         await pause();
         const B=allRooms(Q,m).groups.filter(b=>b.f.length>1&&b.sum>12);
         B.forEach((b,i)=>{
@@ -4112,14 +4119,14 @@ const Umriss=(()=>{
           out.push({kind:'grundriss',box,n,sure,rooms:b.f.filter(f=>f.on).length,area:b.sum});
         });
       }
-      if(!ok)rest.push({c,Q,n,sure});
+      if(!ok&&K)rest.push({c,Q,n,sure});
     }
     const G=out.slice(),sn=G.length?G[0].n:null;
     for(const {c,Q,n,sure} of rest){
       // Schnitt: schräge Dachlinien in beide Richtungen oder der Titel; sonst Decken-, Treppen- und Detailpläne
       let up=0,dn=0;for(let i=0;i<Q.w.length;i++){const dx=Q.s[4*i+2]-Q.s[4*i],dy=Q.s[4*i+3]-Q.s[4*i+1],l=Math.hypot(dx,dy);if(l<20*MM)continue;const a=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;if(a>14&&a<76){if(dx*dy>0)up+=l;else dn+=l;}}
       const k=n||sn,L=pens(Q,72/.0254/(k||100))[0];if(!L||!L.length||!polys(L).some(f=>inner(f.P).r>.9))continue; // nur Maßketten
-      const gable=Math.min(up,dn)/MM,big=!k||k>=50;
+      const gable=Math.min(up,dn)/MM,big=(!k||k>=50)&&!(/ansicht/i.test(txt)&&!/schnitt/i.test(txt)); // Ansichten haben auch Dachlinien
       out.push({kind:big&&(P.t.length&&!P.gelesen?/schnitt/i.test(txt)&&(gable>60||/\bschnitt\b/i.test(Q.t.map(t=>t.s).join(' ')))&&!G.length:gable>60)?'schnitt':'rest',box:{...c},n:k,sure:!!n&&sure,gable});
     }
     G.forEach(o=>{const w=words.slice().sort((a,b)=>dist(a,o.box)-dist(b,o.box))[0];if(w&&(G.length===1||dist(w,o.box)<30*MM))o.title=nice(w);});
@@ -4128,6 +4135,7 @@ const Umriss=(()=>{
     if(oT.length&&oT.length===oW.length)oT.flatMap(o=>oW.map(w=>({o,w,d:dist(w,o.box)}))).sort((a,b)=>a.d-b.d).forEach(({o,w})=>{if(!o.title&&!G.some(x=>x.title===nice(w)))o.title=nice(w);});
     for(const o of out){const Q=crop(P,o.box),K=chains(Q);o.up=upright(Q,K?K.seg:[]);}
     const s=out.find(o=>o.up.sure);if(s)out.forEach(o=>{if(!o.up.sure)o.up={...o.up,rot:s.up.rot,sure:true};}); // ein Blatt ist einheitlich gedreht
+    else if(P.rot!==undefined)out.forEach(o=>{o.up={...o.up,rot:P.rot};});
     return out.sort((a,b)=>(a.kind!=='grundriss')-(b.kind!=='grundriss')||(b.area||0)-(a.area||0)||(b.gable||0)-(a.gable||0));
   }
   const nice=w=>LANG[w.s.toUpperCase()]||w.s;
@@ -4523,15 +4531,18 @@ const Tueren=(()=>{
 const Auto=(()=>{
   const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ART=['Kellergeschoss','Erdgeschoss','1. Obergeschoss','2. Obergeschoss','Obergeschoss','Dachgeschoss','Spitzboden'],wait=(t=0)=>new Promise(r=>setTimeout(r,t));
-  let Z=[],job=0,scans=0,ST=null,off=[],busy='',done=null,naming=false,keepT=null,hMiss=false;
+  let Z=[],job=0,scans=0,bad=0,ST=null,SCH={id:null,Z:[]},mehr=false,lädt=false,leer=false,off=[],busy='',done=null,naming=false,keepT=null,hMiss=false;
   const cur=()=>currentFloor&&currentFloor.dach_config&&currentFloor.dach_config.auto||null;
   const rank=n=>/keller|unter|^KG|^UG/i.test(n)?0:/erd|^EG/i.test(n)?1:/dach|staffel|^DG/i.test(n)?8:/spitz/i.test(n)?9:2+(parseInt(n)||1)*.1;
 
   // ── 1. Plan laden und Zeichnungen finden ──
-  function start(){$('auto-file').value='';$('auto-file').click();}
+  // dazu = weitere Pläne zu den Zeichnungen, die gerade geprüft werden
+  function start(dazu){mehr=!!dazu&&Z.length>0;$('auto-file').value='';$('auto-file').click();}
   function bar(t,p){$('auto-body').innerHTML=`<div class="au-load" role="status"><b>${esc(t)}</b><div class="au-bar"><i style="width:${Math.round(p*100)}%"></i></div></div>`;}
   async function load(list){
-    if(!list||!list.length)return;const me=++job;Z=[];ST=null;scans=0;let bad=0;
+    if(!list||!list.length||!currentProject)return;const me=++job,neu=[];
+    if(!mehr){scans=bad=0;ST=null;Z=SCH.id===currentProject.id?SCH.Z.slice():[];} // Schnitte von vorhin gelten auch für neue Geschosse
+    mehr=false;lädt=true;
     showScreen('auto');$('auto-title').textContent='Plan wird ausgewertet';$('auto-foot').style.display='none';bar('Plan wird geladen',0);
     const P=[];
     for(const f of list){try{const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;for(let i=1;i<=d.numPages;i++)P.push([d,i]);}catch(e){console.warn('PDF nicht lesbar',e);bad++;}if(me!==job)return;}
@@ -4542,12 +4553,12 @@ const Auto=(()=>{
         if(!L||L.w.length<20){scans++;continue;}
         const S=await Umriss.sheet(L,p=>{if(me===job)say(p*.8);});if(me!==job)return;
         if(S.length)await thumbs(page,S);if(me!==job)return;
-        S.forEach(o=>Z.push({...o,page,P:L,rot:o.up.rot,art:o.kind==='grundriss'?(o.title||''):o.kind==='schnitt'?'schnitt':'weg',dach:/dach|spitz/i.test(o.title||'')}));
+        S.forEach(o=>neu.push({...o,page,P:L,rot:o.up.rot,art:o.kind==='grundriss'?(o.title||''):o.kind==='schnitt'?'schnitt':'weg',dach:/dach|spitz/i.test(o.title||'')}));
       }catch(e){console.error('Blatt nicht auswertbar',e);bad++;}
     }
-    if(me!==job)return;
+    if(me!==job)return;lädt=false;const gleich=(a,b)=>a.kind===b.kind&&a.P.w.length===b.P.w.length&&a.P.W===b.P.W&&Object.keys(a.box).every(k=>Math.abs(a.box[k]-b.box[k])<1);Z=Z.filter(o=>!o.alt||!neu.some(n=>gleich(o,n)));leer=!neu.length&&Z.some(o=>!o.alt);if(!neu.length&&!leer)Z=[];Z=Z.concat(neu);
     const o=['grundriss','schnitt','rest'];Z.sort((a,b)=>o.indexOf(a.kind)-o.indexOf(b.kind)||(a.kind==='grundriss'?rank(a.title||'')-rank(b.title||''):0));
-    fromSection();pick(bad);
+    fromSection();pick();
   }
   async function shot(page,b,k){ // Ausschnitt eines Blatts als Bild
     const c=document.createElement('canvas');c.width=Math.round((b.x1-b.x0)*k);c.height=Math.round((b.y1-b.y0)*k);
@@ -4589,14 +4600,17 @@ const Auto=(()=>{
         if(!V.length)return;const y0=Math.min(...V.map(v=>v.y0)),v=V.filter(v=>v.y0<y0+.06).sort((a,b)=>a.l-b.l)[0]; // bis zur Decke, ab dem Fertigfußboden
         all.push({i:i-e,l:v.l,k:v.k,dach:eave>y0+.3});});
     });
+    // Fehlt einem Schnitt die Maßkette für ein Geschoss, ergibt sich dessen Fußboden aus den anderen Schnitten
+    const M=[...floors.values()].map(m=>new Map(m));
+    floors.forEach(Y=>M.forEach(X=>{const g=[...X.keys()].filter(i=>Y.has(i)).sort((a,b)=>b-a)[0];if(g!==undefined)X.forEach((y,i)=>{if(!Y.has(i))Y.set(i,Y.get(g)+y-X.get(g));});}));
     const out=new Map();
     all.forEach(g=>{const x=out.get(g.i)||out.set(g.i,{V:[],dach:false}).get(g.i),o=x.V.find(o=>Math.abs(o.l-g.l)<.03);x.dach=x.dach||g.dach;o?o.k+=g.k:x.V.push({l:g.l,k:g.k});});
     out.forEach(x=>{x.h=x.V.sort((a,b)=>b.k-a.k||a.l-b.l)[0].l;}); // sind sich die Schnitte uneins, zählt das häufigste Maß
     out.floors=floors;return out;
   }
-  const level=n=>/keller|unter/i.test(n)?-1:/erd/i.test(n)?0:/dach|staffel/i.test(n)?1+Z.filter(o=>/ober/i.test(o.art)).length:/ober/i.test(n)?parseInt(n)||1:null;
+  const level=n=>/keller|unter/i.test(n)?-1:/erd/i.test(n)?0:/dach|staffel/i.test(n)?1+new Set([...Z.map(o=>o.art),...floors.map(f=>f.name)].filter(n=>/ober/i.test(n))).size:/ober/i.test(n)?parseInt(n)||1:null;
   function fromSection(){ // Geschossnamen, Dachschrägen und Raumhöhen vorbelegen
-    const S=Z.filter(o=>o.kind==='schnitt'),G=Z.filter(isG);if(!S.length||!G.length)return;
+    const S=Z.filter(o=>o.kind==='schnitt'),G=Z.filter(isG);if(!S.length)return; // auch ohne Grundriss: vorhandene Geschosse brauchen die Höhen
     try{ST=storeys(S);}catch(e){console.warn('Schnitt nicht auswertbar',e);return;}
     const st=ST;
     const max=Math.max(0,...st.keys()),leer=G.filter(o=>!o.art);
@@ -4604,7 +4618,7 @@ const Auto=(()=>{
       const w=o=>Umriss.crop(o.P,o.box).t.reduce((n,t)=>n+(/garage|terrasse|küche|wohnen|hwr|windfang/i.test(t.s)?1:/kind|eltern|schlaf|ankleide/i.test(t.s)?-1:0),0),a=w(G[0]),b=w(G[1]);
       if(a!==b){const [e,d]=a>b?G:[G[1],G[0]];e.art='Erdgeschoss';d.art=(st.get(1)||{}).dach?'Dachgeschoss':'1. Obergeschoss';}
     }
-    G.forEach(match);
+    G.forEach(o=>{if(!o.hand)match(o);}); // von Hand gesetzte Haken bleiben
   }
   function match(o){const l=ST&&isG(o)&&o.art?level(o.art):null,x=l===null?null:ST.get(l);o.h=x?x.h:null;if(x&&x.dach&&l>0)o.dach=true;}
 
@@ -4648,7 +4662,7 @@ const Auto=(()=>{
     const X=(c,z)=>(c-z.o)/z.mir,ho=(e,z)=>{const s=e.out*z.mir<0?D.l:D.r;return s?D.y1-s.y(X(e.c,z)):99;};
     // Passt der Schnitt auch andersherum und kämen andere Höhen heraus, muss der Nutzer die Seiten prüfen
     const M=E.filter(e=>e.ax===b.ax),zwei=rate.some(x=>x!==b&&x.ax===b.ax&&x.s>b.s*.9&&M.some(e=>Math.abs(Math.min(D.h,ho(e,x))-Math.min(D.h,ho(e,b)))>.1));
-    return{b,M,zwei,xl:X(b.mir>0?b.e0:b.e1,b),xr:X(b.mir>0?b.e1:b.e0,b),ho:e=>ho(e,b)};
+    return{b,M,zwei,xl:X(b.mir>0?b.e0:b.e1,b),xr:X(b.mir>0?b.e1:b.e0,b),ho:e=>ho(e,b),hoch:r=>Math.max(...r.pts.map(p=>{const x=X(b.ax?p.ry*h:p.rx*w,b);return Math.min(D.h,D.l?D.y1-D.l.y(x):99,D.r?D.y1-D.r.y(x):99);}))};
   }
   function dachForm(o,R,W,H){ // Dachwerte eines Geschosses, dazu die Traufwände in R eintragen
     const l=level(o.art),C=[];
@@ -4660,6 +4674,8 @@ const Auto=(()=>{
     const c=C.sort((a,b)=>b.v-a.v)[0];if(!c)return null;
     const {D,p,q,m}=c,hl=x=>D.l?D.y1-D.l.y(x):D.h,hr=x=>D.r?D.y1-D.r.y(x):D.h,I=D.F.filter(x=>Math.min(hl(x),hr(x))>.1);if(!p&&I.length<2)return null;
     const xl=p?p.xl:I[0],xr=p?p.xr:I[I.length-1],kl=Math.max(.1,Math.min(D.h,hl(xl))),kr=Math.max(.1,Math.min(D.h,hr(xr))),knie=D.l?kl:kr,deg=t=>+(Math.atan(t)*180/Math.PI).toFixed(1),nl=deg((D.l||D.r).t),nr=deg((D.r||D.l).t);
+    // Unbenannte Flächen, in denen niemand stehen kann: Dachraum hinter der Abseitenwand
+    if(p)R.forEach(r=>{if(!r.on||!/^Raum \d+$/.test(r.name))return;const h=p.hoch(r);if(h<1.5)Object.assign(r,{on:false,name:'Abseite',warn:'Unter der Schräge, höchstens '+zf(Math.max(0,h))+' m hoch'});});
     if(p)p.M.forEach(e=>{
       const s=e.out*p.b.mir<0?'left':'right',d=e.out<0?p.b.e0-e.c:e.c-p.b.e1,h=p.ho(e);if(h>D.h-.05)return;
       if(d>.1){if(!/Gaube/.test(e.r.warn||''))e.r.warn=(e.r.warn?e.r.warn+'. ':'')+'Springt über die Traufe vor (Gaube), ohne Schräge gerechnet';return;}
@@ -4673,11 +4689,15 @@ const Auto=(()=>{
 
   // ── 2. Zeichnungen bestätigen ──
   const isG=o=>o.art!=='schnitt'&&o.art!=='weg';
-  function pick(bad){
+  // Schon angelegte, noch nicht übernommene Geschosse bekommen Höhe und Dachform aus einem nachgeladenen Schnitt
+  const wartet=f=>f.dach_config&&f.dach_config.auto&&f.dach_config.auto.rooms&&(f.dach_config.aktiv?f.dach_config.kniestockH==null:!f.dach_config.auto.h);
+  const offene=()=>Z.some(o=>o.art==='schnitt'&&!o.alt)?floors.filter(wartet):[];
+  function pick(){
     $('auto-title').textContent='Zeichnungen prüfen';const n=Z.filter(isG).length;
-    const hint=(scans?(scans===1?'Ein Blatt ist ein Scan oder Foto':scans+' Blätter sind Scans oder Fotos')+'. Dort kann measup nichts erkennen: Lege dafür ein „Geschoss“ an und zeichne die Räume von Hand. ':'')+(bad?'Ein Teil der Datei ließ sich nicht lesen. ':'');
+    const hint=(scans?(scans===1?'Ein Blatt ist ein Scan oder Foto':scans+' Blätter sind Scans oder Fotos')+'. Dort kann measup nichts erkennen: Lege dafür ein „Geschoss“ an und zeichne die Räume von Hand. ':'')+(bad?'Ein Teil der Datei ließ sich nicht lesen. ':'')+(leer?'Im zuletzt geladenen Plan hat measup keine Zeichnung gefunden. ':'');
     if(!Z.length){$('auto-body').innerHTML=`<div class="au-load"><b>Keine Zeichnung erkannt</b><p>${hint||'In diesem PDF hat measup keinen Grundriss gefunden. Lege ein „Geschoss“ an und zeichne die Räume von Hand.'}</p><button class="btn-new" onclick="Auto.start()">Anderen Plan laden</button></div>`;return;}
-    $('auto-body').innerHTML=`<p class="au-hint">${n?`measup hat ${n===1?'einen Grundriss':n+' Grundrisse'} gefunden. Wähle zu jeder Zeichnung, was sie zeigt. Ein Tipp auf das Bild vergrößert es.`:'measup hat keinen Grundriss sicher erkannt. Wähle selbst, welche Zeichnung ein Geschoss zeigt.'}</p>${hint?`<p class="au-hint">${hint}</p>`:''}<div class="au-grid">${Z.map((o,i)=>`<div class="au-card" id="au-${i}"></div>`).join('')}</div>`;
+    const sn=!n&&Z.some(o=>o.art==='schnitt');
+    $('auto-body').innerHTML=`<p class="au-hint">${sn?(offene().length?'measup hat nur Schnitte gefunden und kann daraus Raumhöhe und Dachform für deine vorhandenen Geschosse lesen.':'measup hat nur Schnitte gefunden. Lade den Grundriss dazu, dann liest measup Raumhöhe und Dachform daraus.'):n?`measup hat ${n===1?'einen Grundriss':n+' Grundrisse'} gefunden. Wähle zu jeder Zeichnung, was sie zeigt. Ein Tipp auf das Bild vergrößert es.`:'measup hat keinen Grundriss sicher erkannt. Wähle selbst, welche Zeichnung ein Geschoss zeigt.'}</p>${hint?`<p class="au-hint">${hint}</p>`:''}<div class="au-grid">${Z.map((o,i)=>`<div class="au-card" id="au-${i}"></div>`).join('')}</div><button class="tbtn au-mehr" onclick="Auto.start(true)">Weiteren Plan dazuladen</button>`;
     Z.forEach((o,i)=>card(i));$('auto-foot').style.display='flex';foot();
   }
   function card(i){
@@ -4687,12 +4707,13 @@ const Auto=(()=>{
       <select id="au-s${i}" onchange="Auto.art(${i},this.value)" class="${o.art===''?'miss':''}">${o.art===''?'<option value="" selected>Welches Geschoss?</option>':''}${ART.map(a=>`<option${o.art===a?' selected':''}>${a}</option>`).join('')}<option value="+"${frei||o.art===' '?' selected':''}>Anderer Name</option><option value="schnitt"${o.art==='schnitt'?' selected':''}>Schnitt</option><option value="weg"${o.art==='weg'?' selected':''}>Weglassen</option></select>
       ${frei||o.art===' '?`<input id="au-n${i}" value="${esc(o.art.trim())}" placeholder="z.B. Einliegerwohnung" aria-label="Name des Geschosses" oninput="Auto.name(${i},this.value)">`:''}
       ${isG(o)?`<label class="exp-check-row" for="au-d${i}"><input type="checkbox" id="au-d${i}"${o.dach?' checked':''} onchange="Auto.dach(${i},this.checked)"><span>Hat Dachschrägen</span></label>`:''}
-      ${o.art==='weg'?'':`<div class="au-row"><span class="rs">${isG(o)?(o.n?'Maßstab 1:'+Math.round(o.n)+(o.sure?'':', bitte prüfen')+(o.h&&!o.dach?' · Raumhöhe '+zf(o.h)+' m':''):'Maßstab fragt measup gleich ab'):'Für Geschosse mit Dachschrägen'}</span><button class="edit-btn" onclick="Auto.turn(${i})">Drehen</button></div>`}`;
+      ${isG(o)&&floors.some(f=>f.name===o.art.trim())?`<div class="rs warn-c">„${esc(o.art.trim())}“ gibt es im Projekt schon. measup legt es als weiteres Geschoss an.</div>`:''}
+      ${o.art==='weg'?'':`<div class="au-row"><span class="rs">${isG(o)?(o.n?'Maßstab 1:'+Math.round(o.n)+(o.sure?'':', bitte prüfen')+(o.h&&!o.dach?' · Raumhöhe '+zf(o.h)+' m':''):'Maßstab fragt measup gleich ab'):o.alt?'Aus dem vorigen Plan':'Für Raumhöhen und Dachschrägen'}</span><button class="edit-btn" onclick="Auto.turn(${i})">Drehen</button></div>`}`;
     el.querySelector('.au-pic').appendChild(turned(o.pic,o.rot));
   }
   function foot(){
-    const G=Z.filter(isG),miss=G.filter(o=>!o.art.trim()).length,b=$('auto-go');b.disabled=!G.length||miss>0;
-    b.textContent=!G.length?'Kein Geschoss gewählt':miss?(miss===1?'Noch ein Geschoss benennen':'Noch '+miss+' Geschosse benennen'):G.length===1?'Geschoss anlegen':G.length+' Geschosse anlegen';
+    const G=Z.filter(isG),miss=G.filter(o=>!o.art.trim()).length,b=$('auto-go'),E=G.length?0:offene().length;b.disabled=!G.length&&!E||miss>0;
+    b.textContent=E?(E===1?'Schnitt für ein Geschoss übernehmen':'Schnitt für '+E+' Geschosse übernehmen'):!G.length?'Kein Geschoss gewählt':miss?(miss===1?'Noch ein Geschoss benennen':'Noch '+miss+' Geschosse benennen'):G.length===1?'Geschoss anlegen':G.length+' Geschosse anlegen';
   }
   function art(i,v){const o=Z[i];o.art=v==='+'?' ':v;if(isG(o)&&/dach|spitz/i.test(v))o.dach=true;match(o);card(i);foot();$(v==='+'?'au-n'+i:'au-s'+i)?.focus();}
 
@@ -4710,11 +4731,26 @@ const Auto=(()=>{
     const k=Math.min(2.5,Math.sqrt(11e6/(Q.W*Q.H))),a=await shot(o.page,o.box,k),b=o.rot?turned(a,o.rot):a,r={url:b.toDataURL('image/jpeg',.85),w:b.width,h:b.height};a.width=b.width=0;return r;
   }
   async function create(){
-    const G=Z.filter(isG).sort((a,b)=>rank(a.art)-rank(b.art)),S=Z.filter(o=>o.art==='schnitt').sort((a,b)=>(b.gable||0)-(a.gable||0))[0],me=++job,ids=[];
-    if(!G.length||G.some(o=>!o.art.trim()))return;
-    $('auto-title').textContent='Geschosse werden angelegt';$('auto-foot').style.display='none';
+    const G=Z.filter(isG).sort((a,b)=>rank(a.art)-rank(b.art)),S=Z.filter(o=>o.art==='schnitt').sort((a,b)=>(b.gable||0)-(a.gable||0))[0],me=++job,ids=[],E=offene();
+    if(!G.length&&!E.length||G.some(o=>!o.art.trim()))return;
+    $('auto-title').textContent=G.length?'Geschosse werden angelegt':'Schnitt wird übernommen';$('auto-foot').style.display='none';
+    let erg=0;
     try{
       let sch=null;
+      const bild=async T=>{if(!sch||sch.T!==T){const q0=Umriss.crop(T.P,T.box),q=lines(q0,T.rot);sch={T,pic:await image(T,q0),K:Kette.scan(q),W:q.W};}return sch;};
+      const schnitt=D=>({ref_pts_schnitt:D.ref,ref_length_schnitt_m:+D.len.toFixed(3),scale_schnitt:sch.pic.w/sch.W*D.m,schnitt_pts:D.cfg.schnittPts});
+      for(const f of E){ // vorhandene Geschosse ergänzen
+        bar('„'+f.name+'“ wird ergänzt',0);await wait(30);
+        const c=structuredClone(f.dach_config),a=c.auto,l=ST?level(f.name):null,x=l===null?null:ST.get(l),row={};
+        if(!c.aktiv){if(!x||!x.h)continue;a.h=x.h;a.hs=true;row.default_height=x.h;}
+        else{
+          const Q=await Umriss.db('readonly',s=>s.get(f.id)).catch(()=>null),m=a.n?72/.0254/a.n:0;let D=null;
+          if(Q&&m&&!(f.img_rotation%360))try{a.rooms.forEach(r=>{delete r.tk;delete r.ts;delete r.tv;});D=dachForm({art:f.name,n:a.n},a.rooms,Q.W/m,Q.H/m);}catch(e){console.warn('Dachform nicht lesbar',e);}
+          if(!D)continue;Object.assign(c,D.cfg);Object.assign(a,{ds:true,an:D.an,zwei:D.zwei});row.default_height=D.cfg.firstH;
+          await bild(D.z);if(me!==job)return;Object.assign(row,schnitt(D),{schnitt_plan_data:sch.pic.url,schnitt_page:1,schnitt_rotation:0});
+        }
+        row.dach_config=c;Object.assign(f,row);const {schnitt_plan_data:pd,schnitt_page:pp,...rest}=row;Sync.floor(f.id,rest);if(pd)await Sync.plan(f.id,'schnitt',pd,pp);erg++;
+      }
       for(const [k,o] of G.entries()){
         bar('„'+o.art.trim()+'“: Räume werden gesucht',k/G.length);await wait(30);
         const Q0=Umriss.crop(o.P,o.box),Q=lines(Q0,o.rot),m=o.n?72/.0254/o.n:0,K=Kette.scan(Q),pic=await image(o,Q0);if(me!==job)return;
@@ -4729,8 +4765,8 @@ const Auto=(()=>{
         }
         const T=D?D.z:S;
         if(o.dach&&T){
-          if(!sch||sch.T!==T){const q0=Umriss.crop(T.P,T.box),q=lines(q0,T.rot);sch={T,pic:await image(T,q0),K:Kette.scan(q),W:q.W};if(me!==job)return;}
-          if(D)Object.assign(row,{ref_pts_schnitt:D.ref,ref_length_schnitt_m:+D.len.toFixed(3),scale_schnitt:sch.pic.w/sch.W*D.m,schnitt_pts:D.cfg.schnittPts});
+          await bild(T);if(me!==job)return;
+          if(D)Object.assign(row,schnitt(D));
           row.schnitt_plan_data=sch.pic.url;row.schnitt_page=1;row.schnitt_rotation=0;
         }
         const res=await sb.post('floors',row);if(!res||!res[0])throw new Error('Geschoss nicht gespeichert');
@@ -4739,10 +4775,11 @@ const Auto=(()=>{
         if(!m&&K&&K.seg.length)await Umriss.db('readwrite',s=>s.put(K,res[0].id+'|kette|grundriss'));
         if(o.dach&&!D&&sch&&sch.K&&sch.K.seg.length)await Umriss.db('readwrite',s=>s.put(sch.K,res[0].id+'|kette|schnitt'));
       }
-    }catch(e){console.error('Automatisch erkennen',e);alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen.'+(ids.length?' Schon angelegte Geschosse stehen in der Liste.':''));if(!ids.length){pick(0);return;}}
-    if(me!==job)return;Z=[];renderFloors();done=null;openFloor(ids[0]);
+    }catch(e){console.error('Automatisch erkennen',e);alert('Speichern hat nicht geklappt. Bitte die Verbindung prüfen.'+(ids.length?' Schon angelegte Geschosse stehen in der Liste.':''));if(!ids.length){pick();return;}}
+    if(me!==job)return;SCH={id:currentProject.id,Z:Z.filter(o=>o.art==='schnitt').map(o=>({...o,alt:true}))};Z=[];renderFloors();done=null;
+    if(ids.length)openFloor(ids[0]);else{showScreen('floor');if(!erg)alert('Der Schnitt passt zu keinem der Geschosse. Raumhöhe und Dachform trägst du dann im Geschoss selbst ein.');}
   }
-  function back(){job++;Z=[];$('auto-body').textContent='';showScreen('floor');renderFloors();}
+  function back(){job++;const zu=lädt&&Z.some(o=>!o.alt);lädt=leer=false;if(zu){pick();return;}Z=[];$('auto-body').textContent='';showScreen('floor');renderFloors();}
 
   // ── 4. Prüfen und übernehmen ──
   const own=()=>rooms.filter(r=>r.vor),spin=(p)=>{const r=imgRotationGrundriss;return r===90?{rx:1-p.ry,ry:p.rx}:r===180?{rx:1-p.rx,ry:1-p.ry}:r===270?{rx:p.ry,ry:1-p.rx}:p;};
@@ -4824,7 +4861,7 @@ const Auto=(()=>{
     if(busy){b.innerHTML=`<div class="rn"><span>${esc(busy)}</span></div><div class="rs">Einen Moment, bitte.</div>`;return;}
     if(!a){const n=next();b.innerHTML=`<div class="rn"><span>${done.r===1?'Ein Raum':done.r+' Räume'} übernommen</span></div>
       <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${done.a?' Dazu '+(done.a===1?'eine Öffnung':done.a+' Öffnungen')+' nach außen (Fenster und Außentüren) samt Laibung.':''}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
-      <div class="add-row"><button class="go" onclick="${n?`openFloor('${n.id}')`:'Auto.back()'}">${n?'Weiter: '+esc(n.name):'Zur Übersicht'}</button></div>`;return;}
+      <div class="add-row"><button class="go" onclick="${n?`openFloor('${n.id}')`:'Auto.back()'}">${n?'Weiter: '+esc(n.name):'Zur Übersicht'}</button>${n?'':'<button class="edit-btn" onclick="Auto.start()">Weiteren Plan laden</button>'}</div>`;return;}
     if(!a.rooms){b.innerHTML=`<div class="rn"><span>Zuerst den Maßstab bestätigen</span></div><div class="rs">Danach schlägt measup alle Räume vor.</div>`;return;}
     const R=own(),W=rooms.map((r,i)=>[r,i]).filter(([r])=>r.vor&&r.warn),nn=R.filter(r=>/^Raum \d+$/.test(r.name)).length,dach=currentFloor.dach_config.aktiv,l=refLengthGrundrissM;
     b.innerHTML=`<div class="rn"><span>${R.length===1?'Ein Raum':R.length+' Räume'} vorgeschlagen</span></div>
@@ -4833,7 +4870,8 @@ const Auto=(()=>{
       ${W.length?`<div class="au-warn"><b>Bitte prüfen</b>${W.map(([r,i])=>`<button onclick="selR(${i})"><b>${esc(r.name)}</b><span>${esc(r.warn)}</span></button>`).join('')}</div>`:''}
       ${nn?`<div class="add-row"><button onclick="Auto.names()">${nn===1?'Raum':nn+' Räume'} benennen</button></div>`:''}
       ${dach?dachCard(a):`<div class="dz${hMiss?' miss':''}"><span>Raumhöhe</span><input id="au-h" inputmode="decimal" autocomplete="off" placeholder="z.B. 2,50" value="${a.h?zf(a.h):''}" aria-label="Raumhöhe für alle Räume in Metern" onchange="Auto.height(this.value)"><span>m</span></div>${a.hs?'<div class="rs">Aus dem Schnitt gelesen, bitte kurz prüfen.</div>':''}${hMiss?'<div class="rs warn-c">Bitte die Raumhöhe eintragen, sie gilt für alle Räume. Einzelne kannst du danach ändern.</div>':''}`}
-      <div class="add-row"><button class="go" onclick="Auto.take()">Geschoss übernehmen</button><button class="edit-btn" onclick="Auto.drop()">Verwerfen</button></div>`;
+      <div class="add-row"><button class="go" onclick="Auto.take()">Geschoss übernehmen</button><button class="edit-btn" onclick="Auto.drop()">Verwerfen</button></div>
+      <div class="add-row"><button onclick="Auto.start()">Weiteren Plan laden</button></div>`;
   }
   function drawAll(){
     if(!cur())return;ctx.save();ctx.setLineDash([6/zoom,5/zoom]);
@@ -4842,7 +4880,7 @@ const Auto=(()=>{
     ctx.restore();
   }
   function rotate(){off.forEach(r=>r.pts=r.pts.map(p=>({rx:1-p.ry,ry:p.rx})));if(off.length)keep();}
-  return{start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);if(Z[i].kind==='schnitt')try{ST=storeys(Z.filter(o=>o.kind==='schnitt'));}catch(e){ST=null;}},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
+  return{start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;Z[i].hand=true;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);if(Z[i].kind==='schnitt')try{ST=storeys(Z.filter(o=>o.kind==='schnitt'));}catch(e){ST=null;}},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
     get on(){return!!cur();},get naming(){return naming;},info:f=>{const a=f.dach_config&&f.dach_config.auto;return a?(a.rooms?a.rooms.filter(r=>r.on).length+' Räume vorgeschlagen, noch nicht übernommen':'Maßstab fehlt noch'):'';},_z:()=>Z};
 })();
 
@@ -5039,7 +5077,6 @@ async function changePage(delta){
 async function loadPDF(file){
   try{
     if(typeof pdfjsLib==='undefined'){alert('PDF-Bibliothek lädt noch.');return;}
-    pdfjsLib.GlobalWorkerOptions.workerSrc='/lib/pdf.worker-3.11.174.min.js';
     if(file.type==='application/pdf'){
       const ab=await file.arrayBuffer();
       pdfDoc=await pdfjsLib.getDocument({data:ab,isEvalSupported:false}).promise;
