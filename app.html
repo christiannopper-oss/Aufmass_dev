@@ -128,6 +128,9 @@ button:focus:not(:focus-visible){outline:none;}
 .su-z span{flex:1;min-width:0;overflow-wrap:anywhere}.su-z b{font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}.su-1 span,.su-1 b{font-weight:600}.su-z svg{width:12px;height:12px;flex-shrink:0;fill:none;stroke:var(--txt2);stroke-width:1.6}.su-z [aria-expanded=true] svg{transform:rotate(180deg)}
 .su-z.raus span,.su-z.raus b{color:var(--txt2);text-decoration:line-through}
 #haus{position:fixed;inset:0;z-index:20;background:var(--bg2);flex-direction:column}#haus .tb-row{flex-shrink:0;scrollbar-width:none}#haus .tb-row>*{flex-shrink:0}#hs-title{flex:1 1 60px!important;min-width:60px;max-width:none}
+#hs-farb{border-bottom:1px solid var(--border);background:#fff;flex-shrink:0;padding:4px 0}#hs-farb p{padding:10px 16px;font-size:15px;color:var(--txt2)}.hs-zeile{display:flex;align-items:center;gap:12px;padding-left:16px}.hs-zeile>span{flex:0 0 auto;min-width:64px;max-width:30%;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.hs-toene{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 16px 6px 4px;scrollbar-width:none;min-width:0}.hs-toene>*{flex-shrink:0}.hs-ton{width:44px;height:44px;border-radius:var(--radius);border:1px solid rgba(28,43,58,.25);cursor:pointer;padding:0}.hs-ton.on{outline:3px solid var(--ink);outline-offset:1px}.hs-eigen{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.hs-eigen input{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}.hs-eigen:focus-within,.hs-ton:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#hs-lab span.on{background:var(--ink);color:#fff;text-shadow:none;padding:4px 10px;border-radius:8px}
 #hs-bild{flex:1;position:relative;min-height:0;background:#eceff1}#hs-gl{width:100%;height:100%;cursor:grab}#hs-gl:active{cursor:grabbing}#hs-gl:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 #hs-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#hs-lab span{position:absolute;transform:translate(-50%,-50%);font-size:14px;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}#hs-lab b{display:block;font-weight:600}
 #hs-cap{padding:8px 16px 0;font-size:14px;line-height:1.4;color:var(--txt2);min-height:28px;flex-shrink:0}#hs-stell{border-top:1px solid var(--border)}#hs-seg{padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
@@ -453,8 +456,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="tb-row"><button class="back-btn" onclick="showScreen('floor')">← Zurück</button><span class="floor-label" id="hs-title"></span>
     <button class="tbtn" id="hs-auf" onclick="Haus.oeffnen()">Geschoss öffnen</button>
     <button class="tbtn" id="hs-lage" onclick="Haus.lageAn()" aria-pressed="false">Lage anpassen</button>
+    <button class="tbtn" id="hs-farbe" onclick="Haus.farben()" aria-pressed="false">Farben</button>
     <button class="tbtn" id="hs-film" onclick="Haus.film()">Aufbau abspielen</button>
     <button class="tbtn" onclick="Haus.reset()">Ansicht zurücksetzen</button></div>
+  <div id="hs-farb" style="display:none"></div>
   <div class="tb-row" id="hs-stell" style="display:none" role="group" aria-label="Lage des Geschosses">
     <button class="tbtn" data-s="l" onclick="Haus.stellen('l')" aria-label="Nach links">←</button><button class="tbtn" data-s="r" onclick="Haus.stellen('r')" aria-label="Nach rechts">→</button><button class="tbtn" data-s="h" onclick="Haus.stellen('h')" aria-label="Nach hinten">↑</button><button class="tbtn" data-s="t" onclick="Haus.stellen('t')" aria-label="Nach vorn">↓</button>
     <button class="tbtn" data-s="d" onclick="Haus.stellen('d')">90° drehen</button><button class="tbtn" data-s="a" onclick="Haus.stellen('a')">Automatisch</button>
@@ -6799,7 +6804,8 @@ return{open,close,sync,setLow,reset,inner,get on(){return on;}};
 // ── 3D-HAUS: alle Geschosse übereinander ───────────────────
 // Reine Ansicht für den Kunden, Flächen kommen weiter aus roomStats. Rechnet in Metern, y zeigt wie im Plan nach unten.
 // Lage der Geschosse zueinander: Wandflächen beider Grundrisse fallen aufeinander (lage), von Hand verschiebbar.
-// Gespeichert wird nur die Handkorrektur, in floors.dach_config.haus = {z,aus,r,dx,dy,zu}
+// Gespeichert wird nur die Handkorrektur, in floors.dach_config.haus = {z,aus,r,dx,dy,zu}, dazu Farben: haus.fas und haus.dach
+// (an einem Geschoss, gilt fürs ganze Haus) und dach_config.farben = {Raum-ID:'#rrggbb'} für die Wände
 const Haus=(()=>{
 const $=id=>document.getElementById(id),V=Skizze.D3,WAND=.36,DECKE=.3,UEB=.4,CUT=1.2,START={yaw:-.6,pitch:.38,zoom:1,o:null};
 const cam={...START};let on=false,G=null,S3=null,L=[],alle=[],akt=-1,stell=false,lauf=0,dachIx=-1,D=null,fehlt=[];
@@ -6920,8 +6926,10 @@ function knicke(a,b){ // Stellen einer Kante, an denen die Dachfläche wechselt
 // ── Szene ──
 // Ein Stapel Dreiecke je Geschoss und Bauteil (bau, glas, decke, dach), damit der Aufbau Stock für Stock laufen kann.
 // Eckpunkt = Ort, Normale, Farbe, Material: 0 glatt, 1 Putz, 2 Ziegel, 3 Glas, 4 Rasen, 5 Dielen, 6 Fliesen
-const FAS=[.97,.96,.93],DACH=[.36,.39,.43],INNEN=[.95,.945,.93],SCHNITT=[.30,.34,.39],RAHMEN=[.22,.25,.28],SOCKEL=[.62,.62,.60],DIELE=[.74,.59,.43],FLIESE=[.80,.82,.82],HOLZ=[.34,.29,.25],SONNE=(v=>{const l=Math.hypot(...v);return v.map(x=>x/l);})([.46,.80,.58]);
-let zeit=Infinity,raf=0,schwenk=false;
+const FAS0=[.97,.96,.93],DACH0=[.36,.39,.43],INNEN=[.95,.945,.93],SCHNITT=[.30,.34,.39],RAHMEN=[.22,.25,.28],SOCKEL=[.62,.62,.60],DIELE=[.74,.59,.43],FLIESE=[.80,.82,.82],HOLZ=[.34,.29,.25],SONNE=(v=>{const l=Math.hypot(...v);return v.map(x=>x/l);})([.46,.80,.58]);
+let zeit=Infinity,raf=0,schwenk=false,farbig=false,wahl=-1,FAS=FAS0,DACH=DACH0;
+const ton=h=>/^#[0-9a-f]{6}$/i.test(h||'')?[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255):null,hex=c=>'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+const traeger=()=>alle.find(o=>{const h=o.f.dach_config&&o.f.dach_config.haus;return h&&(h.fas||h.dach);})||L[0],hausTon=k=>{const o=traeger(),h=o&&o.f.dach_config&&o.f.dach_config.haus;return h&&h[k]||'';},raumTon=(o,id)=>(o.f.dach_config&&o.f.dach_config.farben||{})[id]||'';
 function trapeze(H,weg){ // Fläche der Vielecke H ohne die Vielecke weg, in Trapezen
   const A=[...H,...weg],Y=[...new Set(A.flat().map(p=>Math.round(p.y*1000)/1000))].sort((a,b)=>a-b),out=[];
   for(let i=1;i<Y.length;i++){const y0=Y[i-1],y1=Y[i],m=(y0+y1)/2;if(y1-y0<.002)continue;
@@ -6931,7 +6939,7 @@ function trapeze(H,weg){ // Fläche der Vielecke H ohne die Vielecke weg, in Tra
 }
 function leeren(){if(S3&&G)S3.teile.forEach(b=>b.buf&&b.G===G&&G.gl.deleteBuffer(b.buf));}
 function szene(){
-  leeren();S3={H:L.h,teile:[],rad:Math.hypot(L.r,L.h)/2,tags:[],hits:[],schatten:true};
+  leeren();FAS=ton(hausTon('fas'))||FAS0;DACH=ton(hausTon('dach'))||DACH0;S3={raum:[],H:L.h,teile:[],rad:Math.hypot(L.r,L.h)/2,tags:[],hits:[],schatten:true};
   const W=(p,h)=>[p.x-L.mx,h,p.y-L.my],teil=(i,art,base=0)=>{const b={i,art,base,v:[]};S3.teile.push(b);return b;};
   const drei=(B,a,b,c,f,m=0,hit)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n);if(l<1e-9)return;n=n.map(x=>x/l);[a,b,c].forEach(p=>B.v.push(...p,...n,...f,m));if(hit)hit.push(a,b,c);};
   const vier=(B,a,b,c,d,f,m,hit)=>{drei(B,a,b,c,f,m,hit);drei(B,a,c,d,f,m,hit);};
@@ -6956,8 +6964,8 @@ function szene(){
         [[z.u0],[z.u1]].forEach(([u])=>F.push({a:p(u,z.v),b:p(u,g.vi),top:()=>g.he,K:[p(u,z.v),p(u,g.vi)],loch:[]}));});
     }else o.hu.forEach(P=>P.forEach((a,k)=>{const b=P[(k+1)%P.length];F.push({a,b,top:()=>cut?oben:voll,K:[a,b],loch:[]});}));
     // Räume: Boden und Innenwände, dazu Öffnungen suchen
-    o.rows.forEach((x,ri)=>{const P=o.R[ri],s=Math.sign(fl(P))||1,nass=/bad|wc|dusch|küche|koch|hwr|hauswirt|wasch|technik|heiz|htr|garage/i.test(x.rm.name||'')&&!/wohn|ess|schlaf/i.test(x.rm.name||'');
-      deckel(B,P,y0+.02,nass?FLIESE:DIELE,nass?6:5);
+    o.rows.forEach((x,ri)=>{const P=o.R[ri],s=Math.sign(fl(P))||1,nass=/bad|wc|dusch|küche|koch|hwr|hauswirt|wasch|technik|heiz|htr|garage/i.test(x.rm.name||'')&&!/wohn|ess|schlaf/i.test(x.rm.name||''),farbe=ton(raumTon(o,x.rm.id)),rh=cut?[]:null;if(rh)S3.raum.push({i:ri,vs:rh});
+      deckel(B,P,y0+.02,nass?FLIESE:DIELE,nass?6:5,rh);
       const E=Object.entries(x.slopes).map(([e,q])=>{const a=P[+e],b=P[(+e+1)%P.length];return a&&b?{a,b,k:q.knie,t:Math.tan(q.val*Math.PI/180)}:null;}).filter(Boolean),inZ=roof&&!E.length&&D.Z.some(z=>P.some(p=>z.e.nx*p.x+z.e.ny*p.y<z.e.v0-.1));
       const dec=p=>{let h=x.H;E.forEach(e=>h=Math.min(h,e.k+e.t*Math.abs(proj(e.a,e.b,p).d)));if(roof&&!inZ)h=Math.min(h,D.h(p)+.02);return y0+(cut?Math.min(cut,Math.max(0,h)):Math.max(0,h));};
       P.forEach((a,k)=>{const b=P[(k+1)%P.length],l=Math.hypot(b.x-a.x,b.y-a.y);if(l<.01||(x.rm.offen||[]).includes(k))return;const loch=[];
@@ -6967,8 +6975,8 @@ function szene(){
           const old=loch.find(t=>t.s0<s1&&s0<t.s1);if(old)return;const c={s0,s1,z0:y0+z0,z1:y0+z1,auf:!!cut&&z0+br.h>=cut};loch.push(c);
           const n={x:r.y*s,y:-r.x*s};C.push({...c,art,name:br.name,d:Math.max(.06,br.tuer.d||.2),p:pt(s0),q:pt(s1),n,innen:TUER(art)});});
         const Z=[a,b];if(E.length||roof){for(let t=.25;t<l;t+=.25)Z.push({x:a.x+(b.x-a.x)*t/l,y:a.y+(b.y-a.y)*t/l});}
-        wand(B,a,b,y0,dec,INNEN,0,loch,null,Z);});
-      if(cut){const q=Modell.inner(P);S3.tags.push({n:x.rm.name||'Raum',t:zf(x.a)+' m²',p:W(q,y0+.5),g:x.a});}
+        wand(B,a,b,y0,dec,farbe||INNEN,0,loch,rh,Z);});
+      if(cut){const q=Modell.inner(P);S3.tags.push({n:x.rm.name||'Raum',t:zf(x.a)+' m²',p:W(q,y0+.5),g:x.a,i:ri});}
     });
     // Öffnungen nach außen der nächsten Außenwand zuordnen
     C.forEach(c=>{const v=(p,t)=>({x:p.x+c.n.x*t,y:p.y+c.n.y*t});let t=c.d;
@@ -6986,13 +6994,13 @@ function szene(){
       if(c.art==='Außentür'){const bl=w>1.3?1.06:w-r;balken(r,bl,c.z0+r,top,HOLZ,.025);if(bl<w-r){balken(bl,bl+r,c.z0,top,RAHMEN);scheibe(bl+r,w-r);}return;}
       const n=w>2.6?3:w>1.3?2:1;for(let k=1;k<n;k++)balken(w*k/n-r/2,w*k/n+r/2,c.z0+r,top,RAHMEN);scheibe(r,w-r);
     });
-    F.forEach(w=>wand(B,w.a,w.b,y0,w.top,FAS,1,w.loch.filter(q=>q.z1>q.z0),hits,w.K));
+    F.forEach(w=>wand(B,w.a,w.b,i?y0-.02:y0,w.top,FAS,1,w.loch.filter(q=>q.z1>q.z0),hits,w.K));
     if(!i)F.forEach(w=>wand(B,w.a,w.b,-.15,()=>y0,SOCKEL,1));
     // Mauerkrone
     const weg=[...o.R];if(cut)C.filter(c=>c.auf).forEach(c=>{const v=(p,t)=>({x:p.x+c.n.x*t,y:p.y+c.n.y*t});weg.push([v(c.p,-.02),v(c.q,-.02),v(c.q,c.t+.02),v(c.p,c.t+.02)]);});
     trapeze(roof&&!cut?D.um:o.hu,weg).forEach(q=>{const h=p=>roof&&!cut?y0+Math.max(0,Math.min(o.H,D.h(p))):cut?oben:y0+o.H;vier(B,...q.map(p=>W(p,h(p))),cut?SCHNITT:[.80,.80,.78],0);});
     if(cut||roof)return;
-    const oberst=i===bis&&akt<0,K=teil(i,'decke',voll);o.hu.forEach(P=>deckel(K,P,voll,oberst?[.58,.59,.60]:[.78,.78,.76],1,hits));
+    const oberst=i===bis&&akt<0,K=teil(i,'decke',voll);o.hu.forEach(P=>deckel(K,P,oberst?voll:voll-.015,oberst?[.58,.59,.60]:[.78,.78,.76],1,hits));
   }
   function giebel(o,z){const e=z.e,w=(z.u1-z.u0)/2,oben=o.base+D.first+D.dick,he=Math.min(o.base+o.H+.1,oben-.5),t=Math.min(e.t,(oben-.12-he)/w);return{w,he,t,hf:he+t*w,vi:(D.first-e.c)/e.t};}
   function dachhaut(o,i){
@@ -7078,16 +7086,50 @@ function paint(){
   gl.uniformMatrix4fv(M.u.m,false,new Float32Array([0,1,2,3].flatMap(c=>rows.map(x=>x[c]))));gl.uniformMatrix4fv(M.u.s,false,sm);gl.uniform1i(M.u.tief,0);gl.uniform3f(M.u.auge,...E);gl.uniform3f(M.u.sonne,...SONNE);gl.uniform3f(M.u.himmel,...HI);gl.uniform1f(M.u.pix,px/Math.min(2,devicePixelRatio||1));gl.uniform1f(M.u.px,1/N);gl.uniform1f(M.u.grund,S3.grund);
   S3.teile.forEach(b=>{if(b.art!=='glas')male(M,b);});gl.enable(gl.BLEND);gl.depthMask(false);S3.teile.forEach(b=>{if(b.art==='glas')male(M,b);});gl.depthMask(true);
   const done=[],box=$('hs-lab');box.textContent='';
-  [...S3.tags].sort((a,b)=>b.g-a.g).forEach(x=>{const p=pr(x.p),e=document.createElement('span'),b=document.createElement('b');b.textContent=x.n;e.append(b,x.t);e.style.left=p.x.toFixed(1)+'px';e.style.top=p.y.toFixed(1)+'px';box.append(e);
+  [...S3.tags].sort((a,b)=>farbig&&(b.i===wahl)-(a.i===wahl)||b.g-a.g).forEach(x=>{const p=pr(x.p),e=document.createElement('span'),b=document.createElement('b');b.textContent=x.n;e.append(b,x.t);if(farbig&&x.i===wahl)e.className='on';e.style.left=p.x.toFixed(1)+'px';e.style.top=p.y.toFixed(1)+'px';box.append(e);
     const r={x:p.x,y:p.y,w:e.offsetWidth/2,h:e.offsetHeight/2};if(done.some(d=>Math.abs(d.x-r.x)<d.w+r.w&&Math.abs(d.y-r.y)<d.h+r.h))e.remove();else done.push(r);});
+}
+
+// ── Farben wählen ──
+const PAL={
+  fas:[['Weiß','#f7f5ed'],['Creme','#f1e6c8'],['Sand','#dcc7a0'],['Ocker','#d3a95c'],['Terrakotta','#c07a58'],['Altrosa','#d3aca2'],['Salbei','#a9b79a'],['Graublau','#9fb2c0'],['Hellgrau','#cfd1d0'],['Anthrazit','#5b6166']],
+  dach:[['Anthrazit','#5c636e'],['Schwarz','#34373b'],['Ziegelrot','#a3523c'],['Kupferbraun','#7d4b38'],['Braun','#5f4a3f'],['Hellgrau','#999d9f']],
+  raum:[['Weiß','#f5f3ee'],['Creme','#f2e8cf'],['Sand','#dccbae'],['Gelb','#efd98a'],['Terrakotta','#c98568'],['Altrosa','#dbb9b1'],['Salbei','#b2bfa4'],['Waldgrün','#5f7a66'],['Hellblau','#b9cfdb'],['Nachtblau','#40566e'],['Hellgrau','#d0d2d1'],['Anthrazit','#5b6166']]};
+let warte=0;
+function setze(art,h,fertig=true){ // art: fas, dach oder raum; h leer = Standard
+  const o=art==='raum'?L[akt]:traeger();if(!o)return;const f=o.f,dc={...(f.dach_config||{aktiv:false})};
+  if(art==='raum'){const x=o.rows[wahl];if(!x)return;const q={...(dc.farben||{})};if(h)q[x.rm.id]=h;else delete q[x.rm.id];if(Object.keys(q).length)dc.farben=q;else delete dc.farben;}
+  else{const q={...(dc.haus||{})};if(h)q[art]=h;else delete q[art];if(Object.keys(q).length)dc.haus=q;else delete dc.haus;o.h=q;}
+  f.dach_config=dc;if(fertig){Sync.floor(f.id,{dach_config:dc});farbleiste();}
+  if(!warte)warte=requestAnimationFrame(()=>{warte=0;if(!on||!L.length)return;if(zeit!==Infinity)halt();szene();paint();});
+}
+function alleRaeume(){ // Farbe des gewählten Raums für das ganze Geschoss
+  const o=L[akt],x=o&&o.rows[wahl];if(!x)return;const h=raumTon(o,x.rm.id),dc={...(o.f.dach_config||{aktiv:false})};
+  if(h)dc.farben={...(dc.farben||{}),...Object.fromEntries(o.rows.map(y=>[y.rm.id,h]))};else delete dc.farben;
+  o.f.dach_config=dc;Sync.floor(o.f.id,{dach_config:dc});szene();farbleiste();paint();
+}
+function farbleiste(){
+  const B=$('hs-farb');B.style.display=farbig?'':'none';$('hs-farbe').classList.toggle('active',farbig);$('hs-farbe').setAttribute('aria-pressed',farbig);if(!farbig)return;
+  const links=[...B.querySelectorAll('.hs-toene')].map(e=>e.scrollLeft);B.textContent='';
+  const zeile=(name,art,jetzt,std)=>{
+    const z=document.createElement('div'),n=document.createElement('span'),T=document.createElement('div');z.className='hs-zeile';n.textContent=name;T.className='hs-toene';T.setAttribute('role','group');T.setAttribute('aria-label','Farbe '+name);z.append(n,T);B.append(z);
+    const kn=document.createElement('button');kn.className='tbtn'+(jetzt?'':' active');kn.textContent='Standard';kn.setAttribute('aria-pressed',!jetzt);kn.onclick=()=>setze(art,'');T.append(kn);
+    PAL[art].forEach(([t,h])=>{const b=document.createElement('button');b.className='hs-ton'+(h===jetzt?' on':'');b.style.background=h;b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-pressed',h===jetzt);b.onclick=()=>setze(art,h);T.append(b);});
+    const l=document.createElement('label'),i=document.createElement('input'),eigen=jetzt&&!PAL[art].some(p=>p[1]===jetzt);l.className='tbtn hs-eigen'+(eigen?' active':'');i.type='color';i.value=jetzt||std;i.oninput=()=>setze(art,i.value,false);i.onchange=()=>setze(art,i.value);l.append(i,'Eigene Farbe');T.append(l);
+    return T;};
+  if(akt<0){zeile('Fassade','fas',hausTon('fas'),hex(FAS0));if(D)zeile('Dach','dach',hausTon('dach'),hex(DACH0));}
+  else{const o=L[akt],x=o.rows[wahl];if(x){const T=zeile(x.rm.name||'Raum','raum',raumTon(o,x.rm.id),hex(INNEN)),b=document.createElement('button');b.className='tbtn';b.textContent='Für alle Räume im Geschoss';b.onclick=alleRaeume;T.append(b);}
+    else{const p=document.createElement('p');p.textContent='Tippe auf einen Raum, um seine Wandfarbe zu wählen.';B.append(p);}}
+  [...B.querySelectorAll('.hs-toene')].forEach((e,i)=>e.scrollLeft=links[i]||0);
 }
 
 // ── Bedienung ──
 function hinweis(){
   const t=[],un=L.filter(o=>!o.rel.sicher).map(o=>o.f.name),weg=alle.filter(o=>o.weg);
+  if(farbig)return'Farben wirken am Bildschirm anders als an der Wand. Verbindlich ist nur ein Farbmuster.';
   if(stell)return'Schiebe das Geschoss, bis die Außenwände über dem Geschoss darunter liegen. Ein Tipp auf einen Pfeil sind 10 cm.';
   if(un.length)t.push('Lage unsicher: '+un.join(', ')+'. Geschoss wählen und „Lage anpassen“.');
-  if(akt<0){t.push(L.map(o=>o.f.name+' '+zf(o.a)+' m²').join(' · ')+'.');t.push('Farben, Materialien, Außenwände und Decken sind Beispiele.');if(!L.some(o=>o.O.some(x=>x.length)))t.push('Ohne Fenster und Türen, weil im Aufmaß keine mit Lage im Plan eingetragen sind.');if(!D)t.push('Ohne Dach, weil keine Traufseiten markiert sind.');else if(D.ang)t.push('Die zweite Dachseite ist angenommen.');}
+  if(akt<0){t.push(L.map(o=>o.f.name+' '+zf(o.a)+' m²').join(' · ')+'.');t.push('Materialien, Außenwände und Decken sind Beispiele, Farben unverbindlich.');if(!L.some(o=>o.O.some(x=>x.length)))t.push('Ohne Fenster und Türen, weil im Aufmaß keine mit Lage im Plan eingetragen sind.');if(!D)t.push('Ohne Dach, weil keine Traufseiten markiert sind.');else if(D.ang)t.push('Die zweite Dachseite ist angenommen.');}
   if(weg.length&&akt<0)t.push('Nicht im Haus: '+weg.map(o=>o.f.name).join(', ')+'.');
   if(fehlt.length&&akt<0)t.push('Ohne übernommene Räume oder Maßstab: '+fehlt.join(', ')+'.');
   return t.join(' ');
@@ -7099,10 +7141,10 @@ function leiste(){
   $('hs-auf').style.display=$('hs-lage').style.display=akt<0?'none':'';$('hs-film').style.display=akt<0?'':'none';$('hs-lage').classList.toggle('active',stell);$('hs-lage').setAttribute('aria-pressed',stell);
   $('hs-stell').style.display=stell?'flex':'none';const o=L[akt],u=L[akt-1];
   document.querySelectorAll('#hs-stell [data-s]').forEach(b=>b.disabled=!o||(/^(l|r|h|t|d|a)$/.test(b.dataset.s)&&!u)||(b.dataset.s==='a'&&!o.hand)||(b.dataset.s==='hoch'&&akt===L.length-1)||(b.dataset.s==='tief'&&!akt));
-  $('hs-cap').textContent=hinweis();
+  farbleiste();$('hs-cap').textContent=hinweis();
 }
 function neu(){if(!L.length)return;halt();szene();leiste();paint();}
-function zeig(i){akt=i;if(i<0)stell=false;Object.assign(cam,START);
+function zeig(i){if(i!==akt)wahl=-1;akt=i;if(i<0)stell=false;Object.assign(cam,START);
   if(i>=0){const A=L[i].hu.flat(),[a,b]=mm(A.map(p=>p.x)),[c,d]=mm(A.map(p=>p.y));Object.assign(cam,{pitch:.95,yaw:-.35,o:[(a+b)/2-L.mx,0,(c+d)/2-L.my]});}
   neu();}
 function merk(o,x){ // Handkorrektur sichern
@@ -7124,7 +7166,7 @@ function stellen(k){
 }
 const kann=()=>floors.some(f=>!isSkizze(f)&&!Auto.info(f)&&f.scale_px_per_m);
 async function open(){
-  if(!currentProject||!kann())return;const me=++lauf,p=currentProject;showScreen('haus');on=true;akt=-1;stell=false;L=[];fehlt=[];alle=[];S3=null;Object.assign(cam,START);
+  if(!currentProject||!kann())return;const me=++lauf,p=currentProject;showScreen('haus');on=true;akt=-1;stell=false;farbig=false;wahl=-1;$('hs-farb').style.display=$('hs-farbe').style.display='none';L=[];fehlt=[];alle=[];S3=null;Object.assign(cam,START);
   $('hs-title').textContent=p.name;$('hs-seg').textContent=$('hs-lab').textContent='';$('hs-stell').style.display=$('hs-auf').style.display=$('hs-lage').style.display='none';$('hs-cap').textContent='Haus wird aufgebaut …';
   try{
     const X=await Promise.all(floors.filter(f=>!isSkizze(f)).map(async f=>Auto.info(f)?{f}:{f,...await raeumeInMetern(f)}));if(me!==lauf||!on)return;
@@ -7136,13 +7178,14 @@ async function open(){
   }catch(e){if(me===lauf&&on){showScreen('floor');ohneNetz(e,'Das 3D-Haus');}return;}
   try{if(alle.length)ordnen();}catch(e){console.error('3D-Haus',e);S3=null;L=[];$('hs-cap').textContent='Das Haus ließ sich aus diesen Geschossen nicht aufbauen.';return;}
   if(!L.length){$('hs-cap').textContent='Noch kein Geschoss mit Räumen und Maßstab vorhanden.';return;}
-  neu();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)film();
+  $('hs-farbe').style.display='';neu();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)film();
 }
 function close(){on=false;lauf++;halt();leeren();S3=null;}
 function tippe(p){ // Geschoss von außen antippen öffnet es
   if(!S3||!S3.ray||stell)return;const d=S3.ray(p.x,p.y);let bt=Infinity,hit=-1;
   if(akt<0)S3.hits.forEach(({i,vs})=>{for(let z=0;z+2<vs.length;z+=3){const t=V.hit(S3.E,d,vs[z],vs[z+1],vs[z+2]);if(t!=null&&t<bt){bt=t;hit=i;}}});
-  if(hit>=0)zeig(hit);
+  if(hit>=0){zeig(hit);return;}
+  if(akt>=0){S3.raum.forEach(({i,vs})=>{for(let z=0;z+2<vs.length;z+=3){const t=V.hit(S3.E,d,vs[z],vs[z+1],vs[z+2]);if(t!=null&&t<bt){bt=t;hit=i;}}});if(hit>=0){wahl=hit;farbig=true;leiste();paint();}} // Raum antippen: Wandfarbe wählen
 }
 V.orbit($('hs-gl'),cam,paint,tippe,(dx,dy)=>S3&&S3.pan&&S3.pan(dx,dy));
 ['pointerdown','wheel','keydown'].forEach(n=>$('hs-gl').addEventListener(n,()=>{schwenk=false;},{capture:true,passive:true}));
@@ -7150,9 +7193,10 @@ $('hs-gl').addEventListener('contextmenu',e=>e.preventDefault());
 $('hs-gl').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;});
 $('hs-gl').addEventListener('webglcontextrestored',paint);
 new ResizeObserver(paint).observe($('hs-bild'));
-document.addEventListener('keydown',e=>{if(on&&e.key==='Escape'){if(stell){stell=false;leiste();}else if(akt>=0)zeig(-1);else showScreen('floor');}});
+document.addEventListener('keydown',e=>{if(on&&e.key==='Escape'){if(stell||farbig){stell=farbig=false;leiste();paint();}else if(akt>=0)zeig(-1);else showScreen('floor');}});
 return{open,close,kann,zeig,stellen,huelle,lage,stufe,film,bei(t){halt();zeit=t;paint();},
-  lageAn(){stell=!stell;leiste();},reset(){zeig(akt);},oeffnen(){const o=L[akt];if(o)openFloor(o.f.id);},get on(){return on;},get L(){return L;},get D(){return D;},get S(){return S3;}};
+  farben(){farbig=!farbig;if(farbig){stell=false;if(zeit!==Infinity)halt();}leiste();paint();},setze,waehle(i){wahl=i;farbig=true;leiste();paint();},
+  lageAn(){stell=!stell;if(stell)farbig=false;leiste();paint();},reset(){zeig(akt);},oeffnen(){const o=L[akt];if(o)openFloor(o.f.id);},get on(){return on;},get L(){return L;},get D(){return D;},get S(){return S3;}};
 })();
 </script>
 <!-- JSON Import Modal -->
