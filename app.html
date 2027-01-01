@@ -453,6 +453,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="tb-row"><button class="back-btn" onclick="showScreen('floor')">← Zurück</button><span class="floor-label" id="hs-title"></span>
     <button class="tbtn" id="hs-auf" onclick="Haus.oeffnen()">Geschoss öffnen</button>
     <button class="tbtn" id="hs-lage" onclick="Haus.lageAn()" aria-pressed="false">Lage anpassen</button>
+    <button class="tbtn" id="hs-film" onclick="Haus.film()">Aufbau abspielen</button>
     <button class="tbtn" onclick="Haus.reset()">Ansicht zurücksetzen</button></div>
   <div class="tb-row" id="hs-stell" style="display:none" role="group" aria-label="Lage des Geschosses">
     <button class="tbtn" data-s="l" onclick="Haus.stellen('l')" aria-label="Nach links">←</button><button class="tbtn" data-s="r" onclick="Haus.stellen('r')" aria-label="Nach rechts">→</button><button class="tbtn" data-s="h" onclick="Haus.stellen('h')" aria-label="Nach hinten">↑</button><button class="tbtn" data-s="t" onclick="Haus.stellen('t')" aria-label="Nach vorn">↓</button>
@@ -1240,7 +1241,9 @@ async function raeumeInMetern(fl){ // Räume eines Geschosses, sc = Punkte je Me
     // trauf_kanten sind als [{idx,side}] kodiert - idx und Traufseite trennen
     return{...rm,points:pts,norm:isNorm?rm.points:null,...decTrauf(rm.trauf_kanten)};
   });
-  return{sc:metricScale,rooms:fRooms};
+  // Lage aus dem Plan (Anteile der ungedrehten Seite) in denselben Metern wie die Räume
+  const ort=mPerUnit?(a,b)=>{const t=fl.img_rotation||0,[u,v]=t===90?[1-b,a]:t===180?[1-a,1-b]:t===270?[b,1-a]:[a,b];return{x:u*mPerUnit,y:v*aspect*mPerUnit};}:null;
+  return{sc:metricScale,rooms:fRooms,ort};
 }
 async function flaechenDaten(was){ // Räume aller Geschosse in Metern, null ohne Verbindung
   // Load all rooms for all floors
@@ -6526,13 +6529,19 @@ function hitTri(E,d,a,b,c){ // Abstand entlang des Strahls oder null
   return m>=-1e-6&&n>=-1e-6&&m+n<=1+1e-6&&t>0?t:null;
 }
 function draw3d(r,hot){if(r)scene=r.fas?build3dFas(r,hot):build3d(r,hot);paint3d();}
-function gl3(G,cv,cam,S3){ // zeichnet die Szene und gibt die Abbildung Raum -> Bildpunkt zurück
-  const{gl,m}=G,w=cv.clientWidth,h=cv.clientHeight,dp=Math.min(2,devicePixelRatio||1);
+function kamera(cv,cam,S3){ // Abbildung Raum -> Bildpunkt, dazu Strahl und Verschieben für die Bedienung
+  const w=cv.clientWidth,h=cv.clientHeight,dp=Math.min(2,devicePixelRatio||1);
   if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){cv.width=Math.round(w*dp);cv.height=Math.round(h*dp);}
   const t=Math.tan(.17),asp=w/h,D=S3.rad/Math.sin(Math.atan(t*Math.min(1,asp)))*1.06/cam.zoom,cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
   const f=[-sy*cp,-sp,-cy*cp],R3=[cy,0,-sy],U=[R3[1]*f[2]-R3[2]*f[1],R3[2]*f[0]-R3[0]*f[2],R3[0]*f[1]-R3[1]*f[0]],o=cam.o||[0,0,0],E=[o[0]-f[0]*D,o[1]+S3.H/2-f[1]*D,o[2]-f[2]*D];
   const N=D*.02,F=D+S3.rad*4,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],q=(F+N)/(F-N),fx=1/(t*asp),fy=1/t;
   const rows=[[R3[0]*fx,R3[1]*fx,R3[2]*fx,-dot(R3,E)*fx],[U[0]*fy,U[1]*fy,U[2]*fy,-dot(U,E)*fy],[f[0]*q,f[1]*q,f[2]*q,-dot(f,E)*q-2*F*N/(F-N)],[f[0],f[1],f[2],-dot(f,E)]];
+  const pr=p=>{const z=rows.map(o=>o[0]*p[0]+o[1]*p[1]+o[2]*p[2]+o[3]);return{x:(z[0]/z[3]+1)*w/2,y:(1-z[1]/z[3])*h/2};};
+  S3.E=E;S3.pan=(dx,dy)=>{const k=2*t*D/h;cam.o=o.map((v,i)=>Math.max(-S3.rad,Math.min(S3.rad,v-R3[i]*dx*k+U[i]*dy*k)));};S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
+  return{rows,pr,E,px:2*t*D/h};
+}
+function gl3(G,cv,cam,S3){ // zeichnet die Szene und gibt die Abbildung Raum -> Bildpunkt zurück
+  const{gl,m}=G,{rows,pr,E}=kamera(cv,cam,S3);
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.925,.935,.945,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(m,false,new Float32Array([0,1,2,3].flatMap(c=>rows.map(x=>x[c]))));
   const put=(vs,kind)=>{if(!vs.length)return;gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vs.flatMap(x=>[...x[0],...x[1]])),gl.DYNAMIC_DRAW);gl.drawArrays(kind,0,vs.length);};
@@ -6547,8 +6556,6 @@ function gl3(G,cv,cam,S3){ // zeichnet die Szene und gibt die Abbildung Raum -> 
   put(S3.roof,gl.TRIANGLES);put(ink(S3.roofL,.8),gl.LINES);
   put(off.flatMap(x=>x.fill.map(([p,c])=>[p,[c[0],c[1],c[2],c[2]<.6?.45:.16]])),gl.TRIANGLES);put(ink(off.flatMap(x=>x.line),.45),gl.LINES);
   gl.depthMask(true);
-  const pr=p=>{const z=rows.map(o=>o[0]*p[0]+o[1]*p[1]+o[2]*p[2]+o[3]);return{x:(z[0]/z[3]+1)*w/2,y:(1-z[1]/z[3])*h/2};};
-  S3.E=E;S3.pan=(dx,dy)=>{const k=2*t*D/h;cam.o=o.map((v,i)=>Math.max(-S3.rad,Math.min(S3.rad,v-R3[i]*dx*k+U[i]*dy*k)));};S3.ray=(px,py)=>{const u=(2*px/w-1)*t*asp,v=(1-2*py/h)*t;return[0,1,2].map(i=>f[i]+R3[i]*u+U[i]*v);};
   return pr;
 }
 function paint3d(){
@@ -6705,7 +6712,7 @@ async function nachsenden(id){
 }
 const count=f=>{const d=docOf(f);return d?d.rooms.filter(r=>r.verts.length>2).length:0;};
 window.addEventListener('pagehide',()=>{if(floor&&state!=='ok')push();});
-return{open,exportRooms,count,raus,D3:{init:init3d,paint:gl3,room:room3d,tri:triangulate,orbit,hit:hitTri}};
+return{open,exportRooms,count,raus,D3:{init:init3d,paint:gl3,kamera,room:room3d,tri:triangulate,orbit,hit:hitTri}};
 })();
 
 // ── 3D-Ansicht des Geschosses ──────────────────────────────
@@ -6877,7 +6884,7 @@ function ordnen(){ // aus allen Geschossen das Haus stapeln
       if(o.hand)o.rel={r:h.r,dx:h.dx,dy:h.dy,sicher:true};else if(o.relZu!==m){o.rel=lage(o.R0,u.R0,((u.f.img_rotation||0)-(o.f.img_rotation||0)+720)/90%4);o.relZu=m;}
     }else o.rel={r:0,dx:0,dy:0,sicher:true};
     o.T=p=>{const q=dreh(p,o.rel.r),w={x:q.x+o.rel.dx,y:q.y+o.rel.dy};return u?u.T(w):w;};
-    o.base=base;base+=o.H+DECKE;o.R=o.R0.map(P=>P.map(o.T));o.hu=huelle(o.R);});
+    o.base=base;base+=o.H+DECKE;o.R=o.R0.map(P=>P.map(o.T));o.O=o.rows.map(x=>x.O0.map(q=>({e:q.e,a:o.T(q.a),b:o.T(q.b)})));o.hu=huelle(o.R);});
   dachIx=L.findIndex(o=>o.rows.some(x=>Object.keys(x.slopes).length));D=dachIx<0?null:dach(L[dachIx]);if(!D)dachIx=-1;
   const A=L.flatMap(o=>o.hu.flat()),[x0,x1]=mm(A.map(p=>p.x)),[y0,y1]=mm(A.map(p=>p.y));L.mx=(x0+x1)/2;L.my=(y0+y1)/2;L.r=Math.hypot(x1-x0,y1-y0);L.h=base;
 }
@@ -6911,53 +6918,166 @@ function knicke(a,b){ // Stellen einer Kante, an denen die Dachfläche wechselt
 }
 
 // ── Szene ──
-const FAS=[.95,.94,.91],DACH=[.47,.53,.59],BODEN=[.86,.87,.87];
+// Ein Stapel Dreiecke je Geschoss und Bauteil (bau, glas, decke, dach), damit der Aufbau Stock für Stock laufen kann.
+// Eckpunkt = Ort, Normale, Farbe, Material: 0 glatt, 1 Putz, 2 Ziegel, 3 Glas, 4 Rasen, 5 Dielen, 6 Fliesen
+const FAS=[.97,.96,.93],DACH=[.36,.39,.43],INNEN=[.95,.945,.93],SCHNITT=[.30,.34,.39],RAHMEN=[.22,.25,.28],SOCKEL=[.62,.62,.60],DIELE=[.74,.59,.43],FLIESE=[.80,.82,.82],HOLZ=[.34,.29,.25],SONNE=(v=>{const l=Math.hypot(...v);return v.map(x=>x/l);})([.46,.80,.58]);
+let zeit=Infinity,raf=0,schwenk=false;
+function trapeze(H,weg){ // Fläche der Vielecke H ohne die Vielecke weg, in Trapezen
+  const A=[...H,...weg],Y=[...new Set(A.flat().map(p=>Math.round(p.y*1000)/1000))].sort((a,b)=>a-b),out=[];
+  for(let i=1;i<Y.length;i++){const y0=Y[i-1],y1=Y[i],m=(y0+y1)/2;if(y1-y0<.002)continue;
+    const X=[];A.forEach(P=>P.forEach((a,k)=>{const b=P[(k+1)%P.length];if((a.y>m)!==(b.y>m)){const f=y=>a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);X.push([f(m),f(y0),f(y1)]);}}));X.sort((a,b)=>a[0]-b[0]);
+    for(let k=1;k<X.length;k++){const a=X[k-1],b=X[k];if(b[0]-a[0]<.002)continue;const x=(a[0]+b[0])/2;if(H.some(P=>drin(x,m,P))&&!weg.some(P=>drin(x,m,P)))out.push([{x:a[1],y:y0},{x:b[1],y:y0},{x:b[2],y:y1},{x:a[2],y:y1}]);}}
+  return out;
+}
+function leeren(){if(S3&&G)S3.teile.forEach(b=>b.buf&&b.G===G&&G.gl.deleteBuffer(b.buf));}
 function szene(){
-  const W=(p,h)=>[p.x-L.mx,h,p.y-L.my],hell=(c,nx,ny,o=0)=>{const k=.86+.14*(nx*.45+ny*.8)+o;return[c[0]*k,c[1]*k,c[2]*k,1];},drei=(o,a,b,c,f)=>o.push([a,f],[b,f],[c,f]),vier=(o,a,b,c,d,f)=>{drei(o,a,b,c,f);drei(o,a,c,d,f);};
-  S3={H:L.h,walls:[],floor:[],roof:[],roofL:[],ink:[],rad:Math.hypot(L.r,L.h)/2,tags:[],hits:[]};
-  const deckel=(vs,P,h,f)=>V.tri(P).forEach(t=>t.forEach(p=>vs.push([W(p,h),f])));
-  const kante=(vs,a,b,y,top,f,ink=true)=>{ // Wandstück, top(p) Oberkante
-    const l=Math.hypot(b.x-a.x,b.y-a.y)||1,c=hell(f,(b.y-a.y)/l,(a.x-b.x)/l),K=D?knicke(a,b):[a,b];
-    for(let i=1;i<K.length;i++){vier(vs,W(K[i-1],y),W(K[i],y),W(K[i],top(K[i])),W(K[i-1],top(K[i-1])),c);if(ink)S3.ink.push(W(K[i-1],top(K[i-1])),W(K[i],top(K[i])));}
-    if(ink)S3.ink.push(W(a,y),W(b,y),W(a,y),W(a,top(a)));};
-  const bis=akt<0?L.length-1:akt-1;
-  L.forEach((o,i)=>{ // geschlossene Geschosse von außen
-    if(i>bis||(akt<0&&dachIx>=0&&i>dachIx))return;const vs=[];
-    if(i===dachIx&&akt<0)dachSzene(o,vs);
-    else{const h=o.base+o.H+(i<bis||akt>=0?DECKE:DECKE*.8);o.hu.forEach(P=>{P.forEach((a,k)=>kante(vs,a,P[(k+1)%P.length],o.base,()=>h,FAS));deckel(vs,P,h,akt<0&&i===L.length-1?hell(DACH,0,0,.1):[.90,.90,.88,1]);});}
-    S3.floor.push(...vs);S3.hits.push({i,vs});
-  });
-  function dachSzene(o,vs){
-    const y=p=>o.base+D.h(p)+D.dick;
-    D.um.forEach(P=>P.forEach((a,k)=>kante(vs,a,P[(k+1)%P.length],o.base,p=>Math.max(o.base,y(p)-.12),FAS)));
-    D.teile.forEach(({F,S})=>{
-      S.forEach((P,i)=>{if(P.length<3||Math.abs(fl(P))<.02)return;const e=D.E[i];V.tri(P).forEach(t=>t.forEach(p=>vs.push([W(p,y(p)),hell(DACH,-e.nx,-e.ny,.1)])));P.forEach((a,k)=>S3.ink.push(W(a,y(a)),W(P[(k+1)%P.length],y(P[(k+1)%P.length]))));});
-      F.forEach((a,k)=>{const b=F[(k+1)%F.length],K=knicke(a,b);for(let i=1;i<K.length;i++){vier(vs,W(K[i-1],y(K[i-1])-.2),W(K[i],y(K[i])-.2),W(K[i],y(K[i])),W(K[i-1],y(K[i-1])),[.36,.41,.46,1]);S3.ink.push(W(K[i-1],y(K[i-1])-.2),W(K[i],y(K[i])-.2));}});
+  leeren();S3={H:L.h,teile:[],rad:Math.hypot(L.r,L.h)/2,tags:[],hits:[],schatten:true};
+  const W=(p,h)=>[p.x-L.mx,h,p.y-L.my],teil=(i,art,base=0)=>{const b={i,art,base,v:[]};S3.teile.push(b);return b;};
+  const drei=(B,a,b,c,f,m=0,hit)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n);if(l<1e-9)return;n=n.map(x=>x/l);[a,b,c].forEach(p=>B.v.push(...p,...n,...f,m));if(hit)hit.push(a,b,c);};
+  const vier=(B,a,b,c,d,f,m,hit)=>{drei(B,a,b,c,f,m,hit);drei(B,a,c,d,f,m,hit);};
+  const deckel=(B,P,h,f,m,hit)=>V.tri(P).forEach(t=>drei(B,...t.map(p=>W(p,h)),f,m,hit));
+  // Wand von a nach b, oben durch top(p) begrenzt, mit Löchern {s0,s1,z0,z1} (s entlang der Wand, z über y)
+  function wand(B,a,b,y,top,f,m,loch=[],hit,K=[a,b]){
+    const l=Math.hypot(b.x-a.x,b.y-a.y);if(l<.004)return;const pt=s=>({x:a.x+(b.x-a.x)*s/l,y:a.y+(b.y-a.y)*s/l}),S=[0,l,...K.map(p=>Math.hypot(p.x-a.x,p.y-a.y)),...loch.flatMap(q=>[q.s0,q.s1])].filter(s=>s>=0&&s<=l+1e-6).sort((x,z)=>x-z);
+    for(let i=1;i<S.length;i++){const s0=S[i-1],s1=S[i];if(s1-s0<.001)continue;const p=pt(s0),q=pt(s1),t0=top(p),t1=top(q),mi=(s0+s1)/2;let u=y;
+      loch.filter(o=>mi>o.s0&&mi<o.s1).sort((x,z)=>x.z0-z.z0).forEach(o=>{if(o.z0>u+.001)vier(B,W(p,u),W(q,u),W(q,o.z0),W(p,o.z0),f,m,hit);u=Math.max(u,o.z1);});
+      if(t0>u+.001||t1>u+.001)vier(B,W(p,u),W(q,u),W(q,Math.max(u,t1)),W(p,Math.max(u,t0)),f,m,hit);}
+  }
+  const proj=(a,b,p)=>{const l=Math.hypot(b.x-a.x,b.y-a.y)||1,x=(b.x-a.x)/l,y=(b.y-a.y)/l;return{s:(p.x-a.x)*x+(p.y-a.y)*y,d:(p.x-a.x)*-y+(p.y-a.y)*x,l,x,y};}; // d: Abstand nach links der Richtung
+  const TUER=t=>t==='Tür'||t==='Durchgang';
+  function geschoss(o,i,cut,roof){ // cut: auf dieser Höhe aufgeschnitten
+    const B=teil(i,'bau',o.base),GL=teil(i,'glas',o.base),hits=[],y0=o.base,F=[],C=[];S3.hits.push({i,vs:hits});
+    const oben=cut?y0+cut:null,voll=y0+o.H+DECKE;
+    // Außenwände
+    if(roof&&!cut){const y=p=>y0+D.h(p)+D.dick;D.um.forEach(P=>P.forEach((a,k)=>F.push({a,b:P[(k+1)%P.length],top:p=>Math.max(y0,y(p)-.12),K:knicke(a,P[(k+1)%P.length]),loch:[]})));
+      D.Z.forEach(z=>{const e=z.e,p=(u,v)=>({x:e.nx*v-e.ny*u,y:e.ny*v+e.nx*u}),g=giebel(o,z),mi=(z.u0+z.u1)/2,a=p(z.u0,z.v),b=p(z.u1,z.v),c=p(mi,z.v);
+        F.forEach(w=>{const q=proj(w.a,w.b,p(z.u0+WAND,e.v0-WAND)),r=proj(w.a,w.b,p(z.u1-WAND,e.v0-WAND));if(Math.abs(q.d)<.3&&Math.abs(r.d)<.3)w.loch.push({s0:Math.max(0,Math.min(q.s,r.s)),s1:Math.min(q.l,Math.max(q.s,r.s)),z0:y0,z1:y0+Math.min(o.H,D.h(p(mi,e.v0))+D.dick-.15)});});
+        F.push({a,b,top:q=>{const t=Math.abs(proj(a,b,q).s-(z.u1-z.u0)/2);return g.hf-g.t*t;},K:[a,c,b],loch:[]});
+        [[z.u0],[z.u1]].forEach(([u])=>F.push({a:p(u,z.v),b:p(u,g.vi),top:()=>g.he,K:[p(u,z.v),p(u,g.vi)],loch:[]}));});
+    }else o.hu.forEach(P=>P.forEach((a,k)=>{const b=P[(k+1)%P.length];F.push({a,b,top:()=>cut?oben:voll,K:[a,b],loch:[]});}));
+    // Räume: Boden und Innenwände, dazu Öffnungen suchen
+    o.rows.forEach((x,ri)=>{const P=o.R[ri],s=Math.sign(fl(P))||1,nass=/bad|wc|dusch|küche|koch|hwr|hauswirt|wasch|technik|heiz|htr|garage/i.test(x.rm.name||'')&&!/wohn|ess|schlaf/i.test(x.rm.name||'');
+      deckel(B,P,y0+.02,nass?FLIESE:DIELE,nass?6:5);
+      const E=Object.entries(x.slopes).map(([e,q])=>{const a=P[+e],b=P[(+e+1)%P.length];return a&&b?{a,b,k:q.knie,t:Math.tan(q.val*Math.PI/180)}:null;}).filter(Boolean),inZ=roof&&!E.length&&D.Z.some(z=>P.some(p=>z.e.nx*p.x+z.e.ny*p.y<z.e.v0-.1));
+      const dec=p=>{let h=x.H;E.forEach(e=>h=Math.min(h,e.k+e.t*Math.abs(proj(e.a,e.b,p).d)));if(roof&&!inZ)h=Math.min(h,D.h(p)+.02);return y0+(cut?Math.min(cut,Math.max(0,h)):Math.max(0,h));};
+      P.forEach((a,k)=>{const b=P[(k+1)%P.length],l=Math.hypot(b.x-a.x,b.y-a.y);if(l<.01||(x.rm.offen||[]).includes(k))return;const loch=[];
+        o.O[ri].forEach(q=>{const m={x:(q.a.x+q.b.x)/2,y:(q.a.y+q.b.y)/2},r=proj(a,b,m),w=Math.hypot(q.b.x-q.a.x,q.b.y-q.a.y)||1;if(Math.abs(r.d)>.45||r.s<0||r.s>l||Math.abs(((q.b.x-q.a.x)*r.x+(q.b.y-q.a.y)*r.y)/w)<.97)return;
+          const br=q.e.e||q.e,art=br.tuer.art,z0=art==='Fenster'?br.tuer.br!=null?br.tuer.br:Math.max(.3,Math.min(2.13,x.H-.2)-br.h):TUER(art)?0:br.tuer.br||0,s0=Math.max(.02,r.s-br.b/2),s1=Math.min(l-.02,r.s+br.b/2),pt=t=>({x:a.x+r.x*t,y:a.y+r.y*t});
+          const decke=Math.min(dec(pt(s0)),dec(pt(s1)))-y0,z1=Math.min(z0+br.h,cut?decke:decke-.04);if(s1-s0<.2||z1-z0<.1)return;
+          const old=loch.find(t=>t.s0<s1&&s0<t.s1);if(old)return;const c={s0,s1,z0:y0+z0,z1:y0+z1,auf:!!cut&&z0+br.h>=cut};loch.push(c);
+          const n={x:r.y*s,y:-r.x*s};C.push({...c,art,name:br.name,d:Math.max(.06,br.tuer.d||.2),p:pt(s0),q:pt(s1),n,innen:TUER(art)});});
+        const Z=[a,b];if(E.length||roof){for(let t=.25;t<l;t+=.25)Z.push({x:a.x+(b.x-a.x)*t/l,y:a.y+(b.y-a.y)*t/l});}
+        wand(B,a,b,y0,dec,INNEN,0,loch,null,Z);});
+      if(cut){const q=Modell.inner(P);S3.tags.push({n:x.rm.name||'Raum',t:zf(x.a)+' m²',p:W(q,y0+.5),g:x.a});}
     });
-    D.Z.forEach(z=>{const e=z.e,p=(u,v)=>({x:e.nx*v-e.ny*u,y:e.ny*v+e.nx*u}),m=(z.u0+z.u1)/2,w=(z.u1-z.u0)/2,oben=o.base+D.first+D.dick,he=Math.min(o.base+o.H+.1,oben-.5),t=Math.min(e.t,(oben-.12-he)/w),hf=he+t*w,vi=(D.first-e.c)/e.t;
-      const a=p(z.u0,z.v),b=p(z.u1,z.v),c=p(m,z.v),cf=hell(FAS,-e.nx,-e.ny);
-      vier(vs,W(a,o.base),W(b,o.base),W(b,he),W(a,he),cf);drei(vs,W(a,he),W(b,he),W(c,hf),cf);S3.ink.push(W(a,o.base),W(b,o.base),W(a,o.base),W(a,he),W(b,o.base),W(b,he));
-      [[z.u0,-1],[z.u1,1]].forEach(([u,s])=>{const nx=-e.ny*s,ny=e.nx*s;vier(vs,W(p(u,z.v),o.base),W(p(u,vi),o.base),W(p(u,vi),he),W(p(u,z.v),he),hell(FAS,nx,ny));
-        const q=u+s*.25,y0=he-t*.25+.14,v=z.v-.25;vier(vs,W(p(q,v),y0),W(p(m,v),hf+.14),W(p(m,vi),hf+.14),W(p(q,vi),y0),hell(DACH,nx,ny,.1));vier(vs,W(p(q,v),y0-.14),W(p(m,v),hf),W(p(m,v),hf+.14),W(p(q,v),y0),[.36,.41,.46,1]);
-        S3.ink.push(W(p(q,v),y0),W(p(m,v),hf+.14),W(p(q,v),y0),W(p(q,vi),y0));});S3.ink.push(W(p(m,z.v-.25),hf+.14),W(p(m,vi),hf+.14));});
+    // Öffnungen nach außen der nächsten Außenwand zuordnen
+    C.forEach(c=>{const v=(p,t)=>({x:p.x+c.n.x*t,y:p.y+c.n.y*t});let t=c.d;
+      if(!c.innen){const m={x:(c.p.x+c.q.x)/2,y:(c.p.y+c.q.y)/2};let best=null;F.forEach(w=>{const r=proj(w.a,w.b,m),g=(w.b.x-w.a.x)*c.n.x+(w.b.y-w.a.y)*c.n.y,f=proj(w.a,w.b,v(m,1));if(Math.abs(g)>.05*r.l||r.s<.1||r.s>r.l-.1)return;const k=-r.d/((f.d-r.d)||1);if(k>-.05&&k<1.1&&(!best||k<best.k))best={k,w};});
+        if(!best){c.blind=true;t=.2;}else{t=Math.max(.05,best.k);const r0=proj(best.w.a,best.w.b,c.p),r1=proj(best.w.a,best.w.b,c.q);best.w.loch.push({s0:Math.max(0,Math.min(r0.s,r1.s)),s1:Math.min(r0.l,Math.max(r0.s,r1.s)),z0:c.z0,z1:c.z1});}}
+      const a=c.p,b=c.q,a2=v(a,t),b2=v(b,t),f=c.innen?INNEN:FAS;c.t=t;
+      vier(B,W(a,c.z0),W(a2,c.z0),W(a2,c.z1),W(a,c.z1),f,0);vier(B,W(b,c.z0),W(b2,c.z0),W(b2,c.z1),W(b,c.z1),f,0);vier(B,W(a,c.z0+.021),W(b,c.z0+.021),W(b2,c.z0+.021),W(a2,c.z0+.021),c.innen?DIELE:[.82,.82,.80],0);if(!c.auf)vier(B,W(a,c.z1),W(b,c.z1),W(b2,c.z1),W(a2,c.z1),f,0);
+      if(c.innen)return;
+      // Fenster oder Türblatt, 12 cm hinter der Fassade
+      const g=Math.max(t*.4,t-.12),e=v(a,g),w=Math.hypot(b.x-a.x,b.y-a.y),x=(b.x-a.x)/w,y=(b.y-a.y)/w,P=(s,d=0)=>({x:e.x+x*s+c.n.x*d,y:e.y+y*s+c.n.y*d});
+      const balken=(s0,s1,z0,z1,fa,di=.035)=>{[-di,di].forEach(d=>vier(B,W(P(s0,d),z0),W(P(s1,d),z0),W(P(s1,d),z1),W(P(s0,d),z1),fa,0));[s0,s1].forEach(s=>vier(B,W(P(s,-di),z0),W(P(s,di),z0),W(P(s,di),z1),W(P(s,-di),z1),fa,0));[z0,z1].forEach(z=>vier(B,W(P(s0,-di),z),W(P(s1,-di),z),W(P(s1,di),z),W(P(s0,di),z),fa,0));};
+      const r=.065,top=c.auf?c.z1:c.z1-r;balken(0,r,c.z0,c.z1,RAHMEN);balken(w-r,w,c.z0,c.z1,RAHMEN);balken(r,w-r,c.z0,Math.min(c.z1,c.z0+r),RAHMEN);if(!c.auf)balken(r,w-r,c.z1-r,c.z1,RAHMEN);
+      const scheibe=(s0,s1)=>vier(GL,W(P(s0),c.z0+r),W(P(s1),c.z0+r),W(P(s1),top),W(P(s0),top),[.50,.60,.67],3);
+      if(c.name==='Tor'){for(let z=c.z0+r;z<top-.02;z+=.45)balken(r,w-r,z,Math.min(top,z+.43),[.72,.74,.75],.02);return;}
+      if(c.art==='Außentür'){const bl=w>1.3?1.06:w-r;balken(r,bl,c.z0+r,top,HOLZ,.025);if(bl<w-r){balken(bl,bl+r,c.z0,top,RAHMEN);scheibe(bl+r,w-r);}return;}
+      const n=w>2.6?3:w>1.3?2:1;for(let k=1;k<n;k++)balken(w*k/n-r/2,w*k/n+r/2,c.z0+r,top,RAHMEN);scheibe(r,w-r);
+    });
+    F.forEach(w=>wand(B,w.a,w.b,y0,w.top,FAS,1,w.loch.filter(q=>q.z1>q.z0),hits,w.K));
+    if(!i)F.forEach(w=>wand(B,w.a,w.b,-.15,()=>y0,SOCKEL,1));
+    // Mauerkrone
+    const weg=[...o.R];if(cut)C.filter(c=>c.auf).forEach(c=>{const v=(p,t)=>({x:p.x+c.n.x*t,y:p.y+c.n.y*t});weg.push([v(c.p,-.02),v(c.q,-.02),v(c.q,c.t+.02),v(c.p,c.t+.02)]);});
+    trapeze(roof&&!cut?D.um:o.hu,weg).forEach(q=>{const h=p=>roof&&!cut?y0+Math.max(0,Math.min(o.H,D.h(p))):cut?oben:y0+o.H;vier(B,...q.map(p=>W(p,h(p))),cut?SCHNITT:[.80,.80,.78],0);});
+    if(cut||roof)return;
+    const oberst=i===bis&&akt<0,K=teil(i,'decke',voll);o.hu.forEach(P=>deckel(K,P,voll,oberst?[.58,.59,.60]:[.78,.78,.76],1,hits));
   }
-  if(akt<0){
-    L.forEach((o,i)=>{const P=o.hu.flat(),[a,b]=mm(P.map(p=>p.x)),[c,d]=mm(P.map(p=>p.y));S3.tags.push({n:o.f.name,t:zf(o.a)+' m²',p:W({x:(a+b)/2,y:(c+d)/2},o.base+Math.min(o.H,2.6)/2),g:o.a});});
-    if(D)S3.H=Math.max(L[dachIx].base+D.first+D.dick,...L.slice(dachIx).map(o=>o.base+o.H));
-    const r=L.r*.72,n=40,gr=[.885,.90,.90,1];for(let i=0;i<n;i++){const q=k=>{const w=k/n*2*Math.PI;return[Math.cos(w)*r,-.03,Math.sin(w)*r];};drei(S3.floor,[0,-.03,0],q(i),q(i+1),gr);}
-    S3.rad=Math.hypot(L.r,S3.H)/2;return;
+  function giebel(o,z){const e=z.e,w=(z.u1-z.u0)/2,oben=o.base+D.first+D.dick,he=Math.min(o.base+o.H+.1,oben-.5),t=Math.min(e.t,(oben-.12-he)/w);return{w,he,t,hf:he+t*w,vi:(D.first-e.c)/e.t};}
+  function dachhaut(o,i){
+    const B=teil(i,'dach',o.base),hits=S3.hits.find(h=>h.i===i).vs,y=p=>o.base+D.h(p)+D.dick,KANTE=[.27,.30,.33];
+    D.teile.forEach(({F,S})=>{
+      S.forEach(P=>{if(P.length<3||Math.abs(fl(P))<.02)return;V.tri(P).forEach(t=>{drei(B,...t.map(p=>W(p,y(p))),DACH,2,hits);drei(B,...t.map(p=>W(p,y(p)-.2)),[.80,.78,.74],0);});});
+      F.forEach((a,k)=>{const K=knicke(a,F[(k+1)%F.length]);for(let n=1;n<K.length;n++)vier(B,W(K[n-1],y(K[n-1])-.2),W(K[n],y(K[n])-.2),W(K[n],y(K[n])),W(K[n-1],y(K[n-1])),KANTE,0);});
+    });
+    D.Z.forEach(z=>{const e=z.e,p=(u,v)=>({x:e.nx*v-e.ny*u,y:e.ny*v+e.nx*u}),m=(z.u0+z.u1)/2,{he,t,hf,vi}=giebel(o,z),v=z.v-.25;
+      [[z.u0,-1],[z.u1,1]].forEach(([u,s])=>{const q=u+s*.25,h=he-t*.25+.14;vier(B,W(p(q,v),h),W(p(m,v),hf+.14),W(p(m,vi),hf+.14),W(p(q,vi),h),DACH,2,hits);vier(B,W(p(q,v),h-.14),W(p(m,v),hf),W(p(m,v),hf+.14),W(p(q,v),h),KANTE,0);vier(B,W(p(q,v),h-.14),W(p(q,vi),h-.14),W(p(q,vi),h),W(p(q,v),h),KANTE,0);vier(B,W(p(q,v),h-.14),W(p(m,v),hf),W(p(m,vi),hf),W(p(q,vi),h-.14),[.80,.78,.74],0);});});
   }
-  const o=L[akt];o.hu.forEach(P=>{deckel(S3.floor,P,o.base+.01,[...BODEN,1]);P.forEach((a,k)=>S3.ink.push(W(a,o.base+.01),W(P[(k+1)%P.length],o.base+.01)));});
-  o.rows.forEach((x,i)=>{const P=o.R[i],s=V.room(P,x.H,x.slopes,{x:L.mx,y:L.my},CUT),hoch=v=>[[v[0][0],v[0][1]+o.base+.02,v[0][2]],v[1]],hp=v=>[v[0],v[1]+o.base+.02,v[2]];
-    if(x.rm.offen)s.walls=s.walls.filter(w=>!x.rm.offen.includes(w.i));
-    s.walls.forEach(w=>{w.fill=w.fill.map(hoch);w.deco=w.deco.map(hoch);w.line=w.line.map(hp);w.mid=hp(w.mid);S3.walls.push(w);});S3.floor.push(...s.floor.map(hoch));
-    const q=Modell.inner(P);S3.tags.push({n:x.rm.name||'Raum',t:zf(x.a)+' m²',p:W(q,o.base+.5),g:x.a});});
-  const A=o.hu.flat(),[x0,x1]=mm(A.map(p=>p.x)),[y0,y1]=mm(A.map(p=>p.y));S3.H=2*o.base+CUT;S3.rad=Math.hypot(x1-x0,y1-y0,1.5)/2*1.05;
+  const bis=akt<0?(dachIx>=0?dachIx:L.length-1):akt;
+  L.forEach((o,i)=>{if(i>bis)return;const roof=i===dachIx;geschoss(o,i,i===akt?CUT:0,roof);if(roof&&akt<0)dachhaut(o,i);});
+  {const B=teil(-1,'grund'),r=L.r*2.2,n=64;for(let k=0;k<n;k++){const q=k=>{const w=k/n*2*Math.PI;return[Math.cos(w)*r,-.15,Math.sin(w)*r];};drei(B,[0,-.15,0],q(k),q(k+1),[.60,.66,.50],4);}S3.grund=r;}
+  S3.bis=bis;S3.oben=D&&akt<0?L[dachIx].base+D.first+D.dick:L[bis].base+(akt<0?L[bis].H+DECKE:CUT);
+  if(akt<0){S3.H=S3.oben;S3.rad=Math.hypot(L.r,S3.H)/2*.93;}
+  else{const A=L[akt].hu.flat(),[x0,x1]=mm(A.map(p=>p.x)),[y0,y1]=mm(A.map(p=>p.y));S3.H=2*L[akt].base+CUT;S3.rad=Math.hypot(x1-x0,y1-y0,1.5)/2*1.05;}
+  S3.teile=S3.teile.filter(b=>b.v.length);S3.teile.forEach(b=>{b.v=new Float32Array(b.v);b.n=b.v.length/10;});
+}
+
+// ── Zeichner mit Sonne, Schatten und Materialien ──
+function start3(cv){
+  const gl=cv.getContext('webgl',{antialias:true,alpha:false});if(!gl)return null;
+  const fein=!!gl.getExtension('OES_standard_derivatives'),N=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  const bau=(v,f)=>{const p=gl.createProgram();for(const[t,q]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,q);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){console.error('3D-Haus',gl.getShaderInfoLog(o));return null;}gl.attachShader(p,o);}
+    ['p','n','c','k'].forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null;const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const q=gl.getActiveUniform(p,i).name;u[q]=gl.getUniformLocation(p,q);}return{p,u};};
+  const KOPF='precision highp float;attribute vec3 p;uniform vec3 wuchs;vec3 ort(){return vec3(p.x,wuchs.x+(p.y-wuchs.x)*wuchs.y+wuchs.z,p.z);}';
+  const S=bau(KOPF+'uniform mat4 s;void main(){gl_Position=s*vec4(ort(),1.);}','precision highp float;void main(){vec4 e=fract(gl_FragCoord.z*vec4(1.,255.,65025.,16581375.));gl_FragColor=e-e.yzww*vec4(1./255.,1./255.,1./255.,0.);}');
+  const M=bau(KOPF+'attribute vec3 n;attribute vec3 c;attribute float k;uniform mat4 m;varying vec3 w,nn,f;varying float mat;void main(){w=ort();nn=n;f=c;mat=k;gl_Position=m*vec4(w,1.);}',
+  (fein?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;
+varying vec3 w,nn,f;varying float mat;uniform mat4 s;uniform sampler2D tief;uniform vec3 auge,sonne,himmel;uniform float pix,px,grund;
+float zuf(vec2 q){q=mod(q,289.);return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+float rausch(vec2 q){vec2 i=floor(q),g=fract(q);g=g*g*(3.-2.*g);return mix(mix(zuf(i),zuf(i+vec2(1.,0.)),g.x),mix(zuf(i+vec2(0.,1.)),zuf(i+vec2(1.,1.)),g.x),g.y);}
+float licht(vec3 q){vec4 l=s*vec4(q,1.);vec3 t=l.xyz*.5+.5;if(t.x<.002||t.y<.002||t.x>.998||t.y>.998||t.z>1.)return 1.;
+  float a=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){float d=dot(texture2D(tief,t.xy+vec2(float(i),float(j))*px),vec4(1.,1./255.,1./65025.,1./16581375.));a+=t.z-.0012<d?1.:0.;}return a/9.;}
+float fuge(float x,float teil,float br,float z){float d=abs(fract(x/teil-.5)-.5)*teil;return 1.-smoothstep(br,br+z,d);}
+void main(){
+  vec3 v=normalize(auge-w),n=normalize(nn);if(dot(n,v)<0.)n=-n;vec3 c=f;float z=`+(fein?'max(length(fwidth(w)),pix)':'pix')+`,nah=1.-smoothstep(.05,.16,z),alpha=1.;
+  if(mat>2.5&&mat<3.5){vec3 r=reflect(-v,n);float fr=.25+.75*pow(1.-abs(dot(n,v)),3.);vec3 h=mix(vec3(.55,.60,.58),vec3(.72,.83,.93),smoothstep(-.1,.5,r.y));gl_FragColor=vec4(mix(c*.55,h,fr*.8+.15),.62+.3*fr);return;}
+  if(mat>.5&&mat<1.5)c*=.975+.05*rausch((w.xz+w.yy*1.3)*9.)*nah+.025*rausch(w.xz*.8+w.y);
+  else if(mat>1.5&&mat<2.5){float si=max(length(n.xz),.05);vec2 h=normalize(vec2(-n.z,n.x)+1e-5);float a=dot(w.xz,h),b=w.y/si,ze=floor(b/.34);float sp=a+mod(ze,2.)*.15;
+    c*=.93+.14*zuf(vec2(floor(sp/.3),ze))*(.35+.65*nah);c*=1.-.42*fuge(b,.34,.012,z)*mix(.35,1.,nah);c*=1.-.25*fuge(sp,.3,.006,z)*nah;c*=.92+.16*fract(b/.34)*nah+.08*(1.-nah);}
+  else if(mat>3.5&&mat<4.5){c*=.93+.07*rausch(w.xz*.45)+.10*rausch(w.xz*7.)*nah;}
+  else if(mat>4.5&&mat<5.5){float r=floor(w.x/.16);c*=.90+.16*zuf(vec2(r,floor((w.z+zuf(vec2(r,3.))*2.)/1.8)));c*=1.-.22*fuge(w.x,.16,.003,z)*(1.-smoothstep(.02,.06,z));}
+  else if(mat>5.5){vec2 q=floor(w.xz/.6);c*=.97+.05*zuf(q);c*=1.-.16*max(fuge(w.x,.6,.004,z),fuge(w.z,.6,.004,z))*(1.-smoothstep(.03,.1,z));}
+  float so=max(dot(n,sonne),0.);if(so>0.)so*=licht(w+n*.035);
+  vec3 um=mix(vec3(.60,.59,.56),vec3(.68,.72,.77),n.y*.5+.5);c*=um*.92+vec3(1.,.95,.86)*so*.58;
+  if(mat>3.5&&mat<4.5)c=mix(c,himmel,smoothstep(grund*.32,grund*.95,length(w.xz)));
+  gl_FragColor=vec4(c,1.);}`);
+  if(!S||!M)return null;
+  const tex=gl.createTexture(),fb=gl.createFramebuffer(),rb=gl.createRenderbuffer();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
+  gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,N,N);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  for(let i=0;i<4;i++)gl.enableVertexAttribArray(i);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  return{gl,S,M,fb,N};
+}
+// Aufbau: je Geschoss wachsen erst die Wände, dann senkt sich die Decke, zuletzt das Dach
+const TAKT=1.5,weich=t=>{t=Math.max(0,Math.min(1,t));return 1-Math.pow(1-t,3);};
+function wuchs(b){ // [Fußpunkt, Streckung, Hub] oder null, solange das Teil noch fehlt
+  if(zeit===Infinity||b.i<0)return[0,1,0];const t=zeit-.3-b.i*TAKT;
+  if(b.art==='bau'||b.art==='glas')return t<=0?null:[b.base,Math.max(.002,weich(t/.95)),0];
+  const q=t-(b.art==='dach'?1.1:.9);return q<=0?null:[b.base,1,(1-weich(q/(b.art==='dach'?1.1:.55)))*(b.art==='dach'?4.5:2.5)];
+}
+const dauer=()=>S3?.3+S3.bis*TAKT+2.4:0;
+function halt(){cancelAnimationFrame(raf);raf=0;zeit=Infinity;schwenk=false;}
+function film(){
+  if(!S3||akt>=0)return;halt();const t0=performance.now(),d=dauer();zeit=0;schwenk=true;Object.assign(cam,START);
+  const bild=()=>{if(!on||!S3)return;zeit=(performance.now()-t0)/1000;if(schwenk)cam.yaw=START.yaw-1.1*(1-weich(zeit/d));if(zeit>=d){halt();paint();return;}paint();raf=requestAnimationFrame(bild);};raf=requestAnimationFrame(bild);
 }
 function paint(){
-  if(!on||!S3)return;const cv=$('hs-gl');if(!cv.clientWidth||!cv.clientHeight)return;if(!G)G=V.init(cv);
+  if(!on||!S3)return;const cv=$('hs-gl');if(!cv.clientWidth||!cv.clientHeight)return;if(!G)G=start3(cv);
   if(!G){$('hs-cap').textContent='Die 3D-Ansicht wird von diesem Browser nicht unterstützt.';return;}
-  const pr=V.paint(G,cv,cam,S3),done=[],box=$('hs-lab');box.textContent='';
+  const{gl,S,M,fb,N}=G,{rows,pr,E,px}=V.kamera(cv,cam,S3),HI=[.90,.925,.945];
+  const male=(P,b)=>{const w=wuchs(b);if(!w)return;if(!b.buf||b.G!==G){b.buf=gl.createBuffer();b.G=G;gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferData(gl.ARRAY_BUFFER,b.v,gl.STATIC_DRAW);}else gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);
+    [[3,0],[3,12],[3,24],[1,36]].forEach(([n,o],i)=>gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,o));gl.uniform3f(P.u.wuchs,...w);gl.drawArrays(gl.TRIANGLES,0,b.n);};
+  // Schatten aus Sicht der Sonne, nur neu, wenn sich am Haus etwas ändert
+  const mi=S3.oben/2,rs=Math.hypot(L.r/2+1,mi+.5)+(zeit===Infinity?0:2),k=SONNE,rl=Math.hypot(k[0],k[2]),X=[k[2]/rl,0,-k[0]/rl],Y=[k[1]*X[2]-k[2]*X[1],k[2]*X[0]-k[0]*X[2],k[0]*X[1]-k[1]*X[0]];
+  const sm=new Float32Array([0,1,2].flatMap(c=>[X[c]/rs,Y[c]/rs,-k[c]/rs/1.5,0]).concat([-X[1]*mi/rs,-Y[1]*mi/rs,k[1]*mi/rs/1.5,1]));
+  gl.disable(gl.BLEND);
+  if(S3.schatten||zeit!==Infinity||S3.fuer!==G){S3.schatten=zeit!==Infinity;S3.fuer=G;gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,N,N);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(S.p);gl.uniformMatrix4fv(S.u.s,false,sm);
+    S3.teile.forEach(b=>{if(b.art!=='glas'&&b.art!=='grund')male(S,b);});gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...HI,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(M.p);
+  gl.uniformMatrix4fv(M.u.m,false,new Float32Array([0,1,2,3].flatMap(c=>rows.map(x=>x[c]))));gl.uniformMatrix4fv(M.u.s,false,sm);gl.uniform1i(M.u.tief,0);gl.uniform3f(M.u.auge,...E);gl.uniform3f(M.u.sonne,...SONNE);gl.uniform3f(M.u.himmel,...HI);gl.uniform1f(M.u.pix,px/Math.min(2,devicePixelRatio||1));gl.uniform1f(M.u.px,1/N);gl.uniform1f(M.u.grund,S3.grund);
+  S3.teile.forEach(b=>{if(b.art!=='glas')male(M,b);});gl.enable(gl.BLEND);gl.depthMask(false);S3.teile.forEach(b=>{if(b.art==='glas')male(M,b);});gl.depthMask(true);
+  const done=[],box=$('hs-lab');box.textContent='';
   [...S3.tags].sort((a,b)=>b.g-a.g).forEach(x=>{const p=pr(x.p),e=document.createElement('span'),b=document.createElement('b');b.textContent=x.n;e.append(b,x.t);e.style.left=p.x.toFixed(1)+'px';e.style.top=p.y.toFixed(1)+'px';box.append(e);
     const r={x:p.x,y:p.y,w:e.offsetWidth/2,h:e.offsetHeight/2};if(done.some(d=>Math.abs(d.x-r.x)<d.w+r.w&&Math.abs(d.y-r.y)<d.h+r.h))e.remove();else done.push(r);});
 }
@@ -6967,7 +7087,7 @@ function hinweis(){
   const t=[],un=L.filter(o=>!o.rel.sicher).map(o=>o.f.name),weg=alle.filter(o=>o.weg);
   if(stell)return'Schiebe das Geschoss, bis die Außenwände über dem Geschoss darunter liegen. Ein Tipp auf einen Pfeil sind 10 cm.';
   if(un.length)t.push('Lage unsicher: '+un.join(', ')+'. Geschoss wählen und „Lage anpassen“.');
-  if(akt<0){t.push('Vereinfachte Ansicht ohne Fenster, Außenwände und Decken sind angenommen.');if(!D)t.push('Ohne Dach, weil keine Traufseiten markiert sind.');else if(D.ang)t.push('Die zweite Dachseite ist angenommen.');}
+  if(akt<0){t.push(L.map(o=>o.f.name+' '+zf(o.a)+' m²').join(' · ')+'.');t.push('Farben, Materialien, Außenwände und Decken sind Beispiele.');if(!L.some(o=>o.O.some(x=>x.length)))t.push('Ohne Fenster und Türen, weil im Aufmaß keine mit Lage im Plan eingetragen sind.');if(!D)t.push('Ohne Dach, weil keine Traufseiten markiert sind.');else if(D.ang)t.push('Die zweite Dachseite ist angenommen.');}
   if(weg.length&&akt<0)t.push('Nicht im Haus: '+weg.map(o=>o.f.name).join(', ')+'.');
   if(fehlt.length&&akt<0)t.push('Ohne übernommene Räume oder Maßstab: '+fehlt.join(', ')+'.');
   return t.join(' ');
@@ -6976,12 +7096,12 @@ function leiste(){
   const T=$('hs-seg');T.textContent='';const kn=(t,f,a,c='')=>{const b=document.createElement('button');b.className='tbtn '+c+(a?' active':'');b.textContent=t;b.onclick=f;if(a!==null)b.setAttribute('aria-pressed',!!a);T.append(b);return b;};
   kn('Ganzes Haus',()=>zeig(-1),akt<0);[...L].reverse().forEach(o=>{const i=L.indexOf(o);kn(o.f.name,()=>zeig(i),akt===i);});
   if(akt<0)alle.filter(o=>o.weg).forEach(o=>kn('+ '+o.f.name,()=>merk(o,{aus:false,z:(L.length?Math.max(...L.map(x=>x.z)):0)+1}),null).title='Ins Haus aufnehmen');
-  $('hs-auf').style.display=$('hs-lage').style.display=akt<0?'none':'';$('hs-lage').classList.toggle('active',stell);$('hs-lage').setAttribute('aria-pressed',stell);
+  $('hs-auf').style.display=$('hs-lage').style.display=akt<0?'none':'';$('hs-film').style.display=akt<0?'':'none';$('hs-lage').classList.toggle('active',stell);$('hs-lage').setAttribute('aria-pressed',stell);
   $('hs-stell').style.display=stell?'flex':'none';const o=L[akt],u=L[akt-1];
   document.querySelectorAll('#hs-stell [data-s]').forEach(b=>b.disabled=!o||(/^(l|r|h|t|d|a)$/.test(b.dataset.s)&&!u)||(b.dataset.s==='a'&&!o.hand)||(b.dataset.s==='hoch'&&akt===L.length-1)||(b.dataset.s==='tief'&&!akt));
   $('hs-cap').textContent=hinweis();
 }
-function neu(){if(!L.length)return;szene();leiste();paint();}
+function neu(){if(!L.length)return;halt();szene();leiste();paint();}
 function zeig(i){akt=i;if(i<0)stell=false;Object.assign(cam,START);
   if(i>=0){const A=L[i].hu.flat(),[a,b]=mm(A.map(p=>p.x)),[c,d]=mm(A.map(p=>p.y));Object.assign(cam,{pitch:.95,yaw:-.35,o:[(a+b)/2-L.mx,0,(c+d)/2-L.my]});}
   neu();}
@@ -7008,29 +7128,30 @@ async function open(){
   $('hs-title').textContent=p.name;$('hs-seg').textContent=$('hs-lab').textContent='';$('hs-stell').style.display=$('hs-auf').style.display=$('hs-lage').style.display='none';$('hs-cap').textContent='Haus wird aufgebaut …';
   try{
     const X=await Promise.all(floors.filter(f=>!isSkizze(f)).map(async f=>Auto.info(f)?{f}:{f,...await raeumeInMetern(f)}));if(me!==lauf||!on)return;
-    X.forEach(({f,sc,rooms:R})=>{
-      const rows=(R||[]).map(rm=>({rm,P:sc?(rm.points||[]).map(q=>({x:q.x/sc,y:q.y/sc})):[]})).filter(x=>x.P.length>2&&polyArea(x.P)>1).map(x=>({...x,a:polyArea(x.P),...raumDach(x.rm,f.dach_config&&f.dach_config.aktiv?f.dach_config:null)}));
+    X.forEach(({f,sc,rooms:R,ort})=>{
+      const rows=(R||[]).map(rm=>({rm,P:sc?(rm.points||[]).map(q=>({x:q.x/sc,y:q.y/sc})):[]})).filter(x=>x.P.length>2&&polyArea(x.P)>1).map(x=>({...x,a:polyArea(x.P),...raumDach(x.rm,f.dach_config&&f.dach_config.aktiv?f.dach_config:null),O0:ort&&sc===1?(x.rm.abzuege||[]).filter(e=>e.tuer&&e.tuer.p).map(e=>({e,a:ort(e.tuer.p[0],e.tuer.p[1]),b:ort(e.tuer.p[2],e.tuer.p[3])})):[]}));
       if(!rows.length){fehlt.push(f.name);return;}
       const S=[...rows].sort((a,b)=>a.H-b.H),ges=rows.reduce((s,x)=>s+x.a,0);let n=0;const H=S.find(x=>(n+=x.a)>=ges/2).H; // die Höhe, die für den größten Teil der Fläche gilt
       alle.push({f,rows,R0:rows.map(x=>x.P),a:ges,H});});
   }catch(e){if(me===lauf&&on){showScreen('floor');ohneNetz(e,'Das 3D-Haus');}return;}
   try{if(alle.length)ordnen();}catch(e){console.error('3D-Haus',e);S3=null;L=[];$('hs-cap').textContent='Das Haus ließ sich aus diesen Geschossen nicht aufbauen.';return;}
   if(!L.length){$('hs-cap').textContent='Noch kein Geschoss mit Räumen und Maßstab vorhanden.';return;}
-  neu();
+  neu();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)film();
 }
-function close(){on=false;lauf++;S3=null;}
+function close(){on=false;lauf++;halt();leeren();S3=null;}
 function tippe(p){ // Geschoss von außen antippen öffnet es
   if(!S3||!S3.ray||stell)return;const d=S3.ray(p.x,p.y);let bt=Infinity,hit=-1;
-  if(akt<0)S3.hits.forEach(({i,vs})=>{for(let z=0;z+2<vs.length;z+=3){const t=V.hit(S3.E,d,vs[z][0],vs[z+1][0],vs[z+2][0]);if(t!=null&&t<bt){bt=t;hit=i;}}});
+  if(akt<0)S3.hits.forEach(({i,vs})=>{for(let z=0;z+2<vs.length;z+=3){const t=V.hit(S3.E,d,vs[z],vs[z+1],vs[z+2]);if(t!=null&&t<bt){bt=t;hit=i;}}});
   if(hit>=0)zeig(hit);
 }
 V.orbit($('hs-gl'),cam,paint,tippe,(dx,dy)=>S3&&S3.pan&&S3.pan(dx,dy));
+['pointerdown','wheel','keydown'].forEach(n=>$('hs-gl').addEventListener(n,()=>{schwenk=false;},{capture:true,passive:true}));
 $('hs-gl').addEventListener('contextmenu',e=>e.preventDefault());
 $('hs-gl').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;});
 $('hs-gl').addEventListener('webglcontextrestored',paint);
 new ResizeObserver(paint).observe($('hs-bild'));
 document.addEventListener('keydown',e=>{if(on&&e.key==='Escape'){if(stell){stell=false;leiste();}else if(akt>=0)zeig(-1);else showScreen('floor');}});
-return{open,close,kann,zeig,stellen,huelle,lage,stufe,
+return{open,close,kann,zeig,stellen,huelle,lage,stufe,film,bei(t){halt();zeit=t;paint();},
   lageAn(){stell=!stell;leiste();},reset(){zeig(akt);},oeffnen(){const o=L[akt];if(o)openFloor(o.f.id);},get on(){return on;},get L(){return L;},get D(){return D;},get S(){return S3;}};
 })();
 </script>
