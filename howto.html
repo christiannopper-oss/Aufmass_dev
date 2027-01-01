@@ -23,9 +23,11 @@
     <a href="#dachgeschoss">Dachgeschoss</a>
     <a href="#export">PDF Export</a>
     <a href="#navigation">Navigation & Gesten</a>
+    <a href="#konto">Konto & Einstellungen</a>
     <a href="#faq">Häufige Fragen</a>
     <a href="#kontakt">Kontakt</a>
   </nav></details>
+  <script>if(matchMedia('(max-width:899px)').matches)document.querySelector('.toc').open=false; // vor dem Sprung zu einem Abschnitt, sonst landet er zu tief</script>
 
   <!-- ── CONTENT ── -->
   <main class="content">
@@ -187,6 +189,15 @@
       </ul>
     </section>
 
+    <!-- Konto -->
+    <section class="section karte" id="konto">
+      <h2>Konto & Einstellungen</h2>
+      <p>Tippe in der Projektliste oder im Projekt oben rechts auf das runde Konto-Symbol.</p>
+      <p><strong>Benutzerdaten:</strong> Trage Name und Betrieb ein. Beides steht dann bei neuen Projekten schon unter „Erstellt von“ und damit auch im PDF. Hier änderst du auch dein Passwort.</p>
+      <p><strong>Einstellungen:</strong> Lege fest, welche Raumhöhe bei neuen Geschossen schon eingetragen ist und ob die Einführung nach dem Anmelden erscheint.</p>
+      <p><strong>Rückmeldung geben:</strong> Schreib uns, was nicht klappt oder was dir fehlt. Im Geschoss findest du den Punkt unter <strong>Mehr</strong>.</p>
+    </section>
+
     <!-- FAQ -->
     <section class="section karte" id="faq">
       <h2>Häufige Fragen</h2>
@@ -196,7 +207,7 @@
         <details><summary>Was bedeutet „Maßstab" genau?</summary><p>Der Maßstab verbindet Pixel im Plan mit echten Metern. Du sagst measup: „Diese zwei Punkte im Plan sind 4,50 m voneinander entfernt" — und measup rechnet daraus für alle weiteren Punkte die richtigen Abstände in Metern.</p></details>
         <details><summary>Was ist der Unterschied zwischen Brutto- und Nettofläche?</summary><p>Bruttofläche ist die gesamte Wandfläche (Länge × Höhe). Nettofläche ist die Bruttofläche minus alle Abzüge (Türen, Fenster, Nischen). Im PDF werden beide ausgewiesen.</p></details>
         <details><summary>Wie funktioniert die Acryl-Berechnung?</summary><p>measup erkennt automatisch alle Innenecken eines Raumes und berechnet daraus die laufenden Meter Acryl. Im Dachgeschoss zählt jede Ecke mit ihrer echten Höhe. Dazu kommen alle Fugen an der Schräge: zur Wand, zum Kniestock, zur Decke und zwischen zwei Schrägen.</p></details>
-        <details><summary>Ich habe mein Passwort vergessen.</summary><p>Gehe zu measup.app/auth.html und tippe auf „Passwort vergessen“. Du bekommst einen Link per E-Mail und legst damit ein neues Passwort fest.</p></details>
+        <details><summary>Ich habe mein Passwort vergessen.</summary><p>Gehe zu measup.app/auth.html und tippe auf „Passwort vergessen“. Du bekommst einen Link per E-Mail und legst damit ein neues Passwort fest. Kennst du dein Passwort noch, änderst du es in der App unter Benutzerdaten.</p></details>
         <details><summary>Kann ich measup auf mehreren Geräten nutzen?</summary><p>Ja — melde dich auf jedem Gerät mit deinen Zugangsdaten an. Alle Daten sind sofort verfügbar. Du kannst z.B. auf dem iPad auf der Baustelle messen und am Mac im Büro das PDF exportieren.</p></details>
       </div>
     </section>
@@ -222,6 +233,8 @@ toc.addEventListener('click',e=>{if(e.target.closest('a')&&schmal.matches)toc.op
 let wartet=false;
 function aktiv(){wartet=false;let k=0;teile.forEach((t,i)=>{if(t.getBoundingClientRect().top<innerHeight*.35)k=i;});if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)k=teile.length-1;links.forEach((a,i)=>{a.classList.toggle('active',i===k);if(i===k)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});}
 addEventListener('scroll',()=>{if(!wartet){wartet=true;requestAnimationFrame(aktiv);}},{passive:true});aktiv();
+// erst nach dem Laden weich scrollen, der Sprung zu einem Abschnitt beim Öffnen soll sofort sitzen
+addEventListener('load',()=>setTimeout(()=>document.documentElement.classList.add('weich'),300));
 </script>
 </body>
 </html>

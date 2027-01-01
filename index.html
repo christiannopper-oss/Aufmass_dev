@@ -29,7 +29,7 @@ h3{font-size:23px;letter-spacing:-.015em;line-height:1.2}
 .lead{font-size:20px;color:var(--ink2);max-width:56ch;margin-top:16px}
 header{position:sticky;top:12px;z-index:9;margin:0 auto;max-width:1180px;padding:0 24px}
 header div{display:flex;align-items:center;gap:6px;height:60px;border-radius:30px;background:#fff;padding:0 8px 0 24px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.10)}
-header b{font-size:22px;letter-spacing:-.03em;margin-right:auto}
+header b{font-size:22px;letter-spacing:-.03em;margin-right:auto}.beta{margin-left:9px;padding:3px 9px;border-radius:12px;background:var(--gras);color:#33402a;font-size:14px;font-weight:600;letter-spacing:0;vertical-align:3px}
 header a{text-decoration:none;padding:11px 14px;border-radius:22px;font-size:16px;font-weight:500}header a:not(.go):hover{background:#f2f2f5}
 header .go{height:44px;padding:0 20px;font-size:16px}
 section{padding:clamp(60px,8vw,104px) 0 0}
@@ -96,13 +96,13 @@ html:not(.js) .fest{height:auto;overflow:visible;padding:110px 24px 40px}html:no
 <pattern id="stein" width="1.2" height="1.2" patternUnits="userSpaceOnUse"><rect width="1.2" height="1.2" fill="#e2dcd2"/><path d="M0 0h.6v.6H0z" fill="#dad3c7"/><path d="M0 0h1.2M0 .6h1.2M0 0v1.2M.6 0v1.2" stroke="#f3efe8" stroke-width=".035"/></pattern>
 </defs></svg>
 
-<header><div><b>measup</b><a href="#s1">So geht’s</a><a href="#rechnung">Was gerechnet wird</a><a href="#fragen">Fragen</a><a class="go" href="/auth.html">Anmelden</a></div></header>
+<header><div><b>measup<span class="beta">Beta</span></b><a href="#s1">So geht’s</a><a href="#rechnung">Was gerechnet wird</a><a href="#fragen">Fragen</a><a class="go" href="/auth.html">Anmelden</a></div></header>
 <main id="start">
 <div id="buehne"><div class="fest">
   <canvas id="gl" aria-hidden="true"></canvas><svg id="linien" aria-hidden="true"></svg><div id="ersatz"></div><div id="schilder" aria-hidden="true"></div>
   <div id="blatt" aria-hidden="true"><b>Aufmaß Musterhaus</b><div>Erdgeschoss, Angaben in m²</div><table id="pdf"></table></div>
   <div class="txt"><h1>Vom Grundriss zum fertigen Aufmaß</h1><p>Lade den Plan deines Kunden als PDF. measup rechnet Wände, Decken, Böden und Sockelleisten.</p>
-    <div class="akt"><a class="go" href="/auth.html#konto">Konto anlegen</a><a class="go w2" href="#s1">So geht’s</a></div><p class="kl">Läuft im Browser auf iPad, Mac, PC und Handy.</p></div>
+    <div class="akt"><a class="go" href="/auth.html#konto">Konto anlegen</a><a class="go w2" href="#s1">So geht’s</a></div><p class="kl">Beta, zurzeit kostenlos. Läuft im Browser auf iPad, Mac, PC und Handy.</p></div>
   <div class="txt" id="s1"><h2>Plan laden, Maßstab bestätigen</h2><p>Ein PDF vom Architekten genügt. measup liest die Maßkette und schlägt den Maßstab vor. Du bestätigst ihn.</p></div>
   <div class="txt"><h2>measup zeichnet die Räume ein</h2><p>Umriss, Name und Fläche kommen aus dem Plan. Unsichere Räume sind markiert, jeden Punkt kannst du verschieben.</p><p class="kl">Klappt bei digitalen PDFs. Scans und Fotos zeichnest du selbst nach.</p></div>
   <div class="txt"><h2>Türen und Fenster nach VOB</h2><p>Öffnungen bis 2,50 m² werden übermessen, größere abgezogen. Die Laibungen kommen dazu.</p></div>
@@ -136,6 +136,7 @@ html:not(.js) .fest{height:auto;overflow:visible;padding:110px 24px 40px}html:no
 <details><summary>Wie geht measup mit der VOB um?</summary><p>Öffnungen bis einschließlich 2,50 m² werden übermessen, also nicht abgezogen. Größere gehen ab. Laibungen kommen als eigene Fläche dazu. Du kannst jeden Abzug einzeln ändern.</p></details>
 <details><summary>Muss ich etwas installieren?</summary><p>Nein. measup läuft im Browser. Du meldest dich auf dem iPad auf der Baustelle an und arbeitest am Rechner im Büro am selben Projekt weiter.</p></details>
 <details><summary>Was ist, wenn auf der Baustelle das Netz ausfällt?</summary><p>Hast du das Geschoss schon geöffnet, arbeitest du einfach weiter. measup sichert deine Eingaben auf dem Gerät und sendet sie, sobald wieder Verbindung besteht. Zum Anlegen eines Projekts brauchst du Internet, und die Seite solltest du geöffnet lassen.</p></details>
+<details><summary>Was heißt Beta, und was kostet measup?</summary><p>measup ist neu und wird laufend verbessert. Dabei kann auch mal etwas nicht klappen. In der Beta nutzt du measup kostenlos. Fällt dir etwas auf, schreib uns in der App über „Rückmeldung geben“.</p></details>
 <details><summary>Kann ich dem Ergebnis vertrauen?</summary><p>measup schlägt vor, du entscheidest. Jeder Raum liegt sichtbar auf dem Plan, und zu jeder Fläche siehst du, woraus sie entsteht. Vergleiche die Räume und die Anzahl der Türen und Fenster mit dem Plan, bevor du das PDF weitergibst.</p></details>
 </div></div></section>
 <div class="ende"><div class="w"><h2>Probier es mit deinem nächsten Plan</h2><div class="akt"><a class="go" href="/auth.html#konto">Konto anlegen</a></div></div></div>

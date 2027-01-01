@@ -363,10 +363,23 @@ button:focus:not(:focus-visible){outline:none;}
 
 /* Startseite auf dem Handy: Kopfzeile bricht um, statt die Seite breiter zu machen */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-#proj-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
-#user-email-display{font-size:15px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#proj-actions .tbtn{background:none;padding:0 14px}#proj-actions .tbtn:hover{background:var(--bg3)}
-@media(max-width:900px){#user-email-display{display:none}#proj-actions .tbtn{padding:0 12px}#proj-actions{gap:4px}}
+.beta{margin-left:9px;padding:3px 9px;border-radius:12px;background:var(--gras);color:#33402a;font-size:14px;font-weight:600;letter-spacing:0;vertical-align:3px}
+
+/* ── Konto: Knopf, Menü, Dialog ── */
+.konto-btn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin-left:auto;padding:0;border:0;border-radius:50%;background:var(--bg3);color:var(--txt);font:inherit;font-size:17px;font-weight:600;cursor:pointer;flex-shrink:0}.konto-btn:hover,.konto-btn[aria-expanded=true]{background:var(--border)}
+#konto-menu{position:fixed;z-index:400;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow-y:auto;padding:8px;background:var(--bg2);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}#konto-menu[hidden],#fehler-tip[hidden]{display:none}
+#konto-wer{margin:0 14px 8px;padding:10px 0 12px;border-bottom:1px solid var(--border)}#konto-wer b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}#konto-wer span{display:block;font-size:15px;line-height:1.4;color:var(--txt2);overflow-wrap:anywhere}
+#konto-menu button,#konto-menu a{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:var(--radius);background:none;color:var(--txt);font:inherit;font-size:16px;text-align:left;text-decoration:none;cursor:pointer}#konto-menu button:hover,#konto-menu a:hover{background:var(--bg)}#konto-menu .ic{color:var(--txt2)}
+#konto-menu hr{border:0;border-top:1px solid var(--border);margin:8px 14px}
+.konto-btn:focus-visible,#konto-menu button:focus-visible,#konto-menu a:focus-visible,#konto-form button:focus-visible{outline:3px solid var(--ak);outline-offset:2px}
+#konto-dlg .overlay-modal{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}
+#konto-form p{font-size:16px;line-height:1.45;color:var(--txt2);margin-bottom:16px}#konto-form .klein{font-size:15px;margin:-6px 0 16px}#konto-form .wert{color:var(--txt);margin-bottom:14px;overflow-wrap:anywhere}
+#konto-form textarea{display:block;width:100%;min-height:132px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--border2);border-radius:var(--feld);font:inherit;font-size:16px;line-height:1.45;color:var(--txt);background:#fff;resize:vertical}#konto-form textarea:focus{outline:3px solid var(--ak);outline-offset:1px}
+#konto-form .zeile{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0;border:0;border-top:1px solid var(--border);background:none;color:var(--txt);font:inherit;font-size:16px;text-align:left;cursor:pointer}#konto-form .zeile::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--txt3);border-width:2px 2px 0 0;transform:rotate(45deg)}#konto-form .zeile.rot{color:var(--red)}
+#konto-form details{margin-bottom:16px;font-size:15px;color:var(--txt2)}#konto-form summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--ak-lt)}#konto-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.45;padding:12px 14px;border-radius:var(--feld);background:var(--bg)}
+#konto-msg{font-size:16px;line-height:1.4;padding:12px 14px;margin-bottom:14px;border-radius:var(--feld);background:#e6f3e4;color:#17592c}#konto-msg.err{background:#fdecea;color:var(--red)}#konto-msg:empty{display:none}
+#konto-form .mbtns{margin-top:18px}
+#fehler-tip{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:600;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);padding:8px 8px 8px 20px;border-radius:var(--radius-lg);background:var(--bg2);box-shadow:var(--shadow-lg);font-size:16px;line-height:1.35}
 
 /* ── Einführung ── */
 #onboarding-overlay{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:16px}
@@ -394,13 +407,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <!-- ── PROJECT SCREEN ── -->
 <div id="project-screen">
   <div id="project-header">
-    <span class="brand" id="proj-brand">measup</span>
-    <div id="proj-actions">
-      <span id="user-email-display"></span>
-      <button class="tbtn" onclick="Intro.open()">Einführung</button>
-      <a href="/howto.html" target="_blank" class="tbtn">Hilfe</a>
-      <button class="tbtn" onclick="auth.logout()">Abmelden</button>
-    </div>
+    <span class="brand" id="proj-brand">measup<span class="beta">Beta</span></span>
+    <button class="konto-btn" onclick="Konto.menu(this)" aria-haspopup="true" aria-expanded="false" aria-controls="konto-menu" aria-label="Konto und Einstellungen"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9M4.500 22c.8-4 4.200-6 8.500-6s7.700 2 8.500 6"/></svg></button>
   </div>
   <div id="project-kopf"><h1>Projekte</h1>
     <label class="such"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M11.500 4a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15M17 17l5 5"/></svg><input id="proj-search" type="text" placeholder="Projekt suchen" aria-label="Projekt suchen" oninput="filterProjects()"></label>
@@ -415,7 +423,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <span class="floor-project-name" id="floor-project-name"></span>
     <button class="tbtn warn" onclick="openOverlay('project-edit')" >Bearbeiten</button>
     <button class="tbtn danger" onclick="deleteCurrentProject()">Löschen</button>
-    <a href="/howto.html" target="_blank" class="tbtn">Hilfe</a>
+    <button class="konto-btn" onclick="Konto.menu(this)" aria-haspopup="true" aria-expanded="false" aria-controls="konto-menu" aria-label="Konto und Einstellungen"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9M4.500 22c.8-4 4.200-6 8.500-6s7.700 2 8.500 6"/></svg></button>
   </div>
   <div class="start-row" role="group" aria-label="Neues Aufmaß anlegen">
     <button class="start-tile" onclick="Auto.start()">
@@ -535,6 +543,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <button class="tbtn" id="btn-rotate" onclick="rotatePlan()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M20 8a9 9 0 1 0 2 5M21 3v5h-5"/></svg>Plan drehen</button>
     <button class="tbtn" id="btn-ref-reset" onclick="resetRef()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 17L17 3l6 6L9 23z"/></svg>Maßstab löschen</button>
     <button class="tbtn danger" id="btn-del-plan" style="display:none" onclick="deletePlan()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 7h16M10 7V4h6v3M7 7l1 15h10l1-15"/></svg>Plan löschen</button>
+    <button class="tbtn" onclick="mehr(true);Konto.auf('idee')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 5h18v13H12l-5 4v-4H4z"/></svg>Rückmeldung geben</button>
   </div>
   <input id="fi" type="file" accept="application/pdf,image/*" style="display:none" onchange="loadFile(this)">
   <div id="main">
@@ -615,6 +624,23 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   </div>
 </div>
 
+<!-- Konto -->
+<div id="konto-menu" hidden>
+  <div id="konto-wer"></div>
+  <button onclick="Konto.auf('daten')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9M4.500 22c.8-4 4.200-6 8.500-6s7.700 2 8.500 6"/></svg>Benutzerdaten</button>
+  <button onclick="Konto.auf('einst')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 8h8M18 8h4M4 18h4M14 18h8M15 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M11 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>Einstellungen</button>
+  <hr>
+  <button onclick="Konto.zu();Intro.open()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18M11 9.500v7l5.500-3.500z"/></svg>Einführung</button>
+  <a href="/howto.html" target="_blank" onclick="Konto.zu()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18M10.500 10.500a2.500 2.500 0 1 1 3.700 2.200c-.8.500-1.200 1-1.200 1.800M13 17.500h.01"/></svg>Hilfe</a>
+  <button onclick="Konto.auf('idee')"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 5h18v13H12l-5 4v-4H4z"/></svg>Rückmeldung geben</button>
+  <hr>
+  <button onclick="Konto.zu();auth.logout()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M11 4H5v18h6M10 13h12M18 9l4 4-4 4"/></svg>Abmelden</button>
+</div>
+<div class="overlay" id="konto-dlg" style="display:none" onclick="if(event.target===this)Konto.ende()">
+  <div class="overlay-modal" role="dialog" aria-modal="true" aria-labelledby="konto-titel"><h3 id="konto-titel"></h3><div id="konto-msg" role="status"></div><form id="konto-form" oninput="Konto.tippt()" onsubmit="event.preventDefault();Konto.ok()"></form></div>
+</div>
+<div id="fehler-tip" role="status" hidden><span>Da hat etwas nicht geklappt.</span><button class="tbtn" onclick="Konto.auf('idee')">Melden</button><button class="tbtn" onclick="document.getElementById('fehler-tip').hidden=true">Schließen</button></div>
+
 <!-- Overlay for project/floor creation -->
 <div class="overlay" id="overlay" style="display:none">
   <div class="overlay-modal" id="overlay-modal">
@@ -627,8 +653,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/lib/pdf-3.11.174.min.js"></script>
+<script src="/lib/jspdf-2.5.1.umd.min.js"></script>
 <script>
 // ── SUPABASE CONFIG ────────────────────────────────────────
 // WICHTIG: Führe dieses SQL in Supabase aus falls noch nicht geschehen:
@@ -670,6 +696,15 @@ const auth = {
     localStorage.setItem('sb_user', JSON.stringify(data.user||{}));
     return true;
   },
+  // Passwort oder Angaben am Konto ändern. Angaben (data) werden ergänzt, nicht ersetzt
+  async update(body,token){
+    const put=()=>fetch(`${SUPABASE_URL}/auth/v1/user`,{method:'PUT',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+(token||auth.getToken())},body:JSON.stringify(body)});
+    let r,d;
+    try{r=await put();if(r.status===401&&!token&&await auth.refresh())r=await put();d=await r.json().catch(()=>({}));}catch(e){throw Object.assign(new Error('Keine Verbindung'),{netz:true});}
+    if(!r.ok)throw Object.assign(new Error(d.msg||'Fehler '+r.status),{status:r.status,code:d.error_code});
+    if(d.id)localStorage.setItem('sb_user',JSON.stringify(d));
+    return d;
+  },
   logout(zwang){
     if(!zwang&&Sync.offen()&&!confirm('Einige Änderungen sind noch nicht übertragen. Sie bleiben auf diesem Gerät und werden gesendet, sobald du dich hier wieder anmeldest. Trotzdem abmelden?'))return;
     localStorage.removeItem('sb_access_token');
@@ -707,6 +742,110 @@ const sb = {
   patch:(t,b,f)=>sb.query(t,'PATCH',b,f),
   delete:(t,f)=>sb.query(t,'DELETE',null,f),
 };
+
+// ── KONTO ──────────────────────────────────────────────────
+// Menü hinter dem runden Knopf oben rechts, dazu Benutzerdaten, Einstellungen, Passwort und Rückmeldung.
+// Angaben liegen am Supabase-Konto (user_metadata): measup_name, measup_betrieb, measup_hoehe.
+// Rückmeldungen gehen als E-Mail aus dem Mailprogramm des Nutzers, measup speichert sie nicht.
+const Konto=(()=>{
+  const $=id=>document.getElementById(id),MAIL='info@measup.app',MIN=8,fehler=[];
+  let knopf0=null,art='',busy=false,gezeigt=false;
+  const meta=()=>auth.getUser().user_metadata||{};
+  const autor=()=>[meta().measup_name,meta().measup_betrieb].filter(Boolean).join(', ');
+  const hoehe=()=>{const h=+meta().measup_hoehe;return h>=1&&h<=10?h:2.5;};
+  const TEXT={invalid_credentials:'Das aktuelle Passwort stimmt nicht.',weak_password:'Das neue Passwort ist zu einfach. Bitte wähle ein längeres.',same_password:'Das ist dein bisheriges Passwort. Bitte wähle ein anderes.',over_request_rate_limit:'Zu viele Versuche. Bitte warte ein paar Minuten.'};
+  function knopf(){ // Anfangsbuchstaben, sobald ein Name eingetragen ist, sonst das Symbol
+    const w=(meta().measup_name||'').match(/[\p{L}\d]+/gu)||[],k=w.length?(w[0][0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase():'';
+    document.querySelectorAll('.konto-btn').forEach(b=>{b._bild=b._bild||b.innerHTML;if(k)b.textContent=k;else b.innerHTML=b._bild;});
+  }
+  function zu(fokus){const m=$('konto-menu');if(m.hidden)return;m.hidden=true;if(knopf0){knopf0.setAttribute('aria-expanded','false');if(fokus)knopf0.focus();}}
+  function menu(b){
+    const m=$('konto-menu');if(!m.hidden){zu(true);return;}
+    const n=meta().measup_name,mail=auth.getUser().email||'';knopf0=b;
+    $('konto-wer').innerHTML=(n?`<b>${html(n)}</b>`:'')+(meta().measup_betrieb?`<span>${html(meta().measup_betrieb)}</span>`:'')+`<span>${html(mail)}</span>`;
+    const r=b.getBoundingClientRect();m.style.top=r.bottom+8+'px';m.style.right=Math.max(12,innerWidth-r.right)+'px';m.hidden=false;b.setAttribute('aria-expanded','true');m.querySelector('button').focus({preventScroll:true});
+  }
+  const say=(t,err)=>{const m=$('konto-msg');m.textContent=t||'';m.className=err?'err':'';if(t)m.scrollIntoView({block:'nearest'});};
+  const knoepfe=(ok,ab='Abbrechen')=>`<div class="mbtns"><button type="button" class="bcl" onclick="Konto.ende()">${ab}</button>${ok?`<button class="bok">${ok}</button>`:''}</div>`;
+  const technik=()=>{
+    const S={'project-screen':'Projekte','floor-screen':'Projekt','app-screen':'Geschoss','skizze':'Freie Skizze oder Fassade','auto-screen':'Automatisch erkennen','haus':'3D-Haus','summe':'Zusammenfassung'};
+    return['Ansicht: '+(Object.keys(S).filter(i=>$(i)&&getComputedStyle($(i)).display!=='none').map(i=>S[i])[0]||'unbekannt'),'Stand der App: '+document.lastModified,'Bildschirm: '+innerWidth+' × '+innerHeight,'Browser: '+navigator.userAgent,...(fehler.length?['Fehler: '+fehler.join(' | ')]:[])].join('\n');
+  };
+  const VIEW={
+    daten:['Benutzerdaten',()=>`<label for="k-name">Name</label><input id="k-name" autocomplete="name" maxlength="80" value="${html(meta().measup_name)}">
+      <label for="k-betrieb">Betrieb</label><input id="k-betrieb" autocomplete="organization" maxlength="80" value="${html(meta().measup_betrieb)}">
+      <p class="klein">Steht bei neuen Projekten unter „Erstellt von“ und damit auch im PDF.</p>
+      <label>E-Mail</label><p class="wert">${html(auth.getUser().email)}</p>
+      <button type="button" class="zeile" onclick="Konto.auf('pw')">Passwort ändern</button><button type="button" class="zeile rot" onclick="Konto.auf('weg')">Konto löschen</button>${knoepfe('Speichern')}`],
+    einst:['Einstellungen',()=>`<label for="k-hoehe">Übliche Raumhöhe (m)</label><input id="k-hoehe" type="number" step="0.01" min="1" max="10" required value="${hoehe().toFixed(2)}">
+      <p class="klein">Ist beim Anlegen eines Geschosses schon eingetragen. Vorhandene Geschosse ändern sich nicht.</p>
+      <label class="exp-check-row" for="k-intro"><input type="checkbox" id="k-intro"${Intro.isOff()?'':' checked'}><span>Einführung nach dem Anmelden zeigen</span></label>${knoepfe('Speichern')}`],
+    pw:['Passwort ändern',()=>`<input type="email" autocomplete="username" value="${html(auth.getUser().email)}" hidden>
+      <label for="k-alt">Aktuelles Passwort</label><input id="k-alt" type="password" autocomplete="current-password" required>
+      <label for="k-neu">Neues Passwort, mindestens ${MIN} Zeichen</label><input id="k-neu" type="password" autocomplete="new-password" minlength="${MIN}" required>
+      <label for="k-neu2">Neues Passwort wiederholen</label><input id="k-neu2" type="password" autocomplete="new-password" required>
+      <p class="klein">Aktuelles Passwort vergessen? Melde dich ab und wähle dort „Passwort vergessen“.</p>${knoepfe('Passwort speichern')}`],
+    weg:['Konto löschen',()=>`<p>Schreib uns dafür eine E-Mail von <b>${html(auth.getUser().email)}</b>. Wir löschen dein Konto mit allen Projekten, Plänen und Maßen innerhalb von 14 Tagen. Das lässt sich nicht rückgängig machen.</p><p>Brauchst du Aufmaße später noch, erstelle vorher die PDFs.</p>${knoepfe('E-Mail schreiben')}`],
+    idee:['Rückmeldung geben',()=>`<p>Was hat nicht geklappt, was fehlt dir? Je genauer, desto besser können wir helfen.</p><label for="k-text">Deine Nachricht</label><textarea id="k-text" required></textarea>
+      <details><summary>Diese technischen Angaben kommen dazu</summary><pre>${html(technik())}</pre></details>
+      <p class="klein">Dein Mailprogramm öffnet sich mit dem fertigen Text. Dort kannst du auch ein Bildschirmfoto anhängen.</p>
+      <button type="button" class="tbtn" onclick="Konto.kopieren()">Text kopieren</button>${knoepfe('E-Mail öffnen')}`]
+  };
+  function auf(a){
+    zu();$('fehler-tip').hidden=true;if(a!=='pw'&&a!=='weg'||$('konto-dlg').style.display==='none')auf.von=document.activeElement;
+    art=a;say('');$('konto-titel').textContent=VIEW[a][0];$('konto-form').innerHTML=VIEW[a][1]();$('konto-dlg').style.display='flex';
+    const f=$('konto-form').querySelector('input:not([hidden]),textarea,button');if(f&&!('ontouchstart'in window))f.focus();
+  }
+  function ende(){if(busy)return;$('konto-dlg').style.display='none';$('konto-form').innerHTML='';art='';if(knopf0&&knopf0.offsetParent)knopf0.focus();}
+  const mailto=(betreff,text)=>{location.href='mailto:'+MAIL+'?subject='+encodeURIComponent(betreff)+'&body='+encodeURIComponent(text);};
+  const nachricht=()=>$('k-text').value.trim()+'\n\n---\n'+technik();
+  async function kopieren(){
+    if(!$('k-text').value.trim()){say('Schreib zuerst deine Nachricht.',true);$('k-text').focus();return;}
+    try{await navigator.clipboard.writeText(nachricht());say('Kopiert. Schick den Text an '+MAIL+'.');}catch(e){say('Kopieren geht hier nicht. Markiere den Text und kopiere ihn von Hand.',true);}
+  }
+  async function ok(){
+    if(busy)return;const v=id=>$(id).value.trim();
+    if(art==='idee'){if(!v('k-text')){say('Schreib zuerst deine Nachricht.',true);return;}mailto('Rückmeldung zu measup',nachricht());say('Dein Mailprogramm sollte jetzt offen sein. Wenn nicht, tippe auf „Text kopieren“ und schick ihn an '+MAIL+'.');return;}
+    if(art==='weg'){mailto('Konto löschen','Bitte löscht mein Konto '+(auth.getUser().email||'')+' mit allen Daten.');say('Dein Mailprogramm sollte jetzt offen sein. Wenn nicht, schreib an '+MAIL+'.');return;}
+    if(art==='pw'&&$('k-neu').value!==$('k-neu2').value){say('Die beiden neuen Passwörter sind nicht gleich.',true);return;}
+    const b=$('konto-form').querySelector('.bok'),t=b.textContent;busy=true;b.disabled=true;b.textContent='Wird gespeichert …';say('');
+    try{
+      if(art==='daten')await auth.update({data:{measup_name:v('k-name'),measup_betrieb:v('k-betrieb')}});
+      else if(art==='einst')await auth.update({data:{measup_hoehe:Math.round(+v('k-hoehe')*100)/100,measup_intro_aus:!$('k-intro').checked}});
+      else if(art==='pw'){
+        // erst mit dem alten Passwort anmelden: So kann niemand am offenen Gerät das Konto übernehmen
+        let r,d;try{r=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify({email:auth.getUser().email,password:$('k-alt').value})});d=await r.json().catch(()=>({}));}catch(e){throw Object.assign(e,{netz:true});}
+        if(!r.ok||!d.access_token)throw Object.assign(new Error('Anmeldung'),{status:r.status,code:d.error_code});
+        await auth.update({password:$('k-neu').value},d.access_token);
+        localStorage.setItem('sb_access_token',d.access_token);localStorage.setItem('sb_refresh_token',d.refresh_token||'');
+      }
+      busy=false;b.disabled=false;b.textContent=t;
+      if(art==='einst')localStorage.setItem('measup_intro_aus',$('k-intro').checked?'0':'1');
+      if(art==='pw')$('konto-form').reset();
+      knopf();say(art==='pw'?'Dein neues Passwort gilt ab jetzt.':'Gespeichert.');const c=$('konto-form').querySelector('.bcl');if(c)c.textContent='Schließen';
+    }catch(e){busy=false;b.disabled=false;b.textContent=t;console.warn('Konto',e);say(e.netz?'Keine Verbindung. Es wurde nichts geändert.':TEXT[e.code]||'Das hat nicht geklappt. Bitte versuche es später noch einmal.',true);}
+  }
+  // Fehler im Programm merken (nur bis zum Neuladen) und einmal anbieten, sie zu melden
+  function merken(t){
+    t=String(t).slice(0,220);if(fehler.includes(t))return;fehler.push(t);if(fehler.length>5)fehler.shift();
+    if(!gezeigt){gezeigt=true;$('fehler-tip').hidden=false;}
+  }
+  addEventListener('error',e=>{if(e.filename&&e.filename.startsWith(location.origin)&&!/ResizeObserver/.test(e.message))merken(e.message+' ('+e.filename.split('/').pop()+':'+e.lineno+')');});
+  addEventListener('unhandledrejection',e=>{const g=e.reason;if(!(g instanceof Error)||g.netz||g.abgemeldet||g.name==='AbortError'||g.name==='NotAllowedError')return;const z=/:(\d+):\d+/.exec(g.stack||'');merken(g.message+(z?' (Zeile '+z[1]+')':''));});
+  document.addEventListener('pointerdown',e=>{if(!$('konto-menu').hidden&&!e.target.closest('#konto-menu,.konto-btn'))zu();},true);
+  addEventListener('resize',()=>zu());
+  document.addEventListener('keydown',e=>{
+    const m=$('konto-menu'),d=$('konto-dlg');
+    if(!m.hidden){
+      if(e.key==='Escape'){e.stopPropagation();zu(true);}
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const L=[...m.querySelectorAll('button,a')],i=L.indexOf(document.activeElement);L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length].focus();}
+    }else if(d.style.display!=='none'){
+      if(e.key==='Escape'){e.stopPropagation();ende();}
+      else if(e.key==='Tab'){const L=[...d.querySelectorAll('button,input,textarea,summary')].filter(x=>x.offsetParent),i=L.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();L[L.length-1].focus();}else if(!e.shiftKey&&i===L.length-1){e.preventDefault();L[0].focus();}}
+    }
+  },true);
+  return{tippt:()=>{if($('konto-msg').className)say('');},menu,zu,auf,ende,ok,kopieren,knopf,autor,hoehe,technik};
+})();
 
 // ── SPEICHERN OHNE NETZ ────────────────────────────────────
 // Jede Änderung an Räumen, Maßstab und Plan landet zuerst in einer Warteliste auf dem Gerät und
@@ -954,12 +1093,7 @@ function showScreen(name){
   if(name==='project'){
     const s=document.getElementById('proj-search');
     if(s)s.value='';
-    // Zeige User-E-Mail
-    const emailEl=document.getElementById('user-email-display');
-    if(emailEl){
-      const u=auth.getUser();
-      emailEl.textContent=u.email||'';
-    }
+    Konto.knopf();
     loadProjects();
   }
   if(name==='floor')loadFloors();
@@ -1278,7 +1412,7 @@ function openOverlay(mode,art='plan'){
     body.innerHTML=`
       <label>Projektname</label><input id="ov-name" placeholder="z.B. EFH Familie Müller">
       <label>Auftraggeber (optional)</label><input id="ov-client" >
-      <label>Erstellt von (optional)</label><input id="ov-author" >`;
+      <label>Erstellt von (optional)</label><input id="ov-author" value="${html(Konto.autor())}">`;
     ok.textContent='Erstellen';
   } else if(mode==='project-edit'){
     title.textContent='Projekt bearbeiten';
@@ -1297,7 +1431,7 @@ function openOverlay(mode,art='plan'){
         <span>Dieses Geschoss hat Dachschrägen</span>
       </label>
       <div id="ov-height-row">
-        <label>Raumhöhe (m)</label><input id="ov-height" type="number" value="2.50" step="0.01" min="1" max="10" placeholder="2.50">
+        <label>Raumhöhe (m)</label><input id="ov-height" type="number" value="${Konto.hoehe().toFixed(2)}" step="0.01" min="1" max="10" placeholder="2.50">
       </div>`);
     ok.textContent=frei?'Weiter zum Zeichnen':'Erstellen';
   }
@@ -4400,7 +4534,7 @@ const Auto=(()=>{
     if(!list||!list.length)return;const me=++job;Z=[];ST=null;scans=0;let bad=0;
     showScreen('auto');$('auto-title').textContent='Plan wird ausgewertet';$('auto-foot').style.display='none';bar('Plan wird geladen',0);
     const P=[];
-    for(const f of list){try{const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let i=1;i<=d.numPages;i++)P.push([d,i]);}catch(e){console.warn('PDF nicht lesbar',e);bad++;}if(me!==job)return;}
+    for(const f of list){try{const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;for(let i=1;i<=d.numPages;i++)P.push([d,i]);}catch(e){console.warn('PDF nicht lesbar',e);bad++;}if(me!==job)return;}
     for(const [k,[d,i]] of P.entries()){
       const say=p=>bar(P.length>1?'Blatt '+(k+1)+' von '+P.length+' wird ausgewertet':'Zeichnungen werden gesucht',(k+p)/P.length);say(0);await wait(20);
       try{
@@ -4905,10 +5039,10 @@ async function changePage(delta){
 async function loadPDF(file){
   try{
     if(typeof pdfjsLib==='undefined'){alert('PDF-Bibliothek lädt noch.');return;}
-    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc='/lib/pdf.worker-3.11.174.min.js';
     if(file.type==='application/pdf'){
       const ab=await file.arrayBuffer();
-      pdfDoc=await pdfjsLib.getDocument({data:ab}).promise;
+      pdfDoc=await pdfjsLib.getDocument({data:ab,isEvalSupported:false}).promise;
       totalPages=pdfDoc.numPages;
       pageImages={};
       grundrissPage=1;
@@ -5825,8 +5959,7 @@ const Intro=(()=>{
   async function setOff(v){
     localStorage.setItem(OB_KEY,v?'1':'0');
     const u=auth.getUser();u.user_metadata={...u.user_metadata,measup_intro_aus:v};localStorage.setItem('sb_user',JSON.stringify(u));
-    const put=()=>fetch(`${SUPABASE_URL}/auth/v1/user`,{method:'PUT',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+auth.getToken()},body:JSON.stringify({data:{measup_intro_aus:v}})});
-    try{let r=await put();if(r.status===401&&await auth.refresh())r=await put();if(!r.ok)console.warn('Einstellung nicht am Konto gespeichert',r.status);}
+    try{await auth.update({data:{measup_intro_aus:v}});}
     catch(e){console.warn('Einstellung nicht am Konto gespeichert',e);}
   }
   function open(){
@@ -5849,7 +5982,7 @@ const Intro=(()=>{
       if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus();}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus();}
     }
   },true);
-  return{open,close,start,next:()=>step<S.length-1?go(step+1):close(),prev:()=>go(Math.max(0,step-1)),paint,stop:()=>cancelAnimationFrame(raf)};
+  return{open,close,start,isOff,next:()=>step<S.length-1?go(step+1):close(),prev:()=>go(Math.max(0,step-1)),paint,stop:()=>cancelAnimationFrame(raf)};
 })();
 // ── INIT ─────────────────────────────────────────────────
 showScreen('project');

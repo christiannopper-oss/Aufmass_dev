@@ -20,6 +20,7 @@ header{width:100%;max-width:1180px;margin:0 auto;padding:12px 24px 0}
 header div{display:flex;align-items:center;justify-content:space-between;height:60px;border-radius:30px;background:#fff;padding:0 10px 0 24px;box-shadow:var(--shadow)}
 header a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;font-size:16px;font-weight:500;text-decoration:none}header a:not(.brand):hover{background:#f2f2f5}
 header .brand{font-size:22px;font-weight:700;letter-spacing:-.03em;padding:0;border-radius:8px}
+.beta{margin-left:9px;padding:3px 9px;border-radius:12px;background:var(--gras);color:#33402a;font-size:14px;font-weight:600;letter-spacing:0}
 .mitte{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:32px 24px;display:flex;align-items:center;justify-content:center}
 .card{width:100%;max-width:440px;background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:28px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg3);border-radius:var(--rund);padding:4px;margin-bottom:26px}
@@ -38,7 +39,7 @@ input:focus{outline:3px solid var(--ak);outline-offset:-1px;border-color:transpa
 </style>
 </head>
 <body>
-<header><div><a href="/" class="brand">measup</a><a href="/howto.html">Hilfe</a></div></header>
+<header><div><a href="/" class="brand">measup<span class="beta">Beta</span></a><a href="/howto.html">Hilfe</a></div></header>
 <div class="mitte">
 <main class="card">
   <div class="tabs" id="tabs"><button type="button" id="t-login" onclick="show('login')">Anmelden</button><button type="button" id="t-reg" onclick="show('reg')">Konto anlegen</button></div>
