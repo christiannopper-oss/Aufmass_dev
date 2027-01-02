@@ -3591,7 +3591,8 @@ const Schrift=(()=>{
       const med=g=>g.map(c=>c.y1).sort((a,b)=>a-b)[(g.length-1)>>1],y=med(g);
       g=g.filter(c=>g.length<3||c.w>.1*c.h||c.y1<y+.12*c.h); // Rahmenstriche neben Titeln
       const top=Math.min(...g.map(c=>c.y0)),H=y-top,x0=g[0].x0,x1=Math.max(...g.map(c=>c.x1)),A=g.map(c=>({x0:c.x0,x1:c.x1,y1:c.y1,h:c.h,s:c.s.slice()})),K=[];
-      for(let k=Math.floor((top-H)/20);k<=Math.floor((y+H)/20);k++)(N.get(k)||[]).forEach(c=>{if(g.includes(c)||c.h>.45*H||c.w>.6*H)return;const m=mx(c),v=(c.y0+c.y1)/2;if(m<x0-.6*H||m>x1+.85*H||v<top-.45*H||v>y+.3*H)return;K.push([c,m,v]);});
+      for(let k=Math.floor((top-H)/20);k<=Math.floor((y+H)/20);k++)(N.get(k)||[]).forEach(c=>{if(g.includes(c)||c.h>.45*H||c.w>.6*H||(c.w<.04*H&&c.h>.24*H))return; // letzteres: Strich einer gestrichelten Linie
+        const m=mx(c),v=(c.y0+c.y1)/2;if(m<x0-.6*H||m>x1+.85*H||v<top-.45*H||v>y+.3*H)return;K.push([c,m,v]);});
       K.forEach(([c,m,v])=>{const o=A.find(b=>b.h>.4*H&&m>b.x0-.12*H&&m<b.x1+.12*H);if(o&&v<y-.6*H)o.s.push(...c.s);else if(!o)A.push({x0:c.x0,x1:c.x1,y1:c.y1,h:c.h,s:c.s});});
       A.sort((a,b)=>a.x0-b.x0);return{y,H,x0:A[0].x0,x1:Math.max(...A.map(c=>c.x1)),g:A};
     }).filter(l=>l.H>.9*MM).sort((a,b)=>a.x0-b.x0);
@@ -3838,7 +3839,9 @@ const Umriss=(()=>{
     }
     const len=new Map();for(const e of S)if(e.l>=.5)len.set(e.w,(len.get(e.w)||0)+e.l);
     const pens=[...len].filter(e=>e[1]>=8).map(e=>e[0]).sort((a,b)=>b-a).slice(0,3);
-    return pens.map(p=>{let L=S.filter(e=>e.w>=p-.001);if(L.length>5000)L=L.filter(e=>e.l>=.08);return L.map(e=>e.s);});
+    return pens.map(p=>{let L=S.filter(e=>e.w>=p-.001);
+      for(const r of [11,8])if(L.length>5000){const N=L.filter(({s:[a,b,c,d]})=>Math.max(a,c)>-r&&Math.min(a,c)<r&&Math.max(b,d)>-r&&Math.min(b,d)<r);if(N.length<L.length)L=N;} // kleinerer Umkreis, sonst fehlen kurze Wandstücke
+      if(L.length>5000)L=L.filter(e=>e.l>=.08);return L.map(e=>e.s);});
   }
   function find(x,y,m){
     const out=[];
@@ -4042,6 +4045,7 @@ const Umriss=(()=>{
     sets.forEach((F,i)=>{if(i<k)return;F.slice().sort((a,b)=>a.area-b.area).forEach(f=>{if(!over(f)&&(i===k||f.r>.6))R.push({...f,thin:i>k});});});
     const out=R.map(f=>({area:f.area,r:f.r,thin:f.thin,at:{x:f.at.x*m+cx,y:f.at.y*m+cy},pts:f.pts.map(p=>({x:p.x*m+cx,y:p.y*m+cy}))}));
     withD(P,()=>out.forEach(f=>f.lab=labels(f.pts,m)));
+    out.forEach(f=>vorwand(P,f,m));
     // Hauptgruppe = die mit den meisten Türen. Dünn gezeichnete oder abseits liegende Flächen nur, wenn sie am Haus liegen
     const D0=(H[k]||[]).map(o=>({x:(o.l[0]+o.l[2])/2*m+cx,y:(o.l[1]+o.l[3])/2*m+cy})),near_=(p,b,e)=>p.x>b.x0-e&&p.x<b.x1+e&&p.y>b.y0-e&&p.y<b.y1+e;
     const B=groups(out.filter(f=>!f.thin),m).map(b=>({...b,d:D0.filter(p=>near_(p,b,.6*m)).length,sum:b.f.reduce((s,f)=>s+f.area,0)})).sort((a,b)=>b.d-a.d||b.sum-a.sum),main=B[0];
@@ -4056,11 +4060,41 @@ const Umriss=(()=>{
       else if(named&&!L.length){f.on=false;f.warn='Kein Raumname im Plan';}
       else if(L.length&&Math.abs(sumL/f.area-1)>.04&&Math.abs(sumL-f.area)>.25)f.warn='Im Plan '+(L.length>1?'zusammen ':'')+sumL.toFixed(2).replace('.',',')+' m²';
       else if(L.length>1)f.warn=L.length+' Räume ohne Tür dazwischen';
+      else if(f.linie)f.warn='Endet wie im Plan vor der Schräge';
       else if(!L.length&&f.area>45)f.warn='Sehr groß';
       else if(!L.length&&f.pts.length>16)f.warn='Umriss sehr verwinkelt';
     });
     out.groups=B;
     return out;
+  }
+  // Vorwände und Schächte sind oft dünner gezeichnet als Wände. Nennt der Plan eine kleinere Fläche und fehlt genau
+  // der Streifen zwischen Wand und einer durchgehenden dünnen Linie, gehört er nicht zum Raum. Genauso endet ein Raum
+  // unter dem Dach oft an der 1-m-Linie statt an der Außenwand
+  function vorwand(P,f,m){
+    if(f.lab.length!==1)return;const soll=f.lab[0].area,zu=f.area-soll;if(zu<.08||zu>.5*f.area)return;
+    const Q=f.pts,n=Q.length,e=.025*m;let best=null;
+    const bogen=(i,j,p,q)=>{const R=[p];for(let t=(i+1)%n;;t=(t+1)%n){R.push(Q[t]);if(t===j)break;}return R.concat(q);}; // von Kante i bis Kante j
+    for(let k=0;k<P.w.length;k++){
+      const x=P.s[4*k],y=P.s[4*k+1],dx=P.s[4*k+2]-x,dy=P.s[4*k+3]-y,l=Math.hypot(dx,dy);if(l<.4*m||l>20*m)continue;
+      const T=[];Q.forEach((p,i)=>{const q=Q[(i+1)%n],sx=q.x-p.x,sy=q.y-p.y,z=dx*sy-dy*sx;if(Math.abs(z)<.99*l*Math.hypot(sx,sy))return; // nur rechtwinklig zwischen zwei Wänden, am Raumrand abgeschnitten: Linien ragen oft in die Wand
+        const t=((p.x-x)*sy-(p.y-y)*sx)/z,u=((p.x-x)*dy-(p.y-y)*dx)/z;if(u>=0&&u<=1&&t>-e/l&&t<1+e/l)T.push({t,i,p:{x:x+dx*t,y:y+dy*t}});});
+      T.sort((a,b)=>a.t-b.t);
+      for(let g=1;g<T.length;g++){const u=T[g-1],v=T[g],c=(v.t-u.t)*l;if(u.i===v.i||c<.4*m||!ptInPoly((u.p.x+v.p.x)/2,(u.p.y+v.p.y)/2,Q))continue;
+        for(const R of [bogen(u.i,v.i,u.p,v.p),bogen(v.i,u.i,v.p,u.p)]){
+          const A=polyArea(R)/m/m,weg=f.area-A,d=Math.abs(A-soll),t=weg*m/c;if(d>(t>.5?.03:.045)||t>2.5||t<.06||(best&&d>=best.d))continue;best={d,R,A,t};}}
+    }
+    if(!best)return;const R=best.R.filter((p,i,Z)=>{const q=Z[(i+1)%Z.length];return Math.hypot(p.x-q.x,p.y-q.y)>.02*m;});if(R.length<3)return;
+    f.pts=R;f.area=polyArea(R)/m/m;if(best.t>.5)f.linie=true;const c=inner(R);f.at=c.at;f.r=c.r/m;
+  }
+  // Räume eines Geschosses. Maßketten und Beschriftung ringsum kosten Linien, die dann bei den Wänden fehlen:
+  // deshalb ein zweites Mal nur mit dem Haus selbst. Es gilt, was besser zu den Flächen im Plan passt
+  function houseRooms(P,m){
+    const A=allRooms(P,m),B=A.groups.filter(b=>b.f.length>1);if(!B.length)return A;
+    const e=1.2*m,F=A.flatMap(f=>f.pts),x=F.map(p=>p.x),y=F.map(p=>p.y),b={x0:Math.max(0,Math.min(...x)-e),y0:Math.max(0,Math.min(...y)-e),x1:Math.min(P.W,Math.max(...x)+e),y1:Math.min(P.H,Math.max(...y)+e)};
+    if((b.x1-b.x0)*(b.y1-b.y0)>.9*P.W*P.H)return A;
+    const C=allRooms(crop(P,b),m),gut=R=>R.reduce((s,f)=>s+(f.lab.length===1&&Math.abs(f.lab[0].area-f.area)<Math.max(.06,.02*f.area)?2:0)-(f.lab.length>1?f.lab.length:0)-(f.thin&&f.lab.length?1:0),0),ga=gut(A),gc=gut(C);
+    if(gc<ga||(gc===ga&&C.filter(f=>f.on).length<A.filter(f=>f.on).length))return A;
+    const z=p=>({x:p.x+b.x0,y:p.y+b.y0});C.forEach(f=>{f.pts=f.pts.map(z);f.at=z(f.at);});return C;
   }
   // Räume, die nur durch Wände getrennt sind, gehören zum selben Geschoss
   function groups(R,m){
@@ -4140,7 +4174,7 @@ const Umriss=(()=>{
   }
   const nice=w=>LANG[w.s.toUpperCase()]||w.s;
   const dist=(t,b)=>Math.hypot(Math.max(b.x0-t.x,0,t.x-b.x1),Math.max(b.y0-t.y,0,t.y-b.y1));
-  return{sheet,crop,allRooms,fromPage,restore,copyFrom,clear,at,names,doors,paperScale,extract,db,ready:()=>!!D,_face:face,_data:()=>D};
+  return{sheet,crop,allRooms,houseRooms,fromPage,restore,copyFrom,clear,at,names,doors,paperScale,extract,db,ready:()=>!!D,_face:face,_data:()=>D};
 })();
 
 // ── MASSSTAB AUS DER MASSKETTE ─────────────────────────────
@@ -4725,7 +4759,7 @@ const Auto=(()=>{
   }
   const r5=v=>+v.toFixed(5);
   function propose(Q,m){ // Vorschläge relativ zum Plan
-    let k=1;return Umriss.allRooms(Q,m).sort((a,b)=>b.on-a.on||(Math.abs(a.at.y-b.at.y)>1.5*m?a.at.y-b.at.y:a.at.x-b.at.x)).map(f=>({name:f.name||(f.on?'Raum '+k++:'Fläche'),on:f.on,warn:f.warn,area:+f.area.toFixed(2),pts:f.pts.map(p=>({rx:r5(p.x/Q.W),ry:r5(p.y/Q.H)}))}));
+    let k=1;return Umriss.houseRooms(Q,m).sort((a,b)=>b.on-a.on||(Math.abs(a.at.y-b.at.y)>1.5*m?a.at.y-b.at.y:a.at.x-b.at.x)).map(f=>({name:f.name||(f.on?'Raum '+k++:'Fläche'),on:f.on,warn:f.warn,area:+f.area.toFixed(2),pts:f.pts.map(p=>({rx:r5(p.x/Q.W),ry:r5(p.y/Q.H)}))}));
   }
   async function image(o,Q){
     const k=Math.min(2.5,Math.sqrt(11e6/(Q.W*Q.H))),a=await shot(o.page,o.box,k),b=o.rot?turned(a,o.rot):a,r={url:b.toDataURL('image/jpeg',.85),w:b.width,h:b.height};a.width=b.width=0;return r;
@@ -7315,17 +7349,23 @@ function stufe(n){ // Reihenfolge aus dem Namen, sonst null
   if(/keller|untergeschoss|\bug\b|\bkg\b/i.test(n))return-(+z||1);if(/erdgeschoss|\beg\b|parterre/i.test(n))return 0;
   if(/spitzboden/i.test(n))return 60;if(/dach|\bdg\b|staffel/i.test(n))return 50;if(z||/obergeschoss|\bog\b/i.test(n))return+z||1;return null;
 }
+function treppe(o,u){ // steht das Treppenhaus genau über dem darunter, stimmt die Lage auch bei halb unterkellerten Häusern
+  const T=(x,t)=>x.rows.filter(y=>/treppe/i.test(y.rm.name||'')).map(y=>{const P=y.P.map(t),[a,b]=mm(P.map(p=>p.x)),[c,d]=mm(P.map(p=>p.y));return[a,b,c,d];});
+  const A=T(o,p=>{const q=dreh(p,o.rel.r);return{x:q.x+o.rel.dx,y:q.y+o.rel.dy};}),B=T(u,p=>p);return A.some(a=>B.some(b=>a.filter((v,i)=>Math.abs(v-b[i])<.05).length>2));
+}
 const marke=(o,u)=>[u.f.id,u.f.img_rotation||0,o.f.img_rotation||0].join('|'); // Handkorrektur gilt nur für diese beiden Pläne in dieser Drehung
 function ordnen(){ // aus allen Geschossen das Haus stapeln
-  const namen=alle.some(o=>stufe(o.f.name)!==null),da=new Set();
-  alle.forEach((o,i)=>{const h=o.f.dach_config&&o.f.dach_config.haus||{},s=stufe(o.f.name);o.h=h;o.z=h.z!=null?h.z:namen?s:i;o.weg=h.aus===true||o.z===null;});
+  const H=o=>o.f.dach_config&&o.f.dach_config.haus||{},namen=alle.some(o=>stufe(o.f.name)!==null),da=new Set();
+  const alt=alle.every(o=>H(o).z==null||H(o).aus===false); // bis 02.01.2027 landete ein wieder aufgenommenes Geschoss dauerhaft ganz oben
+  alle.sort((a,b)=>floors.indexOf(a.f)-floors.indexOf(b.f));
+  alle.forEach((o,i)=>{const h=H(o),s=stufe(o.f.name);o.h=h;o.z=h.z!=null&&!(alt&&s!==null)?h.z:namen?s:i;if(o.z===null&&h.aus===false)o.z=49;o.weg=h.aus===true||o.z===null;}); // ohne erkennbaren Namen: unter das Dach
   alle.sort((a,b)=>(a.z===null)-(b.z===null)||a.z-b.z);
-  alle.forEach(o=>{if(o.weg)return;if(da.has(o.z)&&o.h.z==null)o.weg=true;else da.add(o.z);}); // zweites „Erdgeschoss“ nicht ungefragt stapeln
+  alle.forEach(o=>{if(o.weg)return;if(da.has(o.z)&&o.h.z==null&&o.h.aus!==false)o.weg=true;else da.add(o.z);}); // zweites „Erdgeschoss“ nicht ungefragt stapeln
   L=alle.filter(o=>!o.weg);let base=0;
   L.forEach((o,i)=>{const u=L[i-1];
     if(u){const m=marke(o,u),h=o.h;o.hand=h.zu===m;
-      if(o.hand)o.rel={r:h.r,dx:h.dx,dy:h.dy,sicher:true};else if(o.relZu!==m){o.rel=lage(o.R0,u.R0,((u.f.img_rotation||0)-(o.f.img_rotation||0)+720)/90%4);o.relZu=m;}
-    }else o.rel={r:0,dx:0,dy:0,sicher:true};
+      if(o.hand){o.rel={r:h.r,dx:h.dx,dy:h.dy,sicher:true};o.relZu=null;}else if(o.relZu!==m){o.rel=lage(o.R0,u.R0,((u.f.img_rotation||0)-(o.f.img_rotation||0)+720)/90%4);o.relZu=m;if(!o.rel.sicher)o.rel.sicher=treppe(o,u);}
+    }else{o.rel={r:0,dx:0,dy:0,sicher:true};o.relZu=null;}
     o.T=p=>{const q=dreh(p,o.rel.r),w={x:q.x+o.rel.dx,y:q.y+o.rel.dy};return u?u.T(w):w;};
     o.base=base;base+=o.H+DECKE;o.R=o.R0.map(P=>P.map(o.T));o.O=o.rows.map(x=>x.O0.map(q=>({e:q.e,a:o.T(q.a),b:o.T(q.b)})));o.hu=huelle(o.R);});
   dachIx=L.findIndex(o=>o.rows.some(x=>Object.keys(x.slopes).length));D=dachIx<0?null:dach(L[dachIx]);if(!D)dachIx=-1;
@@ -7574,7 +7614,8 @@ function hinweis(){
 function leiste(){
   const T=$('hs-seg');T.textContent='';const kn=(t,f,a,c='')=>{const b=document.createElement('button');b.className='tbtn '+c+(a?' active':'');b.textContent=t;b.onclick=f;if(a!==null)b.setAttribute('aria-pressed',!!a);T.append(b);return b;};
   kn('Ganzes Haus',()=>zeig(-1),akt<0);[...L].reverse().forEach(o=>{const i=L.indexOf(o);kn(o.f.name,()=>zeig(i),akt===i);});
-  if(akt<0)alle.filter(o=>o.weg).forEach(o=>kn('+ '+o.f.name,()=>merk(o,{aus:false,z:(L.length?Math.max(...L.map(x=>x.z)):0)+1}),null).title='Ins Haus aufnehmen');
+  if(akt<0)alle.filter(o=>o.weg).forEach(o=>kn('+ '+o.f.name,()=>merk(o,{aus:o.h.aus===true&&!o.h.neben?null:false}),null).title='Ins Haus aufnehmen');
+  if(akt<0&&alle.some(geaendert))kn('Haus wiederherstellen',ursprung,null).title='Alle Geschosse wieder so stapeln, wie measup sie gefunden hat';
   $('hs-auf').style.display=$('hs-lage').style.display=akt<0?'none':'';$('hs-film').style.display=akt<0?'':'none';$('hs-lage').classList.toggle('active',stell);$('hs-lage').setAttribute('aria-pressed',stell);
   $('hs-stell').style.display=stell?'flex':'none';const o=L[akt],u=L[akt-1];
   document.querySelectorAll('#hs-stell [data-s]').forEach(b=>b.disabled=!o||(/^(l|r|h|t|d|a)$/.test(b.dataset.s)&&!u)||(b.dataset.s==='a'&&!o.hand)||(b.dataset.s==='hoch'&&akt===L.length-1)||(b.dataset.s==='tief'&&!akt));
@@ -7584,15 +7625,23 @@ function neu(){if(!L.length)return;halt();szene();leiste();paint();}
 function zeig(i){if(i!==akt)wahl=-1;akt=i;if(i<0)stell=false;Object.assign(cam,START);
   if(i>=0){const A=L[i].hu.flat(),[a,b]=mm(A.map(p=>p.x)),[c,d]=mm(A.map(p=>p.y));Object.assign(cam,{pitch:.95,yaw:-.35,o:[(a+b)/2-L.mx,0,(c+d)/2-L.my]});}
   neu();}
+const KORR=['z','aus','r','dx','dy','zu','neben'],geaendert=o=>KORR.some(k=>o.h[k]!=null);
+function ursprung(){ // alle Handkorrekturen verwerfen, Farben bleiben
+  if(!confirm('Haus wiederherstellen? Alle Geschosse werden wieder so gestapelt, wie measup sie gefunden hat. Deine Verschiebungen gehen verloren, Farben und Flächen bleiben.'))return;
+  alle.filter(geaendert).forEach(o=>{const f=o.f,dc={...f.dach_config},h={...dc.haus};KORR.forEach(k=>delete h[k]);if(Object.keys(h).length)dc.haus=h;else delete dc.haus;f.dach_config=dc;Sync.floor(f.id,{dach_config:dc});});
+  akt=-1;stell=false;Object.assign(cam,START);ordnen();neu();
+}
 function merk(o,x){ // Handkorrektur sichern
   const f=o.f,haus={...(f.dach_config&&f.dach_config.haus||{}),...x};Object.keys(haus).forEach(k=>haus[k]==null&&delete haus[k]);
   f.dach_config={...(f.dach_config||{aktiv:false}),haus};if(!Object.keys(haus).length)delete f.dach_config.haus;
-  Sync.floor(f.id,{dach_config:f.dach_config});const id=L[akt]&&L[akt].f.id;ordnen();akt=id?L.findIndex(o=>o.f.id===id):-1;if(akt<0)stell=false;neu();
+  Sync.floor(f.id,{dach_config:f.dach_config});const id=L[akt]&&L[akt].f.id;ordnen();akt=id?L.findIndex(o=>o.f.id===id):-1;if(akt<0){stell=false;if(id)Object.assign(cam,START);}neu();
 }
 function stellen(k){
   const o=L[akt],u=L[akt-1];if(!o)return;
-  if(k==='aus'){if(L.length>1)merk(o,{aus:true});return;}
-  if(k==='hoch'||k==='tief'){const j=akt+(k==='hoch'?1:-1),n=L[j];if(!n)return;const F=[...L];F[akt]=n;F[j]=o;F.forEach((x,i)=>{const f=x.f;if(x!==o){f.dach_config={...(f.dach_config||{aktiv:false}),haus:{...(f.dach_config&&f.dach_config.haus||{}),z:i}};Sync.floor(f.id,{dach_config:f.dach_config});}});merk(o,{z:F.indexOf(o)});return;}
+  if(k==='aus'){if(L.length>1)merk(o,{aus:true,neben:o.h.aus===false||null});return;}
+  if(k==='hoch'||k==='tief'){const n=L[akt+(k==='hoch'?1:-1)];if(!n)return;
+    const F=alle.filter(x=>x.z!==null),a=F.indexOf(o),b=F.indexOf(n);F[a]=n;F[b]=o; // auch herausgenommene zählen mit, damit sie später wieder an ihren Platz kommen
+    F.forEach((x,i)=>{const f=x.f;if(x===o)return;f.dach_config={...(f.dach_config||{aktiv:false}),haus:{...x.h,z:i,...(x.weg&&x.h.aus!==true?{aus:true,neben:true}:{})}};Sync.floor(f.id,{dach_config:f.dach_config});});merk(o,{z:F.indexOf(o)});return;}
   if(!u)return;if(k==='a'){merk(o,{r:null,dx:null,dy:null,zu:null});return;}
   let{r,dx,dy}=o.rel;
   if(k==='d'){const A=o.R0.flat(),[a,b]=mm(A.map(p=>p.x)),[c,d]=mm(A.map(p=>p.y)),m={x:(a+b)/2,y:(c+d)/2},v=dreh(m,r),w=dreh(m,(r+1)%4);r=(r+1)%4;dx+=v.x-w.x;dy+=v.y-w.y;} // um die eigene Mitte
