@@ -3646,9 +3646,16 @@ const Umriss=(()=>{
   const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
   async function extract(page,nr){
     const vp=page.getViewport({scale:1}),ol=await page.getOperatorList(),O=pdfjsLib.OPS,s=[],w=[],st=[];
-    let g={m:vp.transform,lw:1,dark:true},buf=[],skip=0;
+    let g={m:vp.transform,lw:1,dark:true,c:null},buf=[],skip=0,bx=null,cl=false; // c: Beschnitt als Rechteck, außerhalb ist nichts zu sehen
     const paint=new Set([O.stroke,O.closeStroke,O.fillStroke,O.eoFillStroke,O.closeFillStroke,O.closeEOFillStroke]),drop=new Set([O.fill,O.eoFill,O.endPath]),close=new Set([O.closeStroke,O.closeFillStroke,O.closeEOFillStroke]);
     let last=null,first=null;
+    const ende=()=>{if(cl&&bx)g={...g,c:g.c?[Math.max(g.c[0],bx[0]),Math.max(g.c[1],bx[1]),Math.min(g.c[2],bx[2]),Math.min(g.c[3],bx[3])]:bx};bx=null;cl=false;};
+    const put=(x1,y1,x2,y2,lw)=>{
+      if(g.c){const dx=x2-x1,dy=y2-y1,[a,b,c,d]=g.c;let t=0,e=1;
+        for(const [p,q] of [[-dx,x1-a],[dx,c-x1],[-dy,y1-b],[dy,d-y1]]){if(p===0){if(q<-.01)return;}else{const r=q/p;if(p<0)t=Math.max(t,r);else e=Math.min(e,r);}}
+        if(t>=e)return;if(t>0||e<1)[x1,y1,x2,y2]=[x1+t*dx,y1+t*dy,x1+e*dx,y1+e*dy];}
+      if(Math.hypot(x2-x1,y2-y1)>.1){s.push(x1,y1,x2,y2);w.push(lw);}
+    };
     for(let i=0;i<ol.fnArray.length;i++){
       const f=ol.fnArray[i],a=ol.argsArray[i];
       if(f===O.beginAnnotation){skip++;continue;} // Handnotizen im PDF sind keine Wände
@@ -3664,6 +3671,7 @@ const Umriss=(()=>{
       else if(f===O.setStrokeRGBColor)g={...g,dark:Math.max(a[0],a[1],a[2])<=90};
       else if(f===O.setStrokeColorN)g={...g,dark:false};
       else if(f===O.constructPath){
+        if(a[2]){const [x0,x1,y0,y1]=a[2];for(const [x,y] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1]]){const X=g.m[0]*x+g.m[2]*y+g.m[4],Y=g.m[1]*x+g.m[3]*y+g.m[5];bx=bx?[Math.min(bx[0],X),Math.min(bx[1],Y),Math.max(bx[2],X),Math.max(bx[3],Y)]:[X,Y,X,Y];}}
         const c=a[1];let k=0;const P=()=>{const x=c[k++],y=c[k++];return[g.m[0]*x+g.m[2]*y+g.m[4],g.m[1]*x+g.m[3]*y+g.m[5]];};
         for(const o of a[0]){
           if(o===O.moveTo)last=first=P();
@@ -3681,16 +3689,18 @@ const Umriss=(()=>{
         if(close.has(f)&&last&&first)buf.push(last[0],last[1],first[0],first[1]);
         if(g.dark){
           const lw=Math.round(g.lw*Math.sqrt(Math.abs(g.m[0]*g.m[3]-g.m[1]*g.m[2]))*50)/50;
-          for(let j=0;j<buf.length;j+=4)if(Math.hypot(buf[j+2]-buf[j],buf[j+3]-buf[j+1])>.1){s.push(buf[j],buf[j+1],buf[j+2],buf[j+3]);w.push(lw);}
+          for(let j=0;j<buf.length;j+=4)put(buf[j],buf[j+1],buf[j+2],buf[j+3],lw);
         }
-        buf=[];last=first=null;
+        buf=[];last=first=null;ende();
       }
-      else if(drop.has(f)){buf=[];last=first=null;}
+      else if(drop.has(f)){buf=[];last=first=null;ende();}
+      else if(f===O.clip||f===O.eoClip)cl=true;
     }
     let t=[];
     try{
       const v=vp.transform,tc=await page.getTextContent();
       t=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>{const e=x.transform[4]+(x.transform[0]?x.width/2:0),h=x.transform[5]+(x.transform[0]?0:x.width/2);return{s:x.str.trim(),x:v[0]*e+v[2]*h+v[4],y:v[1]*e+v[3]*h+v[5]};});
+      const da=new Map();t=t.filter(x=>{const a=da.get(x.s)||da.set(x.s,[]).get(x.s);if(a.some(o=>Math.hypot(o.x-x.x,o.y-x.y)<6&&x.s.length>2))return false;a.push(x);return true;}); // manche PDFs enthalten die Zeichnung doppelt
     }catch(e){}
     return{page:nr,W:vp.width,H:vp.height,s:new Float32Array(s),w:new Float32Array(w),t};
   }
@@ -3723,24 +3733,34 @@ const Umriss=(()=>{
     const T=[];
     for(const [x1,y1,x2,y2] of S){
       let a=Math.atan2(y2-y1,x2-x1);if(a<0)a+=Math.PI;if(a>Math.PI-.002)a=0;
-      a=a<.002?0:Math.abs(a-Math.PI/2)<.002?Math.PI/2:Math.round(a*5000)/5000;
+      const tol=Math.max(.002,Math.min(.012,.002/Math.hypot(x2-x1,y2-y1))); // kurze Laibungen sind durch Rundung im PDF oft leicht schief
+      a=a<tol||a>Math.PI-tol?0:Math.abs(a-Math.PI/2)<tol?Math.PI/2:Math.round(a*5000)/5000;
       const c=a===Math.PI/2?0:Math.cos(a),d=Math.sin(a),q=((-d*x1+c*y1)+(-d*x2+c*y2))/2,t1=c*x1+d*y1,t2=c*x2+d*y2;
       T.push({a,c,d,q,lo:Math.min(t1,t2),hi:Math.max(t1,t2)});
     }
-    T.sort((p,r)=>p.a-r.a||Math.round((p.q-r.q)*500)||p.lo-r.lo);
+    T.sort((p,r)=>p.a-r.a||p.q-r.q);
     const M=[];
-    for(const t of T){const m=M[M.length-1];if(m&&m.a===t.a&&Math.abs(m.q-t.q)<.002&&t.lo<=m.hi+.02)m.hi=Math.max(m.hi,t.hi);else M.push({...t});}
+    for(let i=0,k;i<T.length;i=k){ // erst alle Stücke derselben Geraden sammeln, dann der Länge nach verbinden
+      for(k=i+1;k<T.length&&T[k].a===T[i].a&&T[k].q-T[k-1].q<.002&&T[k].q-T[i].q<.004;)k++;
+      let m=null;for(const t of T.slice(i,k).sort((p,r)=>p.lo-r.lo)){if(m&&t.lo<=m.hi+.02)m.hi=Math.max(m.hi,t.hi);else M.push(m={...t});}
+    }
     const pt=(t,u,q=t.q)=>[t.c*u-t.d*q,t.d*u+t.c*q],seg=(t,lo,hi,q=t.q)=>[...pt(t,lo,q),...pt(t,hi,q)];
     const near=(m,x,y)=>{const u=m.c*x+m.d*y,q=-m.d*x+m.c*y,o=u<m.lo?m.lo-u:u>m.hi?u-m.hi:0;return Math.hypot(o,q-m.q);};
     const crosses=(m,s)=>{const q1=-m.d*s[0]+m.c*s[1]-m.q,q2=-m.d*s[2]+m.c*s[3]-m.q;if(q1*q2>0||q1===q2)return false;const f=q1/(q1-q2),u=m.c*(s[0]+f*(s[2]-s[0]))+m.d*(s[1]+f*(s[3]-s[1]));return u>=m.lo-.01&&u<=m.hi+.01;};
     const free=s=>!M.some(m=>crosses(m,s)),B=[],O=[]; // O: Öffnungen als Mittellinie, w = Breite, d = Wandstärke
     // 2. Öffnungen: zwei echte Wandenden (Laibungen), die sich gegenüberstehen
-    const J=M.filter(m=>m.hi-m.lo>=.08&&m.hi-m.lo<=.56).map(m=>{
+    const kurz=m=>m.hi-m.lo>=.08&&m.hi-m.lo<=.56,lang=new Map();
+    T.forEach(t=>{if(kurz(t)){const k=t.a+'|'+Math.round(t.q*200)+'|'+Math.round(t.lo*50)+'|'+Math.round(t.hi*50);if(!lang.has(k)&&!M.some(m=>m.a===t.a&&Math.abs(m.q-t.q)<.004&&kurz(m)&&m.lo<=t.lo+.004&&m.hi>=t.hi-.004))lang.set(k,{...t,teil:true});}}); // Laibung, an der ein Türblatt in derselben Flucht weiterläuft
+    const J=M.filter(kurz).concat([...lang.values()]).map(m=>{
       // Zu welcher Seite laufen die Wandflächen vom Ende weg? Nur dort liegt die Wand.
-      let plus=false,minus=false;
-      for(const u of [m.lo,m.hi]){const p=pt(m,u);for(const o of M)if(o!==m&&Math.abs(o.c*m.c+o.d*m.d)<.1&&near(o,p[0],p[1])<.02)for(const e of [o.lo,o.hi]){const z=pt(o,e),k=-m.d*z[0]+m.c*z[1]-m.q;if(k>.008)plus=true;if(k<-.008)minus=true;}}
-      return{m,plus,minus};
-    }).filter(j=>j.plus!==j.minus);
+      let plus=false,minus=false,n=0;
+      for(const u of [m.lo,m.hi]){const p=pt(m,u);for(const o of M)if(o!==m&&Math.abs(o.c*m.c+o.d*m.d)<.1&&near(o,p[0],p[1])<.02)for(const e of [o.lo,o.hi]){const z=pt(o,e),k=-m.d*z[0]+m.c*z[1]-m.q;if(k>.008){plus=true;n|=u===m.lo?1:2;}if(k<-.008){minus=true;n|=u===m.lo?1:2;}}}
+      return{m,plus,minus,n};
+    }).filter(j=>j.plus!==j.minus&&(!j.m.teil||j.n===3));
+    // Wandende knapp vor einer anderen Wand (bis 12 cm): kein Durchgang, sondern zwei Zeichnungsebenen
+    for(const {m,plus,n} of J){if(n!==3||m.teil)continue;const e=plus?-1:1,line=u=>[...pt(m,u,m.q+e*.006),...pt(m,u,m.q+e*.12)];
+      const A=line(m.lo),C=line(m.hi),o=M.find(o=>Math.abs(o.c*m.c+o.d*m.d)>.99&&o!==m&&o.hi-o.lo>m.hi-m.lo+.1&&crosses(o,A)&&crosses(o,C));
+      if(o){const g=Math.abs(o.q-m.q)+.012;[m.lo,m.hi].forEach(u=>B.push([...pt(m,u,m.q-e*.012),...pt(m,u,m.q+e*g)]));}}
     for(let i=0;i<J.length;i++)for(let k=i+1;k<J.length;k++){
       let a=J[i],b=J[k];if(a.m.a!==b.m.a)continue;if(a.m.q>b.m.q)[a,b]=[b,a];
       const g=b.m.q-a.m.q,lo=Math.max(a.m.lo,b.m.lo),hi=Math.min(a.m.hi,b.m.hi);
@@ -3859,8 +3879,8 @@ const Umriss=(()=>{
     const T=D.t.filter(t=>ptInPoly(t.x,t.y,P)),out=[];
     T.forEach((t,i)=>{
       // „14,98 m²“ steht oft in Stücken im PDF: „14,98 m“ und „2“
-      const n=T[i+1],z=(t.s+(!/²$/.test(t.s)&&n&&/^(m\s?)?[²2]$/.test(n.s)?n.s:'')).match(/^(\d{1,3}[.,]\d{1,2})\s*m\s*[²2]$/);if(!z)return;
-      const near=T.filter(o=>/^[A-ZÄÖÜa-zäöüß][A-Za-zÄÖÜäöüß0-9 .\/()-]{1,30}$/.test(o.s)&&!/^m²|^m$|^(BRH|BR|FT|KS|DN|OK|UK)\b|laminat|vinyl|fliese|parkett|teppich|estrich|beton/i.test(o.s)).map(o=>[Math.hypot(o.x-t.x,o.y-t.y),o.s]).filter(o=>o[0]<.8*m).sort((a,b)=>a[0]-b[0])[0];
+      const n=T[i+1],z=(t.s.replace(/^(NGF|NRF|NF|WF|GF|F|A)\s*[:=]\s*/,'')+(!/²$/.test(t.s)&&n&&/^(m\s?)?[²2]$/.test(n.s)?n.s:'')).match(/^(\d{1,3}[.,]\d{1,2})\s*m\s*[²2]$/);if(!z)return;
+      const near=T.filter(o=>/^[A-ZÄÖÜa-zäöüß][A-Za-zÄÖÜäöüß0-9 .\/()-]{1,30}$/.test(o.s)&&!/^m²|^m$|^(BRH|BR|FT|KS|DN|OK|UK)\b|laminat|vinyl|fliese|parkett|teppich|estrich|beton/i.test(o.s)&&!/^(PF|SD|SB)$/.test(o.s)).map(o=>[Math.hypot(o.x-t.x,o.y-t.y)+(/^N[GR]?F/.test(t.s)&&o.y>t.y+2?.5*m:0),o.s]).filter(o=>o[0]<(/^N[GR]?F/.test(t.s)?1.5:.8)*m).sort((a,b)=>a[0]-b[0])[0];
       // „10,18 m² (11,32 m²)“: in Klammern steht die Grundfläche ohne Abzug für Schrägen
       const v=T.map(o=>[Math.hypot(o.x-t.x,o.y-t.y),/^\((\d{1,3}[.,]\d{1,2})\s*m\s*²\)$/.exec(o.s)]).filter(o=>o[1]&&o[0]<.8*m).sort((a,b)=>a[0]-b[0])[0];
       out.push({area:parseFloat((v?v[1][1]:z[1]).replace(',','.')),name:near?near[1]:''});
@@ -4015,7 +4035,23 @@ const Umriss=(()=>{
   function pens(P,m){
     const S=[],cx=P.W/2,cy=P.H/2,len=new Map();
     for(let i=0;i<P.w.length;i++){const a=(P.s[4*i]-cx)/m,b=(P.s[4*i+1]-cy)/m,c=(P.s[4*i+2]-cx)/m,d=(P.s[4*i+3]-cy)/m,l=Math.hypot(c-a,d-b);if(l>=.004)S.push({s:[a,b,c,d],l,w:P.w[i]});if(l>=.5)len.set(P.w[i],(len.get(P.w[i])||0)+l);}
-    return[...len].filter(e=>e[1]>=8).map(e=>e[0]).sort((a,b)=>b-a).slice(0,3).map(p=>{let L=S.filter(e=>e.w>=p-.001);if(L.length>5000)L=L.filter(e=>e.l>=.08);return L.length>7000?[]:L.map(e=>e.s);});
+    const W=[...len].filter(e=>e[1]>=8).map(e=>e[0]).sort((a,b)=>b-a).filter((w,i,A)=>!(A[i+1]>w*.96)); // fast gleiche Strichstärken sind derselbe Stift
+    const nur=p=>{let L=S.filter(e=>e.w>=p-.001);if(L.length>5000)L=L.filter(e=>e.l>=.08);return L.length>7000?null:L.map(e=>e.s);},
+      putz=p=>{let L=sauber(S.filter(e=>e.w>=p-.001));if(L.length>4000)L=L.filter(e=>e.l>=.08);return L.length>5000?[]:L.map(e=>e.s);};
+    const A=W.slice(0,3).map(p=>nur(p)||putz(p));A.fein=()=>W.slice(0,6).map(putz); // fein: auch dünne Stifte, nur für Umrisse, die zu einer Flächenangabe passen
+    return A;
+  }
+  // Schraffuren und gestrichelte Linien weglassen, sie begrenzen keinen Raum
+  function sauber(S){
+    const Z=new Map(),G=new Map(),weg=new Set(),add=(m,k,v)=>(m.get(k)||m.set(k,[]).get(k)).push(v);
+    S.forEach(e=>{const [a,b,c,d]=e.s;let w=Math.atan2(d-b,c-a);if(w<0)w+=Math.PI;if(w>Math.PI-.01)w=0;const g=Math.round(w*50);e.w0=w;e.g=g;
+      const schräg=Math.abs(Math.sin(2*w))>.3;if(schräg&&e.l<1.2)add(Z,g+'|'+Math.floor((a+c)/2/.4)+'|'+Math.floor((b+d)/2/.4),e);
+      if(e.l<1.3)add(G,g+'|'+Math.round((-Math.sin(w)*(a+c)/2+Math.cos(w)*(b+d)/2)*100),e);});
+    for(const [k,A] of Z){const [g,x,y]=k.split('|').map(Number);let N=[];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(let q=-1;q<2;q++)N=N.concat(Z.get((g+q)+'|'+(x+i)+'|'+(y+j))||[]);
+      A.forEach(e=>{const mx=(e.s[0]+e.s[2])/2,my=(e.s[1]+e.s[3])/2;let n=0;for(const o of N){if(o===e)continue;const dx=(o.s[0]+o.s[2])/2-mx,dy=(o.s[1]+o.s[3])/2-my;if(Math.hypot(dx,dy)<.4&&Math.abs(-Math.sin(e.w0)*dx+Math.cos(e.w0)*dy)>.01&&++n>2){weg.add(e);break;}}});}
+    for(const A of G.values()){if(A.length<4)continue;const w=A[0].w0,c=Math.cos(w),d=Math.sin(w),T=A.map(e=>{const u=c*e.s[0]+d*e.s[1],v=c*e.s[2]+d*e.s[3];return{e,a:Math.min(u,v),b:Math.max(u,v)};}).sort((x,y)=>x.a-y.a);
+      for(let i=0;i<T.length;){let j=i+1,l=null;for(;j<T.length;j++){const q=T[j].a-T[j-1].b;if(q<.02||q>.45||(l!==null&&Math.abs(q-l)>.15*l+.01))break;l=l===null?q:l;}if(j-i>3)for(let k=i;k<j;k++)weg.add(T[k].e);i=Math.max(j,i+1);}}
+    return S.filter(e=>!weg.has(e));
   }
   // Türen und Wände haben feste Rohbaumaße: Beim richtigen Maßstab passen viele, sonst fast keine
   const std=L=>L.length?walls(L).O.filter(o=>TUER.some(v=>Math.abs(v-o.w)<.008)&&WAND.some(v=>Math.abs(v-o.d)<.008)):[];
@@ -4029,6 +4065,24 @@ const Umriss=(()=>{
     }
     return{...best,alt};
   }
+  // Verkleinert gedruckte Pläne: Aus den Raumflächen im Plan folgt der wirkliche Maßstab, wenn sich genug Räume einig sind
+  const FL=/^(?:(?:NGF|NRF|NF|WF|GF|F|A)\s*[:=]\s*)?\d{1,3}[.,]\d{1,2}\s*m/;
+  async function ausFlaechen(P,start,pause){
+    if(P.t.filter(t=>FL.test(t.s)).length<4)return null;let best=null;
+    for(const n0 of [...new Set([start,100,150,200,70,50].filter(Boolean))]){let n=n0;
+      for(let k=0;k<4;k++){
+        await pause();const m=72/.0254/n,cx=P.W/2,cy=P.H/2,X=new Map(),V=[];
+        let C=[];const A=pens(P,m),sieh=Z=>{withD(P,()=>Z.forEach(L=>faces(L).forEach(f=>{const l=labels(f.pts.map(p=>({x:p.x*m+cx,y:p.y*m+cy})),m);if(l.length!==1)return;const v=n*Math.sqrt(l[0].area/f.area),key=l[0].area+l[0].name+'|'+Math.round(v);if(!X.has(key)){X.set(key,1);V.push({v,l:l[0].area+l[0].name});}})));
+          V.forEach(({v})=>{const c=[...new Map(V.filter(x=>Math.abs(x.v/v-1)<.015).map(x=>[x.l,x.v])).values()];if(c.length>C.length)C=c;});}; // je Raum zählt ein Treffer
+        sieh(A);if(C.length<4){await pause();sieh(A.fein());}if(C.length<3)break;
+        C.sort((a,b)=>a-b);const z=C[C.length>>1],fest=Math.abs(z/n-1)<.004;if(fest&&C.length>=Math.max(4,new Set(V.map(x=>x.l)).size*.4)&&(!best||C.length>best.hit))best={n:z,hit:C.length,von:V.length};
+        if(fest||z<20||z>600)break;n=z;
+      }
+      if(best)break;
+    }
+    if(best)best.n=[20,25,50,75,100,200,250,500].find(s=>Math.abs(best.n/s-1)<.012)||best.n;
+    return best;
+  }
   // Größter Abstand eines Innenpunkts zur Wand, samt Punkt (für die Beschriftung)
   function inner(P){
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;let r=0,at=P[0];
@@ -4037,14 +4091,40 @@ const Umriss=(()=>{
   }
   const NEBEN=/garage|terrasse|balkon|loggia|carport|stellpl|abseite|spitzboden|schacht|aufzug|freisitz|dachfl/i;
   // Alle Räume einer Zeichnung; pts in Blattpunkten
+  const faces=L=>L.length?polys(L).map(f=>tidy(f.P)).filter(Boolean).map(f=>({...f,...inner(f.pts)})).filter(f=>f.area>1&&f.area<250&&f.r>.38):[];
+  const passt=(f,tol=.03)=>f.lab.length===1&&Math.abs(f.lab[0].area-f.area)<Math.max(.1,tol*f.area);
   function allRooms(P,m){
-    const cx=P.W/2,cy=P.H/2,LL=pens(P,m),sets=LL.map(L=>L.length?polys(L).map(f=>tidy(f.P)).filter(Boolean).map(f=>({...f,...inner(f.pts)})).filter(f=>f.area>1&&f.area<250&&f.r>.38):[]);
+    const cx=P.W/2,cy=P.H/2,LL=pens(P,m),sets=LL.map(faces),blatt=Q=>Q.map(p=>({x:p.x*m+cx,y:p.y*m+cy}));
+    withD(P,()=>sets.forEach((F,i)=>F.forEach(f=>{f.st=i;f.lab=labels(blatt(f.pts),m);})));
     // Wände zeichnet der dickste Stift, mit dem genug Türöffnungen in üblichen Maßen entstehen
     const H=LL.map(L=>std(L)),mx=Math.max(0,...H.map(h=>h.length));let k=H.findIndex((h,i)=>mx>=3?h.length>=mx*.5&&sets[i].length>1:sets[i].length>2);if(k<0)k=0;
     const R=[],over=f=>R.some(o=>ptInPoly(f.at.x,f.at.y,o.pts)||ptInPoly(o.at.x,o.at.y,f.pts));
+    // Was zur Flächenangabe im Plan passt, gilt zuerst, auch wenn nur ein dünnerer Stift den Raum ganz umschließt. Steht der
+    // Raum schon für sich, bleibt er: Treppenhäuser sind im Plan kleiner angegeben (ohne Treppe), die Wände zählen trotzdem
+    const soll=f=>f.lab.reduce((s,l)=>s+l.area,0),zu=f=>Math.abs(soll(f)-f.area)/f.area,güte=f=>zu(f)+.004*f.pts.length+.05*f.st; // lieber ein klarer Umriss aus dicken Linien als einer um Möbel herum
+    const nimm=F=>F.filter(f=>passt(f)).sort((a,b)=>güte(a)-güte(b)).forEach(f=>{if(!sets[k].some(o=>over2(o,f)&&(passt(o)||(o.lab.length===1&&o.area<2*o.lab[0].area)))&&!over(f))R.push({...f,thin:false});}),over2=(a,b)=>ptInPoly(a.at.x,a.at.y,b.pts)||ptInPoly(b.at.x,b.at.y,a.pts);
+    if(sets[k]){
+      let fein=null;const dünn=()=>fein||(fein=LL.fein().map(faces).map((F,i)=>{withD(P,()=>F.forEach(f=>{f.st=i;f.lab=labels(blatt(f.pts),m);}));return F;}));
+      const wand=f=>f.st<k+2||(f.lab.length===1&&zu(f)<.006&&f.pts.length<7),mehr0=sets.slice(k+1).flat(),mehr=mehr0.filter(wand); // noch dünnere Stifte zeichnen Möbel, sie zählen nur bei genau passender Fläche
+      const offen=P.t.filter(t=>FL.test(t.s)).some(t=>{const x=(t.x-cx)/m,y=(t.y-cy)/m;return!sets[k].concat(mehr).filter(f=>passt(f)).some(f=>ptInPoly(x,y,f.pts));});
+      nimm(offen?mehr.concat(dünn().flat().filter(wand)):mehr);
+      // Verbundene Räume: Teilen dünnere Stifte die Fläche so, dass jede Flächenangabe zu einem Teil passt, gilt die Teilung.
+      // Geht das nicht auf, bleibt die Fläche zusammen, sonst fehlte ein Stück
+      const key=l=>l.name+'|'+l.area,drin=(o,f)=>ptInPoly(o.at.x,o.at.y,f.pts);
+      sets.slice(k).forEach((Z,i)=>Z.filter(f=>f.lab.length>1).sort((a,b)=>a.area-b.area).forEach(f=>{
+        const da=R.filter(o=>drin(o,f));if(da.length>=f.lab.length)return;
+        const alle=mehr0.concat(dünn().flat()).filter(g=>g.lab.length&&g.area<.97*f.area&&zu(g)<.15&&drin(g,f)).sort((a,b)=>a.lab.length-b.lab.length||(a.lab.length>1?a.st-b.st:0)||güte(a)-güte(b));
+        const W=[alle.filter(wand),alle].map(A=>{ // erst ohne die ganz dünnen Stifte
+          const W=da.slice(),hat=new Set(da.flatMap(o=>o.lab.map(key)));A.forEach(g=>{if(g.lab.some(l=>hat.has(key(l)))||W.some(o=>over2(o,g)))return;W.push(g);g.lab.forEach(l=>hat.add(key(l)));});return W;
+        }).find(W=>W.length>1&&W.reduce((n,o)=>n+o.lab.length,0)===f.lab.length&&W.reduce((s,o)=>s+o.area,0)>.85*f.area);
+        if(W)W.forEach(g=>{if(!da.includes(g))R.push({...g,thin:false});});
+        else if(!i)da.forEach(o=>R.splice(R.indexOf(o),1));
+      }));
+    }
     sets.forEach((F,i)=>{if(i<k)return;F.slice().sort((a,b)=>a.area-b.area).forEach(f=>{if(!over(f)&&(i===k||f.r>.6))R.push({...f,thin:i>k});});});
     const out=R.map(f=>({area:f.area,r:f.r,thin:f.thin,at:{x:f.at.x*m+cx,y:f.at.y*m+cy},pts:f.pts.map(p=>({x:p.x*m+cx,y:p.y*m+cy}))}));
     withD(P,()=>out.forEach(f=>f.lab=labels(f.pts,m)));
+    out.forEach(f=>{if(f.thin&&f.lab.length&&Math.abs(f.lab.reduce((s,l)=>s+l.area,0)/f.area-1)<.4)f.thin=false;}); // Der Plan nennt ihn als Raum
     out.forEach(f=>vorwand(P,f,m));
     // Hauptgruppe = die mit den meisten Türen. Dünn gezeichnete oder abseits liegende Flächen nur, wenn sie am Haus liegen
     const D0=(H[k]||[]).map(o=>({x:(o.l[0]+o.l[2])/2*m+cx,y:(o.l[1]+o.l[3])/2*m+cy})),near_=(p,b,e)=>p.x>b.x0-e&&p.x<b.x1+e&&p.y>b.y0-e&&p.y<b.y1+e;
@@ -4130,27 +4210,48 @@ const Umriss=(()=>{
         if(!h||!v){let b=-1;for(const rot of [0,90,180,270]){const t=Schrift.read(P,rot),n=t.reduce((n,t)=>n+(/[a-zäöü]{3}/i.test(t.s)?t.s.length:0),0);if(n>b){b=n;a=t;u={rot};}await pause();}}} // zu wenig Ketten: die Richtung mit den meisten Wörtern
       P.rot=u.rot;if(!a)a=Schrift.read(P,u.rot);await pause();P.t=P.t.concat(a,Schrift.read(P,(u.rot+90)%360).filter(t=>/^\d+([.,]\d+)?$/.test(t.s)));P.gelesen=true;}catch(e){console.warn('Beschriftung nicht lesbar',e);}
   }
+  // Große Blätter ohne Maßketten: Die Zeichnungen stehen untereinander, links daneben „Grundriss EG“, „Schnitt A-A“.
+  // Stücke derselben Zeichnung, die nur einen Spalt auseinanderliegen, gehören zusammen
+  const TITEL=/^(grundriss\s+(.+)|(schnitt|ansicht)\b.{0,20})$/i;
+  function reihen(P,C){
+    const T=P.t.map(t=>({x:t.x,y:t.y,m:TITEL.exec(t.s)})).filter(t=>t.m&&(!t.m[2]||GESCH.test(t.m[2]))),S=T.find(a=>T.filter(b=>Math.abs(a.x-b.x)<25*MM).length>2&&T.some(b=>b.m[2]&&Math.abs(a.x-b.x)<25*MM));
+    if(!S)return C;const L=T.filter(t=>Math.abs(t.x-S.x)<25*MM).sort((a,b)=>a.y-b.y),g=10*MM;
+    const A=C.map(c=>{const k=chains(crop(P,c));return{...c,t:k&&k.seg.length?null:L.filter(t=>t.y<(c.y0+c.y1)/2).pop()||null};});
+    for(let go=true;go;){go=false;for(let i=0;i<A.length&&!go;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];
+      if(a.t&&a.t===b.t&&a.x0-g<b.x1&&b.x0-g<a.x1&&a.y0-g<b.y1&&b.y0-g<a.y1){A[i]={x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1),t:a.t};A.splice(j,1);go=true;break;}}}
+    const groß=new Map();A.forEach(c=>{const f=(c.x1-c.x0)*(c.y1-c.y0),o=c.t&&groß.get(c.t);if(c.t&&(!o||f>o.f))groß.set(c.t,{c,f});}); // der Titel gehört der größten Zeichnung in seiner Reihe
+    groß.forEach(({c},t)=>{if(t.m[2])c.titel=nice({s:t.m[2]});});return A;
+  }
   async function sheet(P,step=()=>{}){
-    const out=[],C=parts(P),rest=[];let no=0,hint=null;
+    const out=[],C=reihen(P,parts(P)),rest=[];let no=0,hint=null;
     const pause=()=>new Promise(r=>setTimeout(r,0));
     C.sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)); // größte zuerst, ihr Maßstab gilt meist fürs Blatt
     if(P.t.length<5)await readText(P,C,pause);
+    let zahl=null;const gemalt=()=>zahl||(zahl=[0,90,180,270].flatMap(rot=>{try{return Schrift.read(P,rot).filter(t=>/^\d+[.,]\d+$|^\d{2,3}$/.test(t.s));}catch(e){return[];}})); // Maßzahlen, die nur gezeichnet sind
     const words=P.t.filter(t=>GESCH.test(t.s)&&t.s.length>3),txt=P.t.map(t=>t.s).join(' ');
     for(const c of C){
       step(no++/C.length);await pause();
       // Ohne Maßkette: Legende, Schriftfeld oder ein Grundriss, dessen Ketten weiter weg stehen. Den verraten die Türen
       const Q=crop(P,c),K0=chains(Q),K=K0&&K0.seg.length?K0:null;
-      let n=K&&K.sc||null,sure=!!n;const g=await guessScale(Q,n||hint,pause);
+      let n=K&&K.sc||null,sure=!!n,g=await guessScale(Q,n||hint,pause);
+      let F=n?null:await ausFlaechen(Q,g.n||hint,pause);
+      if(!n&&!F&&K&&K.seg.length>5&&!P.gelesen){await pause();const z=gemalt().filter(t=>t.x>c.x0&&t.x<c.x1&&t.y>c.y0&&t.y<c.y1).map(t=>({...t,x:t.x-c.x0,y:t.y-c.y0})),k=chains({...Q,t:z});
+        if(k&&k.sc){const V=k.seg.filter(s=>s.v&&Math.abs(s.v/(s.b-s.a)*72/.0254/k.sc-1)<.012).sort((a,b)=>(b.b-b.a)-(a.b-a.a)).slice(0,3).map(s=>s.v/(s.b-s.a)*72/.0254).sort((a,b)=>a-b);if(V.length>2){const v=V[1];F={n:[20,25,50,75,100,200,250,500].find(s=>Math.abs(v/s-1)<.012)||v};}}} // lange Maße sind am genauesten
+      if(F){n=F.n;sure=true;if(n!==g.n)g=await guessScale(Q,n,pause);}
       if(!n&&g.hit>=3&&g.hit>=2*g.alt){n=g.n;sure=g.hit>=4;}
       if(!hint&&sure)hint=n;
       const m=n?72/.0254/n:0;let ok=false;
-      if(m&&(g.hit>=3||(K&&words.length&&!P.gelesen))){
+      if(m&&(g.hit>=3||F||(K&&words.length&&!P.gelesen))){
         await pause();
-        const B=allRooms(Q,m).groups.filter(b=>b.f.length>1&&b.sum>12);
+        let B=allRooms(Q,m).groups;
+        // Nur ein Geschoss auf dem Blatt: Gebäudeteile mit beschrifteten Räumen gehören zusammen, auch mit Durchfahrt dazwischen
+        const L=B.filter(b=>b.f.some(f=>f.lab.length)),ein=!P.gelesen&&(c.titel||new Set(words.map(nice)).size<2)&&L.reduce((s,b)=>s+b.f.filter(f=>f.lab.length).length,0)>2;
+        if(ein)B=[L.reduce((a,b)=>({x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1),f:a.f.concat(b.f),d:a.d+b.d,sum:a.sum+b.sum}))];
+        B=B.filter(b=>b.f.length>1&&b.sum>12);
         B.forEach((b,i)=>{
-          if(g.hit>=3?b.d<2||b.d<.25*B[0].d:i>0||b.f.length<3)return;ok=true;
+          if(ein?false:g.hit>=3?b.d<2||b.d<.25*B[0].d:i>0||b.f.length<3)return;ok=true;
           const e=65*MM,box={x0:Math.max(0,b.x0+c.x0-e),y0:Math.max(0,b.y0+c.y0-e),x1:Math.min(P.W,b.x1+c.x0+e),y1:Math.min(P.H,b.y1+c.y0+e)};
-          out.push({kind:'grundriss',box,n,sure,rooms:b.f.filter(f=>f.on).length,area:b.sum});
+          out.push({kind:'grundriss',box,n,sure,rooms:b.f.filter(f=>f.on).length,area:b.sum,title:c.titel});
         });
       }
       if(!ok&&K)rest.push({c,Q,n,sure});
@@ -4163,7 +4264,7 @@ const Umriss=(()=>{
       const gable=Math.min(up,dn)/MM,big=(!k||k>=50)&&!(/ansicht/i.test(txt)&&!/schnitt/i.test(txt)); // Ansichten haben auch Dachlinien
       out.push({kind:big&&(P.t.length&&!P.gelesen?/schnitt/i.test(txt)&&(gable>60||/\bschnitt\b/i.test(Q.t.map(t=>t.s).join(' ')))&&!G.length:gable>60)?'schnitt':'rest',box:{...c},n:k,sure:!!n&&sure,gable});
     }
-    G.forEach(o=>{const w=words.slice().sort((a,b)=>dist(a,o.box)-dist(b,o.box))[0];if(w&&(G.length===1||dist(w,o.box)<30*MM))o.title=nice(w);});
+    G.forEach(o=>{if(o.title)return;const w=words.slice().sort((a,b)=>dist(a,o.box)-dist(b,o.box))[0];if(w&&(G.length===1||dist(w,o.box)<30*MM))o.title=nice(w);});
     // Titel, die weiter weg stehen: geht die Zahl auf, gehört der jeweils nächste dazu
     const oT=G.filter(o=>!o.title),oW=[...new Map(words.map(w=>[nice(w),w])).values()].filter(w=>!G.some(o=>o.title===nice(w)));
     if(oT.length&&oT.length===oW.length)oT.flatMap(o=>oW.map(w=>({o,w,d:dist(w,o.box)}))).sort((a,b)=>a.d-b.d).forEach(({o,w})=>{if(!o.title&&!G.some(x=>x.title===nice(w)))o.title=nice(w);});
@@ -4172,7 +4273,7 @@ const Umriss=(()=>{
     else if(P.rot!==undefined)out.forEach(o=>{o.up={...o.up,rot:P.rot};});
     return out.sort((a,b)=>(a.kind!=='grundriss')-(b.kind!=='grundriss')||(b.area||0)-(a.area||0)||(b.gable||0)-(a.gable||0));
   }
-  const nice=w=>LANG[w.s.toUpperCase()]||w.s;
+  const nice=w=>LANG[w.s.toUpperCase()]||w.s.replace(/^(\d)\.\s?OG$/i,'$1. Obergeschoss');
   const dist=(t,b)=>Math.hypot(Math.max(b.x0-t.x,0,t.x-b.x1),Math.max(b.y0-t.y,0,t.y-b.y1));
   return{sheet,crop,allRooms,houseRooms,fromPage,restore,copyFrom,clear,at,names,doors,paperScale,extract,db,ready:()=>!!D,_face:face,_data:()=>D};
 })();
@@ -4198,6 +4299,11 @@ const Kette=(()=>{
     }
     for(const e of ends.values())if(e.length>1&&e.length<9)for(let i=0;i<e.length;i++)for(let j=i+1;j<e.length;j++){const a=e[i],b=e[j];
       if(a[5]===b[5]&&Math.abs(a[4]-b[4])<.15*a[4]&&a[2]*b[2]<0&&Math.abs(a[2]*b[3]-a[3]*b[2])<.1*a[4]*b[4])dg.push([a[0],a[1],a[4]+b[4],a[5]]);}
+    // Kleine Kreise statt Schrägstrichen, im PDF meist ein Vieleck aus kurzen Strichen
+    for(let i=0;i<N;){let k=i,x0=s[4*i],x1=x0,y0=s[4*i+1],y1=y0;const X=x0,Y=y0;let zu=false;
+      for(;k<N&&k-i<40;k++){const a=4*k;if(k>i&&Math.hypot(s[a]-s[a-2],s[a+1]-s[a-1])>.05)break;if(Math.hypot(s[a+2]-s[a],s[a+3]-s[a+1])>6)break;
+        x0=Math.min(x0,s[a+2]);x1=Math.max(x1,s[a+2]);y0=Math.min(y0,s[a+3]);y1=Math.max(y1,s[a+3]);if(k-i>4&&Math.hypot(s[a+2]-X,s[a+3]-Y)<.05){zu=true;k++;break;}}
+      const d=x1-x0,h=y1-y0;if(zu&&d>1.5&&d<12&&Math.abs(d-h)<.15*d){dg.push([(x0+x1)/2,(y0+y1)/2,d,2]);i=k;}else i++;}
     const out=[];
     for(const ax of [0,1]){ // 0 waagerecht, 1 senkrecht (im Blatt)
       const T=new Map(),G=new Map();
