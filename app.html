@@ -341,6 +341,14 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze input.num{width:104px;text-align:right;font-variant-numeric:tabular-nums}
 #skizze input.big{width:140px;font-size:22px;height:52px}
 #skizze input.bad{border-color:var(--red)}
+#skizze .aus{margin-top:12px}#skizze .aus b{color:var(--ink)}
+#skizze main{position:relative}
+#skizze #pad{position:absolute;right:0;bottom:0;width:380px;padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--paper);border-top:1px solid var(--line);box-shadow:var(--shadow-lg);z-index:3;user-select:none;-webkit-user-select:none}
+#skizze #pad[hidden]{display:none}
+#skizze #pad button{height:56px;padding:0;font-size:22px;font-variant-numeric:tabular-nums;touch-action:none;display:flex;align-items:center;justify-content:center}
+#skizze #pad button:active{background:var(--ak-bg)}#skizze #pad button.main:active{background:var(--ak-lt)}
+#skizze #pad [data-k=ok]{grid-row:span 2;height:auto;font-size:17px}#skizze #pad [data-k="0"]{grid-column:span 2}
+#skizze.tippt #panel{padding-bottom:292px;scroll-padding-bottom:292px}
 #skizze .unit{width:22px;color:var(--ink2)}
 #skizze select{height:44px;border:1px solid var(--border2);border-radius:var(--feld);background:#fff;padding:0 8px;flex:1;min-width:0}
 #skizze .list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:0;background:none}
@@ -356,6 +364,10 @@ button:focus:not(:focus-visible){outline:none;}
 #skizze main{flex-direction:column}
 #skizze #stage{flex:none;height:46dvh}
 #skizze #panel{width:auto;flex:1;border-left:0;border-top:1px solid var(--line);padding:12px;gap:12px}
+#skizze #pad{width:auto;left:0;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:820px) and (max-height:960px){
+#skizze.tippt #stage{height:24dvh}#skizze.tippt #seg{display:none}#skizze #pad{padding-top:8px;gap:6px}#skizze #pad button{height:48px}#skizze.tippt #panel{padding-bottom:244px;scroll-padding-bottom:244px}
 }
 #skizze header .where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;font-weight:600}
 #skizze header .st{white-space:nowrap;font-size:14px;color:var(--ink2)}
@@ -489,6 +501,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div id="seg"></div>
   </div>
   <div id="panel"></div>
+  <div id="pad" role="group" aria-label="Zahlenfeld" hidden></div>
 </main>
 </div>
 
@@ -6305,6 +6318,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=(v,d=2)=>v.toFixed(d).replace('.',',');
 let uid=1;
 const nid=()=>'i'+(uid++);
+const PAD=matchMedia('(any-pointer:coarse)').matches; // eigenes Zahlenfeld statt Bildschirmtastatur
 
 // ── Zustand ────────────────────────────────────────────────
 let S={rooms:[],cur:0}, undo=[], sel=null, path=[], tapsOnly=true, msg='';
@@ -6417,14 +6431,27 @@ function toPolygon(raw,taps){
   }
   return v;
 }
+// Richtung aller Wände eines Raums. Kurze Stücke geraten mit dem Finger leicht schief und galten dann als
+// schräge Wand, womit sich keine Nachbarwand mehr ausrechnen ließ. Deshalb dort mehr Spielraum, vor allem beim
+// Versatz: ein kurzes Stück zwischen zwei Wänden, die in dieselbe Richtung weiterlaufen.
+function orts(v){
+  const n=v.length,at=i=>v[(i+n)%n],o=v.map((p,i)=>ortOf(p,at(i+1)));if(fas)return o;
+  const per=v.reduce((s,p,i)=>s+dist(p,at(i+1)),0);
+  for(let z=0;z<2;z++)o.forEach((x,i)=>{if(x)return;
+    const a=v[i],b=at(i+1),dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),l=dist(a,b),k=dx>dy?'h':'v',w=Math.atan2(Math.min(dx,dy),Math.max(dx,dy))*180/Math.PI;
+    const p=o[(i-1+n)%n],q=o[(i+1)%n],c=at(i-1),d=at(i+2);if(p===k||q===k)return;
+    const weiter=p&&p===q&&(p==='h'?(a.x-c.x)*(d.x-b.x):(a.y-c.y)*(d.y-b.y))>0;
+    if(w<(weiter&&l<.25*per?42:Math.min(38,Math.atan2(20,l)*180/Math.PI)))o[i]=k;});
+  return o;
+}
 function finishSketch(){
   const v=toPolygon(path,tapsOnly);
   if(v.length<3||polyArea(v)<400){path=[];tapsOnly=true;msg='Das war zu klein, um eine Fläche zu erkennen. Bitte noch einmal zeichnen.';render();return;}
   if(selfCross(v)){path=[];tapsOnly=true;msg='Die Linie kreuzt sich selbst. Bitte die Außenkante in einem Zug zeichnen.';render();return;}
-  const per=v.reduce((s,p,i)=>s+dist(p,v[(i+1)%v.length]),0),k=16/per; // vorläufiger Maßstab
+  const per=v.reduce((s,p,i)=>s+dist(p,v[(i+1)%v.length]),0),k=16/per,ort=orts(v); // vorläufiger Maßstab
   change(()=>{const r=R();
     r.verts=v.map(p=>({id:nid(),x:p.x*k,y:p.y*k}));
-    r.edges=v.map((p,i)=>({id:nid(),ort:ortOf(p,v[(i+1)%v.length]),len:null,slope:null}));
+    r.edges=v.map((p,i)=>({id:nid(),ort:ort[i],len:null,slope:null}));
     r.diags=[];r.aligns=[];r.openings=[];r.skipped=[];if(r.fas){r.peaks={};const l=nbL(r),q=l||nbR(r);
       if(q&&q.verts.length>2){const f=hAt(compute(q),l?'r':'l')/hAt(compute(r),l?'l':'r');if(f>0&&isFinite(f))r.verts.forEach(p=>{p.x*=f;p.y*=f;});}}});
   path=[];tapsOnly=true;msg='';sel=null;
@@ -6619,7 +6646,7 @@ function edgeCardF(r,c,i){
 }
 function openCardF(o){
   const a=o.typ==='Aussparung';
-  return`<h2>${TYP[o.typ]}</h2><div class="field"><span>Breite</span>${num('opb:'+o.id,o.b)}</div><div class="field"><span>Höhe</span>${num('oph:'+o.id,o.h)}</div><div class="field"><span>Anzahl nebeneinander</span><input type="text" inputmode="numeric" class="num" data-in="opn:${o.id}" value="${o.n}" aria-label="Anzahl"><span class="unit"></span></div>`
+  return`<h2>${TYP[o.typ]}</h2><div class="field"><span>Breite</span>${num('opb:'+o.id,o.b)}</div><div class="field"><span>Höhe</span>${num('oph:'+o.id,o.h)}</div><div class="field"><span>Anzahl nebeneinander</span><input type="text" inputmode="${PAD?'none':'numeric'}" class="num" data-in="opn:${o.id}" value="${o.n}" aria-label="Anzahl"><span class="unit"></span></div>`
   +(a?'':`<div class="field"><span>Laibungstiefe${o.tief===0?' (keine)':''}</span>${num('opt:'+o.id,o.tief==null?null:o.tief*100,'','cm')}</div>${o.typ==='Fenster'?`<div class="field"><span>Laibung auch unten</span>${yes('unten:'+o.id,o.unten)}</div>`:''}`)
   +`<div class="field"><span>Unterkante über Boden</span>${num('ops:'+o.id,o.sill)}</div>${o.n===1?`<div class="field"><span>Abstand von links</span>${num('opp:'+o.id,o.pos)}</div>`:''}<p>${o.n===1?'Die Lage kannst du auch in der Skizze verschieben.':'Mehrere werden gleichmäßig verteilt.'}</p><div class="row"><button data-do="dupF:${o.id}">Kopieren</button><button data-do="delOp:${o.id}">Entfernen</button><button class="text" data-do="close">Schließen</button></div>`;
 }
@@ -6851,9 +6878,16 @@ function exportF(r){
 }
 
 // ── Was fehlt noch? ────────────────────────────────────────
+// Schief gezeichnete Wand, die auch rechtwinklig gemeint sein kann. e.schief = Nutzer sagt: wirklich schräg.
+function fastGerade(r,i){
+  const e=r.edges[i],n=r.edges.length,a=r.verts[i],b=r.verts[(i+1)%n];if(e.ort||e.schief||e.len)return false;
+  const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),k=dx>dy?'h':'v';
+  return Math.min(dx,dy)<.7*Math.max(dx,dy)&&r.edges[(i-1+n)%n].ort!==k&&r.edges[(i+1)%n].ort!==k;
+}
 function issues(r,c){
   if(r.fas)return issuesF(r,c);
   const L=[];
+  if(!c.known.every(Boolean))r.edges.forEach((e,i)=>{if(fastGerade(r,i))L.push({id:'ortQ:'+e.id,t:'Wand '+letter(i)+' rechtwinklig oder schräg',kind:'ortQ',i});});
   c.known.forEach((k,i)=>{if(!k)L.push({id:'len:'+r.edges[i].id,t:'Länge Wand '+letter(i),kind:'len',i});});
   if(c.diag)L.push({id:'diag',t:'Diagonale messen',kind:'diag',d:c.diag});
   if(!r.height)L.push({id:'height',t:'Raumhöhe',kind:'height'});
@@ -6909,8 +6943,8 @@ function drawSvg(c,ask){
   }
   const P=c.P,n=P.length;
   if(!(ptr&&(ptr.drag!=null||ptr.op))){
-    const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),m=84;
-    const k=Math.max(1,Math.min((w-2*m)/(x1-x0||1),(h-2*m)/(y1-y0||1)));view={k,x:w/2-k*(x0+x1)/2,y:h/2-k*(y0+y1)/2};
+    const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),m=84,mh=Math.max(42,Math.min(m,h*.2)); // oben und unten weniger Rand, wenn es eng ist
+    const k=Math.max(1,Math.min((w-2*m)/(x1-x0||1),(h-2*mh)/(y1-y0||1)));view={k,x:w/2-k*(x0+x1)/2,y:h/2-k*(y0+y1)/2};
   }
   const X=p=>(p.x*view.k+view.x).toFixed(1),Y=p=>(p.y*view.k+view.y).toFixed(1),pl=q=>q.map(p=>X(p)+','+Y(p)).join(' ');
   const sg=Math.sign(signed(P))||1,hot=ask&&ask.i!=null?ask.i:-1;
@@ -6943,13 +6977,16 @@ function drawSvg(c,ask){
 }
 
 // ── Darstellung: Seitenleiste ──────────────────────────────
-const num=(act,val,extra='',u='m')=>`<input type="text" inputmode="decimal" class="num ${extra}" data-in="${act}" value="${val==null?'':fmt(val,u!=='m'?(Math.abs(val-Math.round(val))<1e-6?0:1):2)}" autocomplete="off" aria-label="Maß in ${u}"><span class="unit">${u}</span>`;
+const num=(act,val,extra='',u='m')=>`<input type="text" inputmode="${PAD?'none':'decimal'}" class="num ${extra}" data-in="${act}" value="${val==null?'':fmt(val,u!=='m'?(Math.abs(val-Math.round(val))<1e-6?0:1):2)}" autocomplete="off" aria-label="Maß in ${u}"><span class="unit">${u}</span>`;
 const MODES={deg:['Neigung','°'],len:['Länge entlang der Schräge','m'],depth:['Tiefe am Boden bis zur geraden Decke','m']};
 function askCard(q,r){
   const later=`<button class="text" data-do="skip:${q.id}">Später</button>`,ok=t=>`<button class="main" data-do="ok">${t||'Weiter'}</button>`;
   const inp=(h,p,act,u)=>`<h2>${h}</h2><p>${p}</p><div class="row">${num(act,null,'big ask',u)}</div><div class="row">${ok()}${later}</div>`;
   if(r.fas){const f=askCardF(q,r,inp,later);if(f)return f;}
-  if(q.kind==='len')return inp('Wie lang ist Wand '+letter(q.i)+'?','Die Wand ist in der Skizze markiert. 4,20 oder 420 – beides geht.','len:'+r.edges[q.i].id);
+  if(q.kind==='ortQ')return`<h2>Ist Wand ${letter(q.i)} rechtwinklig?</h2><p>Sie ist in der Skizze schief. Bei rechtwinkligen Wänden rechnet measup fehlende Längen selbst aus.</p><div class="row"><button class="main" data-do="ort:${r.edges[q.i].id}">Rechtwinklig</button><button data-do="schief:${r.edges[q.i].id}">Wirklich schräg</button></div>`;
+  if(q.kind==='len'){
+    const c=compute(r),aus=r.edges.map((e,i)=>!e.len&&c.known[i]?`<b>${letter(i)}</b> ${fmt(dist(c.P[i],c.P[(i+1)%c.P.length]))} m`:'').filter(Boolean);
+    return inp('Wie lang ist Wand '+letter(q.i)+'?','Die Wand ist in der Skizze markiert. 4,20 oder 420 – beides geht.','len:'+r.edges[q.i].id)+(aus.length&&!c.bad?`<p class="aus">Schon ausgerechnet: ${aus.join(' · ')}</p>`:'');}
   if(q.kind==='diag')return inp('Bitte die Diagonale messen',(r.fas?'Die Ansicht':'Der Raum')+' hat schiefe Winkel. Gesucht ist die gestrichelte Strecke von Ecke zu Ecke.','diag:'+r.verts[q.d[0]].id+':'+r.verts[q.d[1]].id);
   if(q.kind==='height')return inp('Wie hoch ist der Raum?','Vom Boden bis zur geraden Decke. Bei Räumen bis zum First: Höhe am First.','height');
   if(q.kind==='slopeQ')return`<h2>Gibt es Dachschrägen?</h2><div class="row"><button data-do="slope:1">Ja</button><button data-do="slope:0">Nein</button>${later}</div>`;
@@ -6969,7 +7006,7 @@ function wallCard(r,c,i){
   h+=`<div class="field"><span>Rechtwinklig zu den Nachbarn</span><button data-do="ort:${e.id}" class="${e.ort?'on':''}" aria-pressed="${!!e.ort}">${e.ort?'Ja':'Nein'}</button></div>`;
   h+=`<div class="field"><span>Dachschräge beginnt hier</span><button data-do="slopeWall:${e.id}" class="${e.slope?'on':''}" aria-pressed="${!!e.slope}">${e.slope?'Ja':'Nein'}</button></div>`;
   if(e.slope){h+=`<div class="field"><span>Kniestock</span>${num('knie:'+e.id,e.slope.knie)}</div><div class="field"><select data-in="smode:${e.id}" aria-label="Art des Maßes">${Object.entries(MODES).map(([k,v])=>`<option value="${k}" ${k===e.slope.mode?'selected':''}>${v[0]}</option>`).join('')}</select>${num('sval:'+e.id,e.slope.val,'',MODES[e.slope.mode][1])}</div>`;}
-  r.openings.filter(o=>o.edge===e.id).forEach(o=>{h+=`<div class="row" style="flex-wrap:nowrap"><b style="flex:1">${o.typ}</b><button class="text" data-do="delOp:${o.id}">Entfernen</button></div><div class="field"><span>Breite</span>${num('opb:'+o.id,o.b)}</div><div class="field"><span>Höhe</span>${num('oph:'+o.id,o.h)}</div><div class="field"><span>Anzahl</span><input type="text" inputmode="numeric" class="num" data-in="opn:${o.id}" value="${o.n}" aria-label="Anzahl"><span class="unit"></span></div><div class="field"><span>Laibungstiefe${o.tief===0?' (keine)':''}</span>${num('opt:'+o.id,o.tief==null?null:o.tief*100,'','cm')}</div>${o.typ==='Dachfenster'?'':(o.n===1?`<div class="field"><span>Abstand zur linken Ecke, von innen gesehen</span>${num('opp:'+o.id,o.pos)}</div>`:'')+(o.typ==='Fenster'?`<div class="field"><span>Brüstungshöhe</span>${num('ops:'+o.id,o.sill)}</div>`:'')+`<p>${o.typ==='Fenster'?'Abstand und Brüstung ändern':'Der Abstand ändert'} nur die Ansicht, nicht die Flächen.</p>`}${o.typ==='Tür'?'':`<div class="field"><span>Laibung auch unten</span><button data-do="unten:${o.id}" class="${o.unten?'on':''}" aria-pressed="${!!o.unten}">${o.unten?'Ja':'Nein'}</button></div>`}`;});
+  r.openings.filter(o=>o.edge===e.id).forEach(o=>{h+=`<div class="row" style="flex-wrap:nowrap"><b style="flex:1">${o.typ}</b><button class="text" data-do="delOp:${o.id}">Entfernen</button></div><div class="field"><span>Breite</span>${num('opb:'+o.id,o.b)}</div><div class="field"><span>Höhe</span>${num('oph:'+o.id,o.h)}</div><div class="field"><span>Anzahl</span><input type="text" inputmode="${PAD?'none':'numeric'}" class="num" data-in="opn:${o.id}" value="${o.n}" aria-label="Anzahl"><span class="unit"></span></div><div class="field"><span>Laibungstiefe${o.tief===0?' (keine)':''}</span>${num('opt:'+o.id,o.tief==null?null:o.tief*100,'','cm')}</div>${o.typ==='Dachfenster'?'':(o.n===1?`<div class="field"><span>Abstand zur linken Ecke, von innen gesehen</span>${num('opp:'+o.id,o.pos)}</div>`:'')+(o.typ==='Fenster'?`<div class="field"><span>Brüstungshöhe</span>${num('ops:'+o.id,o.sill)}</div>`:'')+`<p>${o.typ==='Fenster'?'Abstand und Brüstung ändern':'Der Abstand ändert'} nur die Ansicht, nicht die Flächen.</p>`}${o.typ==='Tür'?'':`<div class="field"><span>Laibung auch unten</span><button data-do="unten:${o.id}" class="${o.unten?'on':''}" aria-pressed="${!!o.unten}">${o.unten?'Ja':'Nein'}</button></div>`}`;});
   h+=`<div class="row"><button data-do="addOp:Tür:${e.id}">+ Tür</button><button data-do="addOp:Fenster:${e.id}">+ Fenster</button>${e.slope?`<button data-do="addOp:Dachfenster:${e.id}">+ Dachfenster</button>`:''}</div>`;
   h+=`<div class="row">${e.ort?`<button data-do="bump:in:${e.id}">+ Vorsprung</button><button data-do="bump:out:${e.id}">+ Nische</button>`:''}<button class="text" data-do="close">Schließen</button></div>`;
   return h;
@@ -7019,6 +7056,7 @@ function render(){
   const top=$('panel').scrollTop;$('panel').innerHTML=h;$('panel').scrollTop=focusAsk?0:top;
   if(!has)drawSvg(null);
   if(focusAsk){focusAsk=false;const f=root.querySelector('input.ask');if(f)f.focus({preventScroll:true});}
+  padSync();
 }
 // Ein Feld verlässt man oft durch Tippen auf einen Knopf. Erst nach dem Klick neu
 // aufbauen, sonst verschwindet der Knopf unter dem Finger.
@@ -7061,16 +7099,50 @@ document.addEventListener('keydown',ev=>{ // Messwert ohne aktives Feld: in die 
   if(!floor||ev.ctrlKey||ev.metaKey||ev.altKey||!/^[0-9]$/.test(ev.key)||/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))return;
   const f=root.querySelector('input.ask');if(f)f.focus({preventScroll:true});});
 root.addEventListener('input',ev=>{const t=ev.target;if(!t.classList.contains('ask'))return;
+  if(!ev.isTrusted){fast=0;clearTimeout(laser);return;} // kommt vom Zahlenfeld, nicht vom Lasermesser
   const n=performance.now();fast=n-lastKey<40?fast+1:1;lastKey=n;clearTimeout(laser);
   if(fast>=3)laser=setTimeout(()=>{if(t.isConnected&&t.value)nextAsk(t);},400);});
 root.addEventListener('input',ev=>ev.target.classList&&ev.target.classList.remove('bad'));
+
+// ── Zahlenfeld ─────────────────────────────────────────────
+// Das iPad kennt keinen Ziffernblock und öffnet immer die ganze Tastatur. Auf Geräten mit Touch bleibt sie
+// deshalb zu (inputmode="none") und dieses Feld erscheint. Tastatur und Lasermesser tippen weiter ins Eingabefeld.
+let padEl=null,padNeu=false,padTipp=false; // Feld, nächste Ziffer ersetzt den alten Wert, Wert kommt vom Zahlenfeld
+if(PAD)$('pad').innerHTML=['1','2','3','weg','4','5','6','zu','7','8','9','ok','0',','].map(k=>`<button type="button" tabindex="-1" data-k="${k}"${{weg:' aria-label="Letzte Ziffer löschen"',zu:' aria-label="Zahlenfeld schließen"',ok:' class="main"',',':' aria-label="Komma"'}[k]||''}>${{weg:'<svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M9 5h14v16H9l-7-8zM13 10l6 6M19 10l-6 6"/></svg>',zu:'<svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M6 10l7 7 7-7"/></svg>',ok:'Weiter'}[k]||k}</button>`).join('');
+function padSync(){
+  if(!PAD)return;const a=document.activeElement,el=a&&a.isConnected&&a.matches('#skizze input.num')?a:null,war=!$('pad').hidden;
+  if(el!==padEl){padEl=el;padNeu=true;padTipp=false;}
+  $('pad').hidden=!el;root.classList.toggle('tippt',!!el);
+  if(el){$('pad').querySelector('[data-k=ok]').textContent=el.classList.contains('ask')?'Weiter':'Fertig';el.scrollIntoView({block:'nearest'});}
+  if(war!==!!el&&floor&&small()&&R().verts.length>2){drawSvg(compute(R()),lastAsk);paint3d();} // Skizze ist jetzt niedriger oder wieder höher
+}
+function padKey(k){
+  const t=padEl;if(!t||!t.isConnected)return;
+  if(k==='zu'){t.blur();return;}
+  if(k==='ok'){if(t.classList.contains('ask'))nextAsk(t);else t.blur();return;}
+  let a=padNeu?0:t.selectionStart,b=padNeu?t.value.length:t.selectionEnd;
+  if(k==='weg'){if(a===b)a=Math.max(0,a-1);k='';}
+  else if(k===','&&/[.,]/.test(t.value.slice(0,a)+t.value.slice(b)))return;
+  t.setRangeText(k,a,b,'end');padNeu=false;padTipp=true;t.dispatchEvent(new Event('input',{bubbles:true}));
+}
+if(PAD){
+  // Der Finger darf dem Eingabefeld den Fokus nicht nehmen
+  $('pad').addEventListener('mousedown',ev=>ev.preventDefault());
+  $('pad').addEventListener('pointerdown',ev=>{ev.preventDefault();const b=ev.target.closest('[data-k]');if(b&&ev.button===0)padKey(b.dataset.k);});
+  $('pad').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(b&&!ev.detail)padKey(b.dataset.k);}); // Bedienungshilfen
+  root.addEventListener('focusin',ev=>{if(ev.target.matches('input.num')){padSync();if(ev.target.value)ev.target.select();}});
+  root.addEventListener('pointerdown',ev=>{if(ev.target===padEl)padNeu=false;}); // zweiter Tipp ins Feld setzt die Schreibmarke
+  root.addEventListener('change',()=>{padTipp=false;},true);
+  // Der Browser meldet „change“ nur für getippte Tasten, nicht für Werte vom Zahlenfeld
+  root.addEventListener('focusout',ev=>{const t=ev.target;if(t===padEl&&padTipp){padTipp=false;t.dispatchEvent(new Event('change',{bubbles:true}));}setTimeout(padSync);});
+}
 
 root.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-do]');if(!b||b.disabled)return;
   const[a,x,y]=b.dataset.do.split(':'),r=R(),e=r.edges.find(q=>q.id===x);
   if(a==='back'){back();return;}
   if(a==='ok'){const f=root.querySelector('input.ask');focusAsk=true;if(!f||!commit(f)){focusAsk=false;if(f)f.focus();}}
-  else if(a==='skip')change(()=>r.skipped.push(b.dataset.do.slice(5)));
+  else if(a==='skip'){focusAsk=true;change(()=>r.skipped.push(b.dataset.do.slice(5)));}
   else if(a==='goto'){const id=b.dataset.do.slice(5);sel=null;focusAsk=true;r.skipped=issues(r,compute(r)).map(q=>q.id).filter(q=>q!==id&&r.skipped.includes(q));
     // gewählte Frage nach vorn: alles davor vorübergehend zurückstellen
     for(const q of issues(r,compute(r))){if(q.id===id)break;if(!r.skipped.includes(q.id))r.skipped.push(q.id);}save();requestRender();}
@@ -7078,7 +7150,8 @@ root.addEventListener('click',ev=>{
   else if(a==='slopeWall')change(()=>{
     if(e.slope){e.slope=null;r.openings=r.openings.filter(o=>!(o.edge===e.id&&o.typ==='Dachfenster'));}
     else{const p=r.edges.find(q=>q.slope);e.slope=p?{...p.slope}:{knie:null,mode:'deg',val:null};r.hasSlope=true;focusAsk=true;}});
-  else if(a==='ort')change(()=>{if(e.ort)e.ort=null;else{const c=compute(r),i=r.edges.indexOf(e),p=c.P[i],q=c.P[(i+1)%c.P.length];e.ort=Math.abs(q.x-p.x)>=Math.abs(q.y-p.y)?'h':'v';}});
+  else if(a==='schief'){focusAsk=true;change(()=>e.schief=true);}
+  else if(a==='ort')change(()=>{if(e.ort){e.ort=null;e.schief=true;}else{if(b.closest('.ask'))focusAsk=true;delete e.schief;const c=compute(r),i=r.edges.indexOf(e),p=c.P[i],q=c.P[(i+1)%c.P.length];e.ort=Math.abs(q.x-p.x)>=Math.abs(q.y-p.y)?'h':'v';}});
   else if(a==='addOp')change(()=>{r.openings.push({id:nid(),edge:y,typ:x,b:x==='Tür'?.9:x==='Fenster'?1.2:.8,h:x==='Tür'?2:1.2,n:1,tief:(r.openings.filter(o=>o.typ===x&&o.tief!=null).pop()||{tief:null}).tief,unten:x==='Dachfenster'});sel=y;});
   else if(a==='noLaib')change(()=>{r.openings.find(o=>o.id===x).tief=0;focusAsk=true;});
   else if(a==='unten')change(()=>{const o=r.openings.find(q=>q.id===x);o.unten=!o.unten;});
