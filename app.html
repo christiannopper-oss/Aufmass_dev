@@ -514,6 +514,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div class="tb-group" id="grp-raum" style="display:none">
         <button class="tl" id="btn-auto" style="display:none" onclick="activateAuto()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 9V4h5M17 4h5v5M22 17v5h-5M9 22H4v-5M9 9h8v8H9z"/></svg><span class="lg">Raum erkennen</span><span class="kz" aria-hidden="true">Erkennen</span></button>
         <button class="tl" id="btn-add-room" onclick="activateDraw()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 21l1-5L17 5l4 4L10 20zM14.500 7.500l4 4"/></svg><span class="lg">Raum zeichnen</span><span class="kz" aria-hidden="true">Zeichnen</span></button>
+        <button class="tl" id="btn-fenster" style="display:none" onclick="activateFenster()"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 4h16v18H5zM13 4v18M5 13h16"/></svg><span class="lg">Fenster antippen</span><span class="kz" aria-hidden="true">Fenster</span></button>
         <span id="btn-draw-active" style="display:none">Raum wird gezeichnet</span>
         <button class="tbtn" id="btn-undo" style="display:none" onclick="undoPoint()"><span class="lg">Letzten Punkt löschen</span><span class="kz" aria-hidden="true">Punkt löschen</span></button>
         <button class="tbtn" id="btn-auto-next" style="display:none" onclick="autoNext()">Anderer Vorschlag</button>
@@ -1698,6 +1699,7 @@ function projSeg(px,py,a,b){const abx=b.x-a.x,aby=b.y-a.y,len2=abx*abx+aby*aby;i
 function isClosing(wx,wy){return curPts.length>=3&&Math.hypot(wx-curPts[0].x,wy-curPts[0].y)<SNAP_CLOSE/zoom;}
 function hitPoint(wx,wy){
   const near=pts=>{let b=-1,bd=PT_HIT/zoom;pts.forEach((p,i)=>{const d=Math.hypot(wx-p.x,wy-p.y);if(d<bd){bd=d;b=i;}});return b;};
+  if(tool==='fenster')return null;
   if(tool==='split'){const i=Teilen.near(wx,wy);return i<0?null:{roomIdx:-2,ptIdx:i};}
   if(tool==='auto'&&autoRes){const i=near(curPts);return i<0?null:{roomIdx:-1,ptIdx:i};}
   if(tool!=='select'||viewMode==='schnitt')return null;
@@ -2357,6 +2359,7 @@ function updStatus(){
     draw:!curPts.length?'Die Ecken des Raums nacheinander antippen.'+(Fang.an()?' Der Punkt springt auf die Wandecke, mit der Lupe (lange drücken) setzt du ihn genau.':''):!can3?(curPts.length===1?'1 Punkt':curPts.length+' Punkte')+' gesetzt, mindestens 3 sind nötig.':'Zum Abschließen den roten Punkt antippen oder „Raum speichern“.',
     auto:autoMsg||'In einen Raum tippen, measup zeichnet den Umriss.',
     split:Teilen.hint(),
+    fenster:'Auf ein Fenster oder eine Tür in der Wand tippen. Blaue sind schon eingetragen.',
     trauf:'Kante antippen: einmal für die linke Traufe, zweimal für die rechte, dreimal zum Entfernen.'
   };
   if(viewMode==='schnitt'){
@@ -2381,7 +2384,8 @@ function updStatus(){
   document.getElementById('btn-undo').style.display=(tool==='draw'&&curPts.length>0)?'':'none';
   document.getElementById('btn-close').style.display=((tool==='draw'||tool==='auto')&&can3)?'':'none';
   document.getElementById('btn-auto-next').style.display=(tool==='auto'&&autoRes&&autoRes.length>1)?'':'none';
-  document.getElementById('btn-esc').style.display=(tool==='draw'||tool==='auto')?'':'none';
+  document.getElementById('btn-esc').style.display=(tool==='draw'||tool==='auto'||tool==='fenster')?'':'none';document.getElementById('btn-esc').textContent=tool==='fenster'?'Fertig':'Abbrechen';
+  document.getElementById('btn-fenster').style.display=scaleGrundriss&&rooms.length&&tool!=='draw'&&tool!=='auto'?'':'none';
   document.getElementById('btn-ref-confirm').style.display=refReady?'':'none';
   document.getElementById('btn-export').style.display=(scale&&rooms.length>0&&!Auto.on)?'':'none';
 }
@@ -2485,7 +2489,8 @@ const Bild=(()=>{
   function innen(rm){const P=rm.points,key=P.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(),m=mitte.get(rm);if(m&&m.key===key)return m.at;const at=P.length>2?Modell.inner(P):P[0];mitte.set(rm,{key,at});return at;}
   function schild(rm,sel,M){
     const P=rm.points;if(P.length<3)return;const at=innen(rm),xs=P.map(p=>p.x),platzB=(Math.max(...xs)-Math.min(...xs))*zoom,F=' system-ui,-apple-system,sans-serif';
-    const t1=rm.name||'';let t2=scale?zf(roomStats(rm).a)+' m²':'';let f=M?16:15,w=0;ctx.save();ctx.textAlign='center';
+    let t1=rm.name||'';const teile=t1.split(' + ');let t2=scale?zf(roomStats(rm).a)+' m²':'';let f=M?16:15,w=0;ctx.save();ctx.textAlign='center';
+    if(teile.length>1){ctx.font=`600 13px${F}`;if(ctx.measureText(t1).width+32>platzB)t1=teile[0]+' + '+(teile.length-1);} // verbundene Räume kurz beschriften
     for(;;f--){ctx.font=`600 ${f}px${F}`;w=ctx.measureText(t1).width;ctx.font=`${f-2}px${F}`;w=Math.max(w,t2?ctx.measureText(t2).width:0);if(f<=13||w+32<=platzB)break;}
     if(t2&&w+14>platzB){t2='';ctx.font=`600 ${f}px${F}`;w=ctx.measureText(t1).width;}
     if(!sel&&w>platzB*1.25){ctx.restore();return;}
@@ -2614,7 +2619,7 @@ function updSidebar(){
       <table class="st-t gr">${cs.hasDach?row('Decke flach',q(cs.deckeFlach))+row('Dachschräge',q(cs.schraege)):row('Decke',q(a))}${row('Boden',q(a))}${row('Sockelleisten',lm(sockel))}${rm.offen&&rm.offen.length&&scaleGrundriss?row('Offene Seite ohne Wand',lm(offenLm(rm,scaleGrundriss))):''}</table>`}
       ${abzHtml||zusHtml?`<div class="rk-t">Abzüge und Zusatzflächen</div><div class="entry-list">${abzHtml}${zusHtml}</div>`:''}
       <button class="rk-go" onclick="openEntry(${i},'abzug')">Abzug hinzufügen</button>
-      <div class="add-row"><button onclick="openEntry(${i},'zusatz')">Zusatzfläche hinzufügen</button><button onclick="openEditRoom(${i})">Name und Höhe</button></div>
+      <div class="add-row"><button onclick="openEntry(${i},'zusatz')">Zusatzfläche hinzufügen</button>${viewMode!=='schnitt'&&scaleGrundriss?'<button onclick="activateFenster()">Fenster antippen</button>':''}<button onclick="openEditRoom(${i})">Name und Höhe</button></div>
       ${werte?`<details${auf.werte?' open':''} ontoggle="auf.werte=this.open"><summary>Alle Werte</summary>${werte}</details>`:''}
       <details${auf.mehr?' open':''} ontoggle="auf.mehr=this.open"><summary>Raum bearbeiten</summary><div class="add-row">
         <button onclick="activateSelectForRoom(${i})">Punkte ändern</button>
@@ -2669,8 +2674,13 @@ function activateDraw(){
   if(selRoom!==null){selRoom=null;updSidebar();}
   setTool('draw');
 }
+function activateFenster(){
+  if(tool==='fenster'){setTool('select');return;}
+  if(!scaleGrundriss||!rooms.length)return;
+  Modell.close();if(viewMode==='schnitt')setView('grundriss');setTool('fenster');
+}
 function setTool(t){if(t!=='ref')Kette.end();tool=t;if(t!=='split')Teilen.stop();autoRes=null;selPt=null;ptUndo=[];
-  ['ref','auto'].forEach(id=>{const b=document.getElementById('btn-'+id);if(b)b.classList.toggle('active',id===t);});
+  ['ref','auto','fenster'].forEach(id=>{const b=document.getElementById('btn-'+id);if(b)b.classList.toggle('active',id===t);});
   const addBtn=document.getElementById('btn-add-room');
   if(addBtn)addBtn.style.display=t==='draw'?'none':'';
   const drawInd=document.getElementById('btn-draw-active');
@@ -2783,7 +2793,7 @@ async function closeRoom(ok){
   let target=null,hAlt=null;
   if(n){
     if(idx!==null){hAlt=rooms[idx].height;rooms[idx].name=n;rooms[idx].height=h;target=rooms[idx];}
-    else if(pend){target={name:n,height:h,points:pend,abzuege:[],zusaetze:[]};rooms.push(target);}
+    else if(pend){target={name:n,height:h,points:pend,abzuege:[],zusaetze:[]};Auto.neu(target);rooms.push(target);}
   }
   // Zeichenzustand SYNCHRON zuruecksetzen, vor dem await auf saveRoom(). Sonst
   // bleiben waehrend des Speicherns (Netzlaufzeit!) die alten Punkte stehen, und
@@ -2839,10 +2849,10 @@ async function closeRef(ok){
   }
   updStatus();updSidebar();syncDebugState();draw();updToolbarLockState();
 }
-function openEntry(ri,mode,ei){
-  const ab=mode==='abzug',$=id=>document.getElementById(id),e=ei==null?null:rooms[ri][ab?'abzuege':'zusaetze'][ei],t=e&&ab&&e.tuer;
-  entryTarget={roomIdx:ri,mode,ei,art:t?t.art:null};
-  $('entry-modal-title').textContent=t?(Tueren.aus(e)?'Fenster oder Außentür':'Tür oder Durchgang'):(ab?'Abzug ':'Zusatzfläche ')+(e?'ändern':'hinzufügen');$('e-ok').textContent=e?'Übernehmen':'Hinzufügen';
+function openEntry(ri,mode,ei,neu){ // neu: im Plan angetippte Öffnung, Maße schon vorbelegt
+  const ab=mode==='abzug',$=id=>document.getElementById(id),e=neu||(ei==null?null:rooms[ri][ab?'abzuege':'zusaetze'][ei]),t=e&&ab&&e.tuer;
+  entryTarget={roomIdx:ri,mode,ei,art:t?t.art:null,neu};
+  $('entry-modal-title').textContent=t?(Tueren.aus(e)?'Fenster oder Außentür':'Tür oder Durchgang'):(ab?'Abzug ':'Zusatzfläche ')+(e?'ändern':'hinzufügen');$('e-ok').textContent=e&&!neu?'Übernehmen':'Hinzufügen';
   $('e-name').value=e?e.name:ab?'Tür':'Stichwand';$('e-b').value=e?e.b:ab?'0.90':'1.00';$('e-h').value=e?e.h:ab?'2.00':'1.20';$('e-n').value=e?e.n:'1';
   $('e-vob').checked=!!(e&&e.vob);$('vob-row').style.display=ab?'flex':'none';$('e-art').style.display=t&&!Tueren.aus(e)?'':'none';$('e-art2').style.display=t&&Tueren.aus(e)?'':'none';$('e-d').value=t?+(t.d*100).toFixed(1):'';
   setArt(t?t.art:null);centerModal('mw-entry');if(!t)setTimeout(()=>$('e-name').focus(),50);
@@ -2852,16 +2862,16 @@ function setArt(a){
   if(a&&['Tür','Durchgang','Fenster','Fenstertür','Außentür'].includes($('e-name').value.trim()))$('e-name').value=a;
   entryTarget.art=a;const nachAussen=!!a&&!['Tür','Durchgang'].includes(a);document.querySelectorAll('#e-art button,#e-art2 button').forEach(b=>{b.classList.toggle('on',b.dataset.art===a);b.setAttribute('aria-pressed',b.dataset.art===a);});
   $('e-d-box').style.visibility=a==='Durchgang'||nachAussen?'':'hidden';$('e-d-l').textContent=nachAussen?'Laibungstiefe (cm)':'Wandstärke (cm)';
-  $('e-both').style.display=a?'':'none';$('e-both').textContent=nachAussen?'Die Laibung kommt oben und an den Seiten dazu. Bei Tiefe 0 wird keine gerechnet.':a==='Durchgang'?'Die Laibung kommt in Wandstärke dazu, je zur Hälfte in beiden Räumen. Änderungen gelten für beide Räume.':'Ohne Laibung gerechnet. Änderungen gelten für beide Räume.';
+  $('e-both').style.display=a?'':'none';$('e-both').textContent=(entryTarget.neu?entryTarget.neu.woher+' ':'')+(nachAussen?'Die Laibung kommt oben und an den Seiten dazu. Bei Tiefe 0 wird keine gerechnet.':a==='Durchgang'?'Die Laibung kommt in Wandstärke dazu, je zur Hälfte in beiden Räumen. Änderungen gelten für beide Räume.':'Ohne Laibung gerechnet. Änderungen gelten für beide Räume.');
 }
 async function closeEntry(ok){
   document.getElementById('mw-entry').style.display='none';
   const T=entryTarget;entryTarget=null;
   if(ok&&T&&rooms[T.roomIdx]){
-    const val=id=>document.getElementById(id).value,ab=T.mode==='abzug',key=ab?'abzuege':'zusaetze',rm=rooms[T.roomIdx],old=T.ei==null?null:rm[key][T.ei];
+    const val=id=>document.getElementById(id).value,ab=T.mode==='abzug',key=ab?'abzuege':'zusaetze',rm=rooms[T.roomIdx],old=T.neu||(T.ei==null?null:rm[key][T.ei]);
     const e={...(old||{}),name:val('e-name').trim()||(ab?'Öffnung':'Zusatz'),b:parseFloat(val('e-b'))||(old?old.b:.9),h:parseFloat(val('e-h'))||(old?old.h:2),n:parseInt(val('e-n'))||1,vob:ab&&document.getElementById('e-vob').checked};
-    if(!rm[key])rm[key]=[];if(old)rm[key][T.ei]=e;else rm[key].push(e);
-    if(ab&&e.tuer){const tief=parseFloat(val('e-d'))/100;e.tuer={...e.tuer,art:T.art,d:tief>0?Math.min(1,tief):tief===0&&Tueren.aus(e)?0:e.tuer.d};delete e.tuer.ann;await Tueren.changed(rm,e);}else await saveRoom(rm);
+    if(!rm[key])rm[key]=[];if(old&&!T.neu)rm[key][T.ei]=e;else rm[key].push(e);delete e.woher;
+    if(ab&&e.tuer){const tief=parseFloat(val('e-d'))/100;e.tuer={...e.tuer,art:T.art,d:tief>0?Math.min(1,tief):tief===0&&Tueren.aus(e)?0:e.tuer.d};delete e.tuer.ann;Tueren.stretch(e,old.b);if(T.neu)Tueren.both(rm,e);await Tueren.changed(rm,e);}else await saveRoom(rm);
   }
   updSidebar();draw();
 }
@@ -3155,7 +3165,7 @@ document.addEventListener('keydown',e=>{
   const tag=document.activeElement.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag))return;
   if(e.key==='Escape'&&selPt){selPt=null;updStatus();draw();return;}
   if(tool==='split'){if(e.key==='Escape')setTool('select');return;}
-  if(e.key==='Escape'&&(tool==='draw'||tool==='auto')){cancelDraw();return;}
+  if(e.key==='Escape'&&(tool==='draw'||tool==='auto'||tool==='fenster')){cancelDraw();return;}
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){if(tool==='draw')undoPoint();else undoPt();e.preventDefault();return;}
   if((e.key==='Backspace'||e.key==='Delete')&&tool==='draw'&&curPts.length>0){undoPoint();e.preventDefault();}
   else if((e.key==='Backspace'||e.key==='Delete')&&selPt){delPt();e.preventDefault();}
@@ -3262,6 +3272,7 @@ function handleTap(wx,wy){
   }
   if(tool==='split'){Teilen.tap(wx,wy);return;}
   if(tool==='auto'){autoTap(wx,wy);return;}
+  if(tool==='fenster'){Tueren.tap(wx,wy);return;}
   if(tool==='draw'){if(isClosing(wx,wy)){mouseW=null;snapInfo=null;openRoomModal();return;}const s=getSnap(wx,wy);curPts.push({x:s.x,y:s.y});Fang.zeig(s);drawDragIdx=curPts.length-1;drawDragAb=null;updStatus();draw();}
 }
 
@@ -3307,7 +3318,7 @@ cv.addEventListener('mousemove',e=>{
   }
   hoverPt=hitPoint(w.x,w.y);hoverEdge=!hoverPt?hitEdge(w.x,w.y):null;
   const refHit=hitRefPoint(w.x,w.y);
-  cv.style.cursor=refHit!==null?'grab':hoverPt?'grab':hoverEdge?'copy':tool==='draw'||tool==='auto'||tool==='split'?'crosshair':tool==='ref'?'cell':schnittDrawMode?'crosshair':'default';
+  cv.style.cursor=refHit!==null?'grab':hoverPt?'grab':hoverEdge?'copy':tool==='draw'||tool==='auto'||tool==='split'||tool==='fenster'?'crosshair':tool==='ref'?'cell':schnittDrawMode?'crosshair':'default';
   draw();
 });
 cv.addEventListener('mousedown',e=>{
@@ -3377,7 +3388,7 @@ cv.addEventListener('pointerdown',e=>{
   if(viewMode==='schnitt'&&schnittPts.length>0){const si=hitSchnittPoint(w.x,w.y);if(si!==null){dragSchnittIdx=si;return;}}
   const pt=hitPoint(w.x,w.y);if(pt){startDrag(pt,e);return;}
   // Panning nur im select-Modus ohne Drag-Ziel und ohne aktiven Zeichen-Modus
-  if((tool==='select'||tool==='auto'||tool==='split')&&drag===null&&dragRefIdx===null&&dragSchnittIdx===null&&!schnittDrawMode){
+  if((tool==='select'||tool==='auto'||tool==='split'||tool==='fenster')&&drag===null&&dragRefIdx===null&&dragSchnittIdx===null&&!schnittDrawMode){
     isPanning=true;
   } else if(tool==='draw'||tool==='ref'||schnittDrawMode){
     isPanning=false; // Explizit sicherstellen - kein versehentliches Panning beim Zeichnen
@@ -3544,13 +3555,15 @@ const Fang=(()=>{
 const Schrift=(()=>{
   // Striche je Zeichen: Versalhöhe 40, Grundlinie 0, „;“ trennt Strichzüge
   const V={"0":"21,32 16,38 12,40 9,40 2,32 0,22 0,17 2,8 9,0 12,0 16,2 21,8;20,8 22,17 22,22 20,32","2":"0,33 1,37 7,40 14,40 20,37 21,30 20,25 0,0 21,0","3":"0,40 13,40 18,38 19,34 19,25 18,21 13,20 18,19 19,14 19,6 18,2 13,0 0,0;0,20 13,20","4":"16,0 16,20;21,11 0,11 11,40","5":"0,0 12,0 18,2 19,6 19,14 18,19 12,20 0,20;0,19 0,40 19,40","6":"16,40 6,33;7,33 5,32 1,25 0,20 0,8 1,5 7,0 14,0 20,5 22,8 22,14 20,19 16,20 0,20","9":"6,0 18,8 22,20 22,32 18,38 15,40 8,40 2,35 0,32 0,25 2,21 7,20;6,20 22,20","A":"0,0 12,40 26,0;5,14 21,14","l":"7,0 2,1 0,5 0,40","e":"0,14 20,14 20,23 16,27 11,29 4,27 0,23 0,5 2,1 7,0 20,0","a":"0,29 13,29 18,27 20,23 20,0 7,0 4,1 0,5 0,8 2,11 7,14 20,14","n":"0,0 0,29 12,29 17,27 19,23 19,0","g":"19,0 7,0 2,1 0,5 0,23 2,27 7,29 19,29 19,-6 18,-10 13,-12 0,-12","b":"0,29 12,29 18,27 19,23 19,5 18,1 12,0 0,0 0,40","M":"0,0 0,40 15,17 29,40 29,0","ß":"0,-9 0,40 10,40 12,38;13,38 16,35 17,29 16,24 13,21;12,21 10,20;3,20 12,20 17,18 21,15 22,8 21,4 17,1 12,0 3,0","s":"0,5 1,1 12,0 17,1 19,5 17,10 1,18 0,23 1,27 6,29 12,29 17,27 19,23","i":"0,0 0,27;0,37 0,40","d":"19,40 19,0 7,0 2,1 0,5 0,23 2,27 7,29 19,29","R":"0,0 0,40 14,40 21,37 23,32 23,26 21,21 14,18 0,18;11,18 23,0","o":"7,0 18,1 20,5 20,23 18,27 13,29 7,29 2,27 0,23 0,5 2,1 7,0","h":"0,0 0,40;0,29 12,29 17,27 19,23 19,0","u":"0,29 0,5 2,1 8,0 19,0 19,29","m":"0,0 0,29 23,29 28,27 30,23 30,0;15,0 15,29","z":"0,29 20,29 0,0 20,0","c":"20,29 7,29 2,27 0,23 0,5 2,1 7,0 20,0","f":"11,40 6,38 4,34 4,0;0,29 11,29","D":"0,0 15,0 21,3 22,7 22,33 20,38 15,40 0,40 0,0","P":"0,0 0,40 14,40 20,37;21,37 22,33 21,21;20,21 19,20 14,19 0,19","ä":"0,29 12,29 17,27 19,23 19,0 6,0 1,3 0,8 1,12 6,15 19,15;3,34 3,37;16,37 16,34","r":"0,0 0,29 9,29 14,27 16,23","ü":"0,29 0,6 1,2 8,0;7,0 19,0 19,29;3,34 3,37;16,37 16,34","t":"3,0 3,40;0,29 9,29","S":"21,37 16,40 8,40;7,40 1,37 0,32 1,27 20,13 21,7 19,2 14,0 6,0 0,3","k":"0,0 0,40;20,29 0,15;20,0 7,19","W":"0,40 7,0 14,29 21,0 28,40","w":"0,29 7,0 16,23 23,0 32,29",".":"0,0 0,3","L":"0,40 0,0 16,0","p":"0,0 12,0 17,2 18,6 18,23 17,27 12,29 0,29 0,-11","B":"18,26 16,23 12,21 17,20 20,18 21,8 20,5 17,2 12,0 0,0 0,40 12,40 16,38 18,35;19,35 20,30 19,26;12,21 0,21","E":"19,0 0,0 0,40 19,40;0,21 12,21","v":"0,28 9,0 20,28","H":"0,0 0,40;22,0 22,40;0,21 22,21","-":"0,20 20,20","U":"0,40 0,7 1,3 7,0 14,0 20,3 21,7 21,40","K":"0,0 0,40;0,16 22,40;7,23 22,0","/":"0,0 25,40","F":"0,0 0,40 20,40;0,21 20,21","G":"26,40 8,40 2,37 0,33 0,7 2,3 8,0 26,0 26,21 16,21","C":"22,40 8,40 3,39 1,37 0,33 0,8 1,3 8,0 22,0","O":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7","N":"0,0 0,40 22,0 22,40","j":"0,-11 5,-9 6,0 6,29;6,37 6,40","1":"0,30 9,40 9,0","7":"0,40 20,40 20,36 7,0",",":"0,-6 4,2","8":"8,21 3,24 1,29 1,34 4,38 9,40 13,40 18,38 21,34 21,29 19,24 14,21 8,21 2,18 0,12 0,6 3,2 8,0 14,0 19,2 22,6 22,12 20,18 14,21","(":"5,40 1,30 0,20 1,10 5,0",")":"0,40 4,30 5,20 4,10 0,0","+":"0,20 20,20;10,10 10,30","=":"0,16 20,16;0,24 20,24","I":"0,0 0,40","J":"16,40 16,7 14,2 9,0 5,0 0,3","T":"0,40 24,40;12,40 12,0","V":"0,40 12,0 24,40","X":"0,0 23,40;0,40 23,0","Y":"0,40 12,20 24,40;12,20 12,0","Z":"0,40 23,40 0,0 23,0","Q":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7;14,8 24,-2","Ä":"0,0 12,40 26,0;5,14 21,14;8,46 8,50;18,46 18,50","Ö":"0,7 0,32 2,37 9,40 15,40 21,37 23,32 23,7 20,1 9,0 2,2 0,7;7,46 7,50;16,46 16,50","Ü":"0,40 0,7 1,3 7,0 14,0 20,3 21,7 21,40;6,46 6,50;15,46 15,50","ö":"7,0 18,1 20,5 20,23 18,27 13,29 7,29 2,27 0,23 0,5 2,1 7,0;3,34 3,37;16,37 16,34","q":"20,-11 20,29 7,29 2,27 0,23 0,5 2,1 7,0 20,0","x":"0,0 20,29;0,29 20,0","y":"0,29 10,0;20,29 6,-11"};
+  // Ziffern der AutoCAD-Schrift „simplex“, sonst werden 3, 5 und 6 für eine 8 gehalten
+  const V2={"0":"9,40 5,38 2,32 0,23 0,17 2,8 5,2 9,0 12,0 17,2 20,8 21,17 21,23 20,32 17,38 12,40 9,40","1":"0,32 3,34 8,40 8,0","2":"1,30 1,32 3,36 5,38 8,40 14,40 17,38 18,36 20,32 20,29 18,25 15,19 0,0 21,0","3":"3,40 20,40 11,25 15,25 18,23 20,21 21,15 21,11 20,6 17,2 12,0 8,0 3,2 1,4 0,8","4":"15,0 15,40 0,13 23,13","5":"18,40 3,40 2,23 3,25 8,27 12,27 17,25 20,21 21,15 21,11 20,6 17,2 12,0 8,0 3,2 2,4 0,8","6":"18,34 17,38 12,40 9,40 4,38 1,32 0,23 0,13 1,6 4,2 9,0 11,0 15,2 18,6 20,11 20,13 18,19 15,23 11,25 9,25 4,23 1,19 0,13","7":"0,40 21,40 6,0","8":"8,40 3,38 1,34 1,30 3,27 6,25 12,23 17,21 20,17 21,13 21,8 20,4 18,2 14,0 8,0 3,2 1,4 0,8 0,13 1,17 4,21 9,23 15,25 18,27 20,30 20,34 18,38 14,40 8,40","9":"20,27 18,21 15,17 11,15 9,15 4,17 1,21 0,27 0,29 1,34 4,38 9,40 11,40 15,38 18,34 20,27 20,17 18,8 15,2 11,0 8,0 3,2 1,6"};
   const NAMEN='Abstellraum Abstell Abstellkammer Ankleide Ankleiden Anschlussraum Arbeiten Arbeitszimmer Archiv Aufenthalt Aufenthaltsraum Aufzug Bad Badezimmer Balkon Besprechung Büro Büroraum Carport Dachboden Dachterrasse Diele Du Dusche Duschbad Eingang Elternbad Eltern Elternschlafzimmer Empfang Essen Esszimmer Fahrräder Fitness Flur Galerie Garage Garderobe Garten Gast Gäste Gästebad Gästezimmer Gästewc Geräte Geräteraum Haustechnik Hauswirtschaft Hauswirtschaftsraum Hausanschluss Hausanschlussraum Heizung Heizungsraum Hobby Hobbyraum Hof HAR HWR HTR Keller Kellerraum Kind Kinder Kinderbad Kinderzimmer Kochen Küche Kochnische Kochküche Lager Lagerraum Laden Leseecke Loggia Lobby Luftraum Müll Müllraum Musik Nebenraum Pantry Podest Praxis Putzraum Raum Sauna Schacht Schlafen Schlafzimmer Speicher Speis Speise Speisekammer Spielen Spielzimmer Spitzboden Studio Stellplatz Technik Technikraum Teeküche Terrasse Treppe Treppenhaus Treppenraum Trockenraum Umkleide Verkauf Vorrat Vorratsraum Vorraum Warten Wartezimmer Waschen Waschküche Waschraum WC Werkstatt Windfang Wintergarten Wirtschaftsraum Wohnen Wohnküche Wohnraum Wohnzimmer Wellness Zimmer und Whg Wohnung Erdgeschoss Obergeschoss Dachgeschoss Kellergeschoss Untergeschoss Zwischengeschoss Staffelgeschoss EG OG DG KG UG Schnitt Ansicht Grundriss Nord Süd Ost West'.split(' ');
   const MM=72/25.4,GUT=3.2,ZAHL='0123456789.,-+=()/';
   const tast=S=>{const o=[];S.forEach(([a,b,c,d])=>{const n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/1.6));for(let i=0;i<=n;i++)o.push([a+(c-a)*i/n,b+(d-b)*i/n]);});return o;};
   const lage=S=>{const x=S.flatMap(q=>[q[0],q[2]]),y=S.flatMap(q=>[q[1],q[3]]);return{x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)};};
   const GX=56,GY=84;let T=null;
   const karte=(P,t)=>{let s=0;for(const [a,b] of P){const x=Math.round(a+GX/2),y=Math.round(b+20);s+=x<0||y<0||x>=GX||y>=GY?144:t.d[y*GX+x];}return Math.sqrt(s/P.length);};
-  const vorlagen=()=>T||(T=Object.entries(V).map(([ch,t])=>{const S=t.split(';').flatMap(q=>{const p=q.split(' ').map(z=>z.split(',').map(Number));return p.length<2?[[...p[0],...p[0]]]:p.slice(1).map((z,i)=>[...p[i],...z]);}),b=lage(S),m=(b.x0+b.x1)/2;p=tast(S.map(q=>[q[0]-m,q[1],q[2]-m,q[3]])),d=new Float32Array(GX*GY);
+  const vorlagen=()=>T||(T=Object.entries(V).concat(Object.entries(V2)).map(([ch,t])=>{const S=t.split(';').flatMap(q=>{const p=q.split(' ').map(z=>z.split(',').map(Number));return p.length<2?[[...p[0],...p[0]]]:p.slice(1).map((z,i)=>[...p[i],...z]);}),b=lage(S),m=(b.x0+b.x1)/2;p=tast(S.map(q=>[q[0]-m,q[1],q[2]-m,q[3]])),d=new Float32Array(GX*GY);
     for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){let v=144;for(const [a,c] of p){const q=(x-GX/2-a)**2+(y-20-c)**2;if(q<v)v=q;}d[y*GX+x]=v;} // Abstandskarte, spart viel Rechenzeit
     return{ch,w:b.x1-b.x0,y0:b.y0,y1:b.y1,p,d};}));
   const nah=(A,B,max)=>{let s=0;const L=max*max*A.length;for(const [a,b] of A){let m=144;for(const [c,d] of B){const q=(a-c)*(a-c)+(b-d)*(b-d);if(q<m)m=q;}s+=m;if(s>L)return 12;}return Math.sqrt(s/A.length);};
@@ -3561,7 +3574,7 @@ const Schrift=(()=>{
     const r={};for(const t of vorlagen()){
       if(Math.abs(t.y0-b.y0)>9||Math.abs(t.y1-b.y1)>9)continue;
       const f=t.w>4&&w>4?Math.max(.8,Math.min(1.25,t.w/w)):1;if(Math.abs(t.w-w*f)>9)continue;
-      const P=tast(S.map(s=>[s[0]*f,s[1],s[2]*f,s[3]])),e=Math.abs(f-1)*4,d=karte(P,t);if(d>=7)continue;const v=Math.max(d,nah(t.p,P,9))+e;if(v<9)r[t.ch]=v;
+      const P=tast(S.map(s=>[s[0]*f,s[1],s[2]*f,s[3]])),e=Math.abs(f-1)*4,d=karte(P,t);if(d>=7)continue;const v=Math.max(d,nah(t.p,P,9))+e;if(v<9&&!(r[t.ch]<=v))r[t.ch]=v;
     }
     merk.set(id,r);return r;
   }
@@ -3618,7 +3631,7 @@ const Schrift=(()=>{
     return gut&&s?{s}:teil?{s:teil}:null; // „HWR/…“: wenigstens den lesbaren Teil
   }
   // Alle lesbaren Zeilen; dreh = Drehung im Uhrzeigersinn, bei der die Schrift aufrecht steht
-  function read(P,dreh){
+  function read(P,dreh,einzeln){ // einzeln: Maßzahlen dicht nebeneinander nicht zusammenziehen
     const merk=new Map(),L=woerter(gruppen(P,dreh)),Z=[],E=L.flatMap(l=>l.g.slice(0,1));
     L.forEach(l=>{const w=wort(l,merk);if(!w)return;
       // Fläche: hinter der Zahl steht ein m
@@ -3627,7 +3640,7 @@ const Schrift=(()=>{
     Z.sort((a,b)=>a.x0-b.x0);const out=[];
     for(const w of Z){ // Wörter einer Zeile zusammenziehen
       const o=out.find(o=>Math.abs(o.y-w.y)<.12*w.H&&Math.min(o.H,w.H)>.62*Math.max(o.H,w.H)&&w.x0-o.x1>0&&w.x0-o.x1<1.35*Math.max(o.H,w.H));
-      if(o&&!o.fl){o.s+=' '+w.s;o.x1=w.x1;o.H=Math.max(o.H,w.H);}else out.push({...w});}
+      if(o&&!o.fl&&!einzeln){o.s+=' '+w.s;o.x1=w.x1;o.H=Math.max(o.H,w.H);}else out.push({...w});}
     const zur=(x,y)=>dreh===90?[y,P.H-x]:dreh===180?[P.W-x,P.H-y]:dreh===270?[P.W-y,x]:[x,y];
     return out.filter(o=>o.s.length>1||o.zahl).map(o=>{const [x,y]=zur((o.x0+o.x1)/2,o.y-o.H/2);return{s:o.s,x,y,h:o.H};});
   }
@@ -3806,7 +3819,7 @@ const Umriss=(()=>{
     while(q.length){const n=q.pop();if(A[n].size!==1)continue;const o=[...A[n]][0];A[n].clear();A[o].delete(n);if(A[o].size===1)q.push(o);}
     // 5. Alle Maschen ablaufen, kleinste um den Nullpunkt behalten
     const R=A.map((s,i)=>[...s].sort((a,b)=>Math.atan2(N[a][1]-N[i][1],N[a][0]-N[i][0])-Math.atan2(N[b][1]-N[i][1],N[b][0]-N[i][0]))),seen=new Set();
-    const all=[];
+    const all=[];all.aussen=[]; // aussen: Außenkanten zusammenhängender Wände
     for(let i=0;i<R.length;i++)for(const j0 of R[i]){
       if(seen.has(i+'>'+j0))continue;
       const C=[];let a=i,b=j0;
@@ -3816,7 +3829,7 @@ const Umriss=(()=>{
       for(const n of C){const k=E.indexOf(n);if(k>=0){if(size(E.slice(k))<.6)E.length=k;else if(k&&size(E.slice(0,k))<.6)E.splice(0,k);}E.push(n);}
       const P=E.map(n=>({x:N[n][0],y:N[n][1]}));
       let ar=0;for(let k=0;k<P.length;k++){const n=P[(k+1)%P.length];ar+=P[k].x*n.y-n.x*P[k].y;}
-      ar/=2;if(ar>-.8||ar<-400)continue; // Innenmaschen laufen hier negativ um
+      ar/=2;if(ar>2)all.aussen.push({area:ar,P});if(ar>-.8||ar<-400)continue; // Innenmaschen laufen hier negativ um
       all.push({area:-ar,P});
     }
     return all;
@@ -3906,7 +3919,8 @@ const Umriss=(()=>{
   // schon gezeichneten Räume; wo noch keiner ist, wird die Fläche hinter der Öffnung gesucht.
   const DMAX=.42; // dickere Wände sind Außen- oder Haustrennwände
   // Zahlen der Maßketten in Metern; hochgestellte 5 und einzeln gesetzte Ziffern werden zusammengefügt
-  let zD=null,zL=[];
+  let zD=null,zL=[],kD=null,kL=[];
+  const strecken=()=>{if(kD!==D){kL=Kette.scan(D,true)||[];kD=D;}return kL;};
   function zahlen(){
     if(zD===D)return zL;const e=3.4*MM,T=D.t,out=[];
     for(let i=0;i<T.length;i++){
@@ -3915,6 +3929,11 @@ const Umriss=(()=>{
       const v=/^\d{1,2}[.,]\d{1,3}$/.test(q)?parseFloat(q.replace(',','.')):/^\d{2}$/.test(q)?q/100:/^\d{2}5$/.test(q)?q/1000:/^\d{2}\.5$/.test(q)?q/100:0;
       if(v>.2&&v<6)out.push({v:/^\d{2}\.5$/.test(q)?v/100:v,x:(x0+T[k].x)/2,y:(y0+T[k].y)/2});
       i=k;
+    }
+    // Maßzahlen, die nur aus Strichen bestehen. Senkrechte Ketten: die Leserichtung mit den meisten lesbaren Maßen
+    if(out.length<12&&!D.gelesen){
+      const R=[0,90,270].map(w=>{try{return Schrift.read(D,w,true).filter(t=>/^\d{1,2}[.,]\d{1,2}$|^[1-9]\d$/.test(t.s));}catch(e){return[];}}),g=L=>L.filter(t=>/[.,]/.test(t.s)).length;
+      for(const t of R[0].concat(g(R[1])>=g(R[2])?R[1]:R[2])){let v=/[.,]/.test(t.s)?parseFloat(t.s.replace(',','.')):+t.s/100;if([13,38,63,88].includes(Math.round(v*100)%100))v+=.005;if(v>.2&&v<6)out.push({v:+v.toFixed(3),x:t.x,y:t.y});}
     }
     zD=D;return zL=out;
   }
@@ -3933,24 +3952,43 @@ const Umriss=(()=>{
     const G=[...V].filter(e=>e[1]>.55*w).map(e=>e[0]/100).sort((a,b)=>a-b);
     let br=null,bd=9;for(const t of D.t){if(!/^BRH?\b/.test(t.s))continue;const [u,v]=loc(t.x,t.y);if(u<-.1||u>w+.1||v<-.45||v>.7)continue;const d=Math.abs(u-w/2)+Math.abs(v);if(d<bd){const z=/(\d{1,2})[.,](\d{1,3})/.exec(t.s);bd=d;br=z?parseFloat(z[1]+'.'+z[2]):1;}}
     if(nurBR&&br===null)return null;
-    let h=null,best=9;const Z=zahlen().map(z=>{const [u,v]=loc(z.x,z.y);return{u:u-w/2,v,z:z.v};}).filter(z=>Math.abs(z.u)<.45&&z.v>.3&&z.v<16);
+    let h=null,best=9;const Z=zahlen().map(z=>{const [u,v]=loc(z.x,z.y);return{u:u-w/2,v,z:z.v};}).filter(z=>Math.abs(z.u)<Math.max(.45,w/2+.1)&&z.v>.3&&z.v<16);
     const passt=z=>br===null||(br>.2?br+z<2.75:z>1.7); // Fenster mit Brüstung enden unter der Decke, bodentiefe sind hoch
     for(const a of Z)if(a.z>w-.17&&a.z<w+.02&&Math.abs(a.u)<.32)for(const b of Z){
+      if(Math.abs(b.u)>=.45)continue;
       const q=Math.abs(a.v-b.v)*m/MM;if(a===b||!passt(b.z)||b.z<.3||b.z>3.2||q<1.5||q>6||Math.abs(a.u-b.u)>.2)continue;
       const c=Math.abs(a.u)+.5*Math.min(Math.abs(a.z-w),Math.abs(a.z-w+.125))+.004*a.v+q*.005;if(c<best){best=c;h=b.z;}
+    }
+    // Die Strecke der Maßkette, die genau vor der Öffnung liegt: auf der einen Seite die Breite, auf der anderen die Höhe
+    let b=null,kb=9;
+    for(const q of strecken()){
+      if(Math.abs(q.ax?uy:ux)<.99)continue;const [p1,v]=q.ax?loc(q.c,q.a):loc(q.a,q.c),[p2]=q.ax?loc(q.c,q.b):loc(q.b,q.c),lo=Math.min(p1,p2),hi=Math.max(p1,p2),l=hi-lo,mi=(lo+hi)/2-w/2;
+      if(v<.3||v>16||lo<-.05||hi>w+.05||l<w-.3||l<.3||Math.abs(mi)>.08)continue;
+      const N=Z.filter(z=>Math.abs(z.u-mi)<Math.max(.2,l/2+.05)&&Math.abs(z.v-v)*m/MM<5.5),B=N.filter(z=>Math.abs(z.z-l)<.03).sort((a,c)=>Math.abs(a.z-l)-Math.abs(c.z-l))[0],H=N.filter(z=>z!==B&&z.z>=.3&&z.z<4.5&&(!B||(z.v-v)*(B.v-v)<0)&&passt(z)).sort((a,c)=>Math.abs(a.v-v)-Math.abs(c.v-v))[0];
+      const c=Math.abs(mi)+Math.abs(l-w)+.004*v+(H?0:.5);if(c<kb){kb=c;if(H&&h===null)h=H.z;b=B&&Math.abs(B.z-w)<.03?B.z:null;}
     }
     if(!dick&&h===null)return null; // ohne Laibungen im Plan muss die Maßkette die Breite bestätigen
     const art=br!==null?(br>.2?'Fenster':'Fenstertür'):blatt!==null?'Außentür':h!==null?(h>=1.95?'Fenstertür':'Fenster'):G.length>1?'Fenster':null;if(!art)return null;
     const tief=blatt!==null&&art==='Außentür'?blatt:G.length?G[0]:dick||.175;
-    return{art,h,br,d:Math.round(Math.min(.5,tief)*200)/200};
+    if(w<.55&&kb>1&&G.length<2&&br===null)return null; // schmale Schlitze nur mit Glas, Brüstung oder Maß
+    return{art,h,br,b,d:Math.round(Math.min(.5,tief)*200)/200};
+  }
+  // Kleinste geschlossene Fläche um einen Punkt (Blattmaß). Nachbarpunkte teilen sich das Liniennetz, das spart bei großen Räumen viele Sekunden
+  let fD=null,fM=0,fL=new Map();
+  function flaeche(x,y,m,pi){
+    if(fD!==D||fM!==m){fD=D;fM=m;fL=new Map();}
+    const e=3*m,cx=(Math.floor(x/e)+.5)*e,cy=(Math.floor(y/e)+.5)*e,k=pi+'|'+cx+'|'+cy;let F=fL.get(k);
+    if(F===undefined){const K=near(cx,cy,m)[pi];F=!K||K.length>5000?null:polys(K);if(fL.size>60)fL.clear();fL.set(k,F);}
+    if(!F)return null;const u=(x-cx)/m,v=(y-cy)/m;let b=null;for(const f of F)if((!b||f.area<b.area)&&ptInPoly(u,v,f.P))b=f;if(!b)return null;
+    const r=tidy(b.P.slice());return r&&{...r,pts:r.pts.map(p=>({x:p.x+(cx-x)/m,y:p.y+(cy-y)/m}))};
   }
   const STDB=[.51,.635,.76,.885,1.01,1.135,1.26,1.385,1.51,1.635,1.76,1.885,2.01];
-  async function doors(pts,others){
+  async function doors(pts,others,tipp){ // tipp: nur die Öffnung an dieser Stelle, auch wenn sie nicht eindeutig ein Fenster ist
     const m=perM(),me=job,W=pts.map(p=>toPage(p.x,p.y)),xs=W.map(p=>p[0]),ys=W.map(p=>p[1]),pp=W.map(p=>({x:p[0],y:p[1]}));
     let c=null,cd=-1; // Punkt im Raum mit dem größten Abstand zur Wand
     for(let i=1;i<12;i++)for(let k=1;k<12;k++){const x=Math.min(...xs)+(Math.max(...xs)-Math.min(...xs))*i/12,y=Math.min(...ys)+(Math.max(...ys)-Math.min(...ys))*k/12;if(!ptInPoly(x,y,pp))continue;const d=Math.min(...pp.map((p,q)=>projSeg(x,y,p,pp[(q+1)%pp.length]).d));if(d>cd){cd=d;c=[x,y];}}
     if(!c)return[];
-    const rel=q=>q.map(p=>({x:(p.x-c[0])/m,y:(p.y-c[1])/m})),P=rel(pp),area=polyArea(P),out=[];
+    const rel=q=>q.map(p=>({x:(p.x-c[0])/m,y:(p.y-c[1])/m})),P=rel(pp),tp=tipp&&rel([toPage(tipp.x,tipp.y)].map(([x,y])=>({x,y})))[0],area=polyArea(P),out=[];
     const pause=()=>new Promise(r=>setTimeout(r,0)),hit=(Q,x,y,e)=>Q.some((a,i)=>{const b=Q[(i+1)%Q.length],l=Math.hypot(b.x-a.x,b.y-a.y);return l>.3&&projSeg(x,y,a,b).d<e.tol&&Math.abs((b.x-a.x)*e.nx+(b.y-a.y)*e.ny)<.08*l;});
     // Quer durch die Öffnung laufende Linien: Türen haben höchstens die Schwelle an den Wandkanten,
     // Fenster dagegen Rahmen und Glas in der Wand. Auch eine Brüstungshöhe daneben spricht für ein Fenster.
@@ -3968,7 +4006,7 @@ const Umriss=(()=>{
       if(L.length>5000)break;
       await pause();if(me!==job)return[];
       for(const o of walls(L).O){
-        if(o.w<.55||o.w>4.2||o.d>.62)continue;
+        if(o.w<(tp?.3:.45)||o.w>4.2||o.d>.62||(tp&&projSeg(tp.x,tp.y,{x:o.l[0],y:o.l[1]},{x:o.l[2],y:o.l[3]}).d>.6))continue;
         const [x1,y1,x2,y2]=o.l,mx=(x1+x2)/2,my=(y1+y2)/2,ux=(x2-x1)/o.w,uy=(y2-y1)/o.w;let s=0,fx,fy;
         for(const g of [1,-1]){const nx=-uy*g,ny=ux*g;fx=mx-nx*o.d/2;fy=my-ny*o.d/2;if(hit(P,fx,fy,{nx,ny,tol:.1})&&ptInPoly(fx-nx*.15,fy-ny*.15,P)&&!ptInPoly(mx+nx*(o.d/2+.12),my+ny*(o.d/2+.12),P)){s=g;break;}}
         if(!s||out.some(q=>Math.hypot(q.mx-fx,q.my-fy)<.3))continue;
@@ -3979,20 +4017,22 @@ const Umriss=(()=>{
         if(!d)for(const t of o.d?[o.d+.2]:[.35,.6]){ // noch kein Raum gezeichnet: ist dahinter einer?
           await pause();if(me!==job)return[];
           const qx=fx+nx*t,qy=fy+ny*t;if(ptInPoly(qx,qy,P))break;
-          for(const K of [near(c[0]+qx*m,c[1]+qy*m,m)[pi]]){if(!K||K.length>5000)break;const r=face(K);if(!r||r.area<1||r.area>120)continue;const R=r.pts.map(p=>({x:p.x+qx,y:p.y+qy}));if(ptInPoly(0,0,R))continue;d=depth(R);if(d)break;}
+for(const r of [flaeche(c[0]+qx*m,c[1]+qy*m,m,pi)]){if(!r||r.area<1||r.area>120)continue;const R=r.pts.map(p=>({x:p.x+qx,y:p.y+qy}));if(ptInPoly(0,0,R))continue;d=depth(R);if(d)break;}
           if(d)break;
         }
         const innen=d>=.06&&d<=DMAX,glas=innen&&window_(fx+nx*d/2,fy+ny*d/2,ux,uy,o.w,d);let A=null;
         if(!innen||glas){
           if(d>0&&d<.06)continue; // Glaswand
           if(!d&&Q.some(R=>[.1,.2,.3,.4,.5,.6].some(t=>ptInPoly(fx+nx*t,fy+ny*t,R))))continue;
-          A=aussen(c[0]+fx*m,c[1]+fy*m,nx,ny,ux,uy,o.w,o.d,m,glas);if(!A)continue;d=A.d;
-        }else if(o.w>3.6||o.d>DMAX)continue;
-        const b=STDB.find(v=>Math.abs(v-o.w)<.015)||Math.round(o.w*100)/100,cx=fx+nx*d/2,cy=fy+ny*d/2,pg=k=>[(c[0]+(cx+ux*b/2*k)*m)/D.W,(c[1]+(cy+uy*b/2*k)*m)/D.H];
+          A=aussen(c[0]+fx*m,c[1]+fy*m,nx,ny,ux,uy,o.w,o.d,m,glas);if(!A&&tp&&(!innen||glas))A={art:'Fenster',h:null,br:null,b:null,d:o.d||.18};if(!A)continue;d=A.d;
+        }else if(o.w>3.6||o.w<.55||o.d>DMAX)continue;
+        const b=A&&A.b||STDB.find(v=>Math.abs(v-o.w)<.015)||Math.round(o.w*100)/100,cx=fx+nx*d/2,cy=fy+ny*d/2,pg=k=>[(c[0]+(cx+ux*b/2*k)*m)/D.W,(c[1]+(cy+uy*b/2*k)*m)/D.H];
         out.push({mx:fx,my:fy,b,d:Math.round(d*200)/200,p:[...pg(-1),...pg(1)].map(v=>+v.toFixed(5)),...(A?{aus:A}:{})});
       }
+      if(tp&&out.length)break;
       const r=face(L);if(r&&Math.abs(r.area/area-1)<.1)break; // dieser Stift zeichnet die Wände
     }
+    if(tp)out.sort((a,b)=>Math.hypot(a.mx-tp.x,a.my-tp.y)-Math.hypot(b.mx-tp.x,b.my-tp.y));
     return out;
   }
   // Liegt der gemessene Maßstab dicht an einem üblichen, gilt der übliche
@@ -4093,6 +4133,35 @@ const Umriss=(()=>{
   // Alle Räume einer Zeichnung; pts in Blattpunkten
   const faces=L=>L.length?polys(L).map(f=>tidy(f.P)).filter(Boolean).map(f=>({...f,...inner(f.pts)})).filter(f=>f.area>1&&f.area<250&&f.r>.38):[];
   const passt=(f,tol=.03)=>f.lab.length===1&&Math.abs(f.lab[0].area-f.area)<Math.max(.1,tol*f.area);
+  // Lange dünne Linien, die an beiden Enden bis an eine Wand reichen (Glasfronten)
+  function glas(F){
+    const seen=new Set(),L=F.flatMap(S=>S.length?walls(S).M:[]).filter(t=>t.hi-t.lo>1.2&&t.hi-t.lo<14).filter(t=>{const k=[t.a,Math.round(t.q*100),Math.round(t.lo*20),Math.round(t.hi*20)].join();return!seen.has(k)&&seen.add(k);});
+    return S=>{
+      const M=walls(S).M,pt=(t,u)=>[t.c*u-t.d*t.q,t.d*u+t.c*t.q],o=[];
+      const wand=(t,u,g)=>{let b=null;for(const w of M){const n=w.c*t.d-w.d*t.c;if(Math.abs(n)<.5)continue;const [x,y]=pt(t,u),e=(w.q-(-w.d*x+w.c*y))/n*g,z=u+e*g,[a,c]=pt(t,z),v=w.c*a+w.d*c;if(e>-.03&&e<.14&&v>w.lo-.02&&v<w.hi+.02&&(b===null||e<b))b=e;}return b;}; // Abstand vom Linienende bis zur nächsten Wand
+      for(const t of L){
+        if(M.some(w=>w.a===t.a&&Math.abs(w.q-t.q)<.03&&Math.min(w.hi,t.hi)-Math.max(w.lo,t.lo)>.3*(t.hi-t.lo)))continue;
+        const a=wand(t,t.lo,-1),b=wand(t,t.hi,1);if(a===null||b===null)continue;
+        o.push([...pt(t,t.lo-Math.max(0,a)-.005),...pt(t,t.hi+Math.max(0,b)+.005)]);
+      }
+      return o;
+    };
+  }
+  // Räume, die frei in einem größeren Raum stehen (Bad als Kern der Wohnung), gehören nicht zu dessen Fläche. Der Umriss
+  // läuft über eine Verbindung ohne Wand (offen) einmal um sie herum
+  function kern(f,L,R){
+    const A=polys(L).aussen.map(o=>({...tidy(o.P.slice()),area:o.area})).filter(o=>o.pts&&o.area<.6*f.area&&o.pts.every(p=>ptInPoly(p.x,p.y,f.pts))&&R.some(r=>ptInPoly(r.at.x,r.at.y,o.pts))).sort((a,b)=>b.area-a.area),I=[];
+    A.forEach(o=>{if(!I.some(q=>ptInPoly(o.pts[0].x,o.pts[0].y,q.pts)))I.push(o);});if(!I.length||I.length>4)return null;
+    let pts=f.pts.slice(),offen=[];const um=P=>P.reduce((s,a,i)=>{const b=P[(i+1)%P.length];return s+a.x*b.y-b.x*a.y;},0);
+    for(const o of I){
+      const Q=um(o.pts)*um(pts)>0?o.pts.slice().reverse():o.pts;let b=null;
+      Q.forEach((q,j)=>pts.forEach((a,i)=>{if(offen.includes(i))return;const c=projSeg(q.x,q.y,a,pts[(i+1)%pts.length]),ecke=Math.hypot(c.x-a.x,c.y-a.y)<.03;if(ecke)Object.assign(c,{x:a.x,y:a.y});const k=c.d-(ecke?.4:0);if(c.d>.05&&(!b||k<b.k-.01))b={...c,i,j,k,ecke};}));if(!b)return null; // am liebsten von Ecke zu Ecke, dort trennt man später auch die Räume
+      const ring=Q.slice(b.j).concat(Q.slice(0,b.j),[Q[b.j]]).map(p=>({x:p.x,y:p.y})),z={x:b.x,y:b.y},n=ring.length;
+      // z, einmal um den Kern, z: die beiden Verbindungen sind offen
+      const v=b.ecke?0:1;pts=[...pts.slice(0,b.i+1),...(v?[z]:[]),...ring,{...z},...pts.slice(b.i+1)];offen=offen.map(i=>i>=b.i+v?i+n+1+v:i).concat(b.i+v,b.i+v+n);
+    }
+    return{pts,offen,area:Math.abs(um(pts))/2,...inner(pts)};
+  }
   function allRooms(P,m){
     const cx=P.W/2,cy=P.H/2,LL=pens(P,m),sets=LL.map(faces),blatt=Q=>Q.map(p=>({x:p.x*m+cx,y:p.y*m+cy}));
     withD(P,()=>sets.forEach((F,i)=>F.forEach(f=>{f.st=i;f.lab=labels(blatt(f.pts),m);})));
@@ -4122,7 +4191,16 @@ const Umriss=(()=>{
       }));
     }
     sets.forEach((F,i)=>{if(i<k)return;F.slice().sort((a,b)=>a.area-b.area).forEach(f=>{if(!over(f)&&(i===k||f.r>.6))R.push({...f,thin:i>k});});});
-    const out=R.map(f=>({area:f.area,r:f.r,thin:f.thin,at:{x:f.at.x*m+cx,y:f.at.y*m+cy},pts:f.pts.map(p=>({x:p.x*m+cx,y:p.y*m+cy}))}));
+    // Flächenangaben ohne Raum: Oft schließt dort nur eine dünn gezeichnete Glasfront den Umriss
+    const leer=()=>P.t.filter(t=>FL.test(t.s)).map(t=>({x:(t.x-cx)/m,y:(t.y-cy)/m})).filter(t=>!R.some(f=>ptInPoly(t.x,t.y,f.pts)));
+    if(!P.gelesen&&R.length&&leer().length){
+      const Z=glas(LL.fein());
+      for(let i=k;i<LL.length&&leer().length;i++){
+        const S=LL[i].concat(walls(LL[i]).B,Z(LL[i])),O=leer(),F=faces(S).filter(f=>f.area>2&&O.some(t=>ptInPoly(t.x,t.y,f.pts))).map(f=>R.some(r=>ptInPoly(r.at.x,r.at.y,f.pts))?{...f,...kern(f,S,R)}:f);withD(P,()=>F.forEach(f=>{f.st=i;f.lab=labels(blatt(f.pts),m);}));
+        F.filter(f=>f.lab.length&&zu(f)<.35&&O.some(t=>ptInPoly(t.x,t.y,f.pts))).sort((a,b)=>zu(a)-zu(b)).forEach(f=>{if(!over(f))R.push({...f,thin:false});});
+      }
+    }
+    const out=R.map(f=>({area:f.area,r:f.r,offen:f.offen,thin:f.thin,at:{x:f.at.x*m+cx,y:f.at.y*m+cy},pts:f.pts.map(p=>({x:p.x*m+cx,y:p.y*m+cy}))}));
     withD(P,()=>out.forEach(f=>f.lab=labels(f.pts,m)));
     out.forEach(f=>{if(f.thin&&f.lab.length&&Math.abs(f.lab.reduce((s,l)=>s+l.area,0)/f.area-1)<.4)f.thin=false;}); // Der Plan nennt ihn als Raum
     out.forEach(f=>vorwand(P,f,m));
@@ -4151,7 +4229,7 @@ const Umriss=(()=>{
   // der Streifen zwischen Wand und einer durchgehenden dünnen Linie, gehört er nicht zum Raum. Genauso endet ein Raum
   // unter dem Dach oft an der 1-m-Linie statt an der Außenwand
   function vorwand(P,f,m){
-    if(f.lab.length!==1)return;const soll=f.lab[0].area,zu=f.area-soll;if(zu<.08||zu>.5*f.area)return;
+    if(f.lab.length!==1||f.offen)return;const soll=f.lab[0].area,zu=f.area-soll;if(zu<.08||zu>.5*f.area)return;
     const Q=f.pts,n=Q.length,e=.025*m;let best=null;
     const bogen=(i,j,p,q)=>{const R=[p];for(let t=(i+1)%n;;t=(t+1)%n){R.push(Q[t]);if(t===j)break;}return R.concat(q);}; // von Kante i bis Kante j
     for(let k=0;k<P.w.length;k++){
@@ -4287,7 +4365,7 @@ const Kette=(()=>{
   let K={grundriss:null,schnitt:null},on=false,cur=null,warn=null,flip=null,edit=false;
   // ── Maßketten: gerade Linien mit Schrägstrichen, dazu die Zahl in der Mitte ──
   const STD=[20,25,50,75,100,200,250,500],MM=72/25.4;
-  function search(D){
+  function search(D,roh){ // roh: auch kurze Strecken, nur Lage
     const s=D.s,N=D.w.length,near=(m,k,v)=>{(m.get(k)||m.set(k,[]).get(k)).push(v);};
     // Schrägstriche; zwei Hälften, die sich auf der Linie treffen, zählen als einer
     const ends=new Map(),dg=[];
@@ -4317,9 +4395,10 @@ const Kette=(()=>{
         // Schraffuren aussortieren: Striche einer Kette sind gleich lang und gleich geneigt
         let best=[];for(const q of t){const z=t.filter(p=>p[3]===q[3]&&Math.abs(p[2]-q[2])<.12*q[2]);if(z.length>best.length)best=z;}
         t=best.map(q=>q[0]).sort((x,y)=>x-y).filter((x,i,a)=>!i||x-a[i-1]>1);
-        for(let i=1;i<t.length;i++)if(t[i]-t[i-1]>10*MM)out.push({ax,c,a:t[i-1],b:t[i],n:t.length,all:t[t.length-1]-t[0],v:null});
+        for(let i=1;i<t.length;i++)if(t[i]-t[i-1]>(roh?2:10)*MM)out.push({ax,c,a:t[i-1],b:t[i],n:t.length,all:t[t.length-1]-t[0],v:null});
       }
     }
+    if(roh)return out;
     out.sort((x,y)=>(y.b-y.a)-(x.b-x.a));
     const seg=[];for(const q of out)if(!seg.some(o=>o.ax===q.ax&&Math.abs(o.c-q.c)<1.5&&Math.abs(o.a-q.a)<1.5&&Math.abs(o.b-q.b)<1.5)&&seg.length<400)seg.push(q);
     // Zahl in der Mitte der Strecke, „7,00“ in Metern oder „88“ in Zentimetern
@@ -4404,7 +4483,7 @@ const Kette=(()=>{
     h+=`<div class="add-row alt"><button onclick="Kette.next()">Andere Strecke</button><button onclick="Kette.manual()">Selbst zwei Punkte setzen</button></div>`;
     b.innerHTML=h;b.style.display='';loupe();
   }
-  return{scan:D=>D.w.length>=20?search(D):null,take,clear,restore,copyFrom,offer,next,place,end,manual,tap,apply,draw:drawAll,render,turn(){flip=!flip;loupe();},edit(){edit=true;render();$('kette-in').focus();},get on(){return on;},_k:()=>K};
+  return{scan:(D,roh)=>D.w.length>=20?search(D,roh):null,take,clear,restore,copyFrom,offer,next,place,end,manual,tap,apply,draw:drawAll,render,turn(){flip=!flip;loupe();},edit(){edit=true;render();$('kette-in').focus();},get on(){return on;},_k:()=>K};
 })();
 // ── RAUM TEILEN ────────────────────────────────────────────
 // Trennlinie über zwei Punkte auf dem Umriss. „Offen“: Die gemeinsame Kante steht in rm.offen und zählt nirgends als
@@ -4610,9 +4689,9 @@ const Tueren=(()=>{
         if(frei(rm,o.p)||has(rm,o.p)||(!byHand&&weg.some(p=>same(p,o.p))))continue;
         const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
         if(o.aus){ // Fenster oder Außentür
-          if(ohneA)continue;const A=o.aus,tor=o.b>2.3&&/garage/i.test(rm.name),max=Math.max(.3,(rm.height||9)-(A.br||0)),t={id,p:o.p,d:o.d,art:A.art};
+          if(ohneA)continue;const A=o.aus,tor=o.b>2.3&&/garage/i.test(rm.name),dc=currentFloor.dach_config,max=Math.max(.3,(dc&&dc.aktiv?dc.kniestockH!=null&&(dc.deckeH||dc.firstH)||9:rm.height||9)-(A.br||0)),t={id,p:o.p,d:o.d,art:A.art};
           if(A.br!==null)t.br=A.br;if(A.h===null){t.ann=1;nAnn++;}
-          put(rm,{name:tor?'Tor':A.art,b:o.b,h:+Math.min(max,A.h===null?AUS[A.art]:A.h).toFixed(3),n:1,vob:true,tuer:t});dirty.add(rm.id);nA++;continue;
+          put(rm,{name:tor?'Tor':A.art==='Fenstertür'&&o.b<.7?'Fenster bodentief':A.art,b:o.b,h:+Math.min(max,A.h===null?AUS[A.art]:A.h).toFixed(3),n:1,vob:true,tuer:t});dirty.add(rm.id);nA++;continue;
         }
         if(schon)continue;
         if(o.b>2.1){wide++;continue;}
@@ -4641,12 +4720,51 @@ const Tueren=(()=>{
     D.forEach(r=>{r.abzuege=r.abzuege.filter(x=>!x.tuer||x.tuer.id!==id);r.zusaetze=(r.zusaetze||[]).filter(z=>z.tuer!==id);});
     updSidebar();updStatus();draw();for(const r of D)await saveRoom(r);
   }
+  // Breite geändert: die Markierung im Plan wächst um ihre Mitte mit
+  function stretch(e,alt){if(!(alt>0)||alt===e.b)return;const k=e.b/alt,[a,b,c,d]=e.tuer.p,x=(a+c)/2,y=(b+d)/2;e.tuer.p=[x+(a-x)*k,y+(b-y)*k,x+(c-x)*k,y+(d-y)*k].map(v=>+v.toFixed(5));}
+  // Innentür von Hand: gleich auch in den Nachbarraum
+  function both(rm,e){if(aus(e))return;const nb=rooms.find(r=>r!==rm&&!has(r,e.tuer.p)&&touches(r,e.tuer));if(nb)put(nb,e);}
+  // Im Plan auf ein Fenster oder eine Tür getippt: Maße aus dem Plan vorschlagen, sonst fragen
+  let sucht=false;
+  async function tap(x,y){
+    if(sucht||!scaleGrundriss)return;const sc=scaleGrundriss;
+    let da=null,dd=Math.max(.3*sc,16/zoom);
+    rooms.forEach((rm,ri)=>(rm.abzuege||[]).forEach((e,ei)=>{if(!e.tuer)return;const [a,b]=world(e.tuer.p),d=projSeg(x,y,a,b).d;if(d<dd){dd=d;da=[ri,ei];}}));
+    if(da){openEntry(da[0],'abzug',da[1]);return;}
+    // Wand des Raums, die am nächsten liegt. Wer in den Raum tippt, meint diesen Raum
+    let w=null,wd=Math.max(.8*sc,28/zoom);
+    rooms.forEach((rm,ri)=>{const innen=ptInPoly(x,y,rm.points);rm.points.forEach((a,i)=>{const b=rm.points[(i+1)%rm.points.length];if((rm.offen||[]).includes(i)||Math.hypot(b.x-a.x,b.y-a.y)<.2*sc)return;const q=projSeg(x,y,a,b),d=q.d-(innen?.1*sc:0);if(d<wd){wd=d;w={ri,i,a,b};}});});
+    if(!w){alert('Hier ist keine Wand eines Raums. Tippe direkt auf das Fenster in der Wand. Fehlt der Raum noch, zeichne ihn zuerst ein.');return;}
+    const rm=rooms[w.ri],fl=currentFloor;let o=null;
+    if(Umriss.ready()){sucht=true;try{o=(await Umriss.doors(rm.points,()=>rooms.filter(r=>r!==rm).map(r=>r.points),{x,y}))[0]||null;}catch(e){console.warn('Öffnung nicht lesbar',e);}sucht=false;if(currentFloor!==fl||rooms[w.ri]!==rm||tool!=='fenster')return;}
+    if(o&&has(rm,o.p)){const ei=rm.abzuege.findIndex(e=>e.tuer&&same(e.tuer.p,o.p));openEntry(w.ri,'abzug',ei);return;}
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),A=o&&o.aus;let e;
+    if(o)e={name:A?A.art==='Fenstertür'&&o.b<.7?'Fenster bodentief':A.art:'Tür',b:o.b,h:A?A.h||hoch(A.art,o.b)||AUS[A.art]:H,n:1,vob:true,tuer:{id,p:o.p,d:o.d,art:A?A.art:'Tür'},woher:!A?'Breite aus dem Plan, Höhe angenommen.':A.h?'Breite und Höhe aus dem Plan gelesen.':'Breite aus dem Plan, die Höhe steht dort nicht lesbar: bitte eintragen.'};
+    else{ // nichts lesbar (Scan, Foto): Lage vom Tipp, Maße von Hand
+      const l=Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y),ux=(w.b.x-w.a.x)/l,uy=(w.b.y-w.a.y)/l,t=(x-w.a.x)*ux+(y-w.a.y)*uy,b=Math.min(1.01,Math.round(l/sc*100)/100),mi=Math.max(b*sc/2,Math.min(l-b*sc/2,t));
+      let nx=-uy,ny=ux;const q={x:w.a.x+ux*mi,y:w.a.y+uy*mi};if(ptInPoly(q.x+nx*.1*sc,q.y+ny*.1*sc,rm.points)){nx=-nx;ny=-ny;}
+      const innen=rooms.some(r=>r!==rm&&[.1,.15,.2,.25,.3,.4].some(k=>ptInPoly(q.x+nx*k*sc,q.y+ny*k*sc,r.points))),d=innen?.12:.18,art=innen?'Tür':'Fenster',mx=q.x+nx*d/2*sc,my=q.y+ny*d/2*sc;
+      e={name:art,b:innen?Math.min(b,.89):b,h:innen?H:hoch(art,b)||AUS[art],n:1,vob:true,tuer:{id,p:[...zurück(mx-ux*b*sc/2,my-uy*b*sc/2),...zurück(mx+ux*b*sc/2,my+uy*b*sc/2)].map(v=>+v.toFixed(5)),d,art},woher:'Die Maße sind hier nicht lesbar: bitte Breite und Höhe eintragen.'};
+    }
+    openEntry(w.ri,'abzug',null,e);
+  }
+  const zurück=(x,y)=>{const u=(x-imgX)/imgW,v=(y-imgY)/imgH,r=imgRotationGrundriss;return r===90?[v,1-u]:r===180?[1-u,1-v]:r===270?[1-v,u]:[u,v];};
+  // Häufigste gelesene Höhe im Geschoss, zuerst bei gleicher Breite
+  function hoch(art,b){
+    const E=[...new Map(rooms.flatMap(own).filter(e=>aus(e)&&!e.tuer.ann&&e.tuer.br==null).map(e=>[e.tuer.id,e])).values()],meist=L=>{const M=new Map();L.forEach(e=>M.set(e.h,(M.get(e.h)||0)+1));const q=[...M].sort((a,b)=>b[1]-a[1])[0];return q&&q[1]>=2&&q[1]>=.6*L.length?q[0]:null;};
+    return meist(E.filter(e=>Math.abs(e.b-b)<.03))||(E.length>3?meist(E):null);
+  }
+  // Nicht lesbare Höhen wie bei den übrigen Fenstern im Geschoss annehmen, bleibt zum Prüfen markiert
+  async function wieNachbarn(){
+    const D=new Set();for(const r of rooms)for(const e of own(r)){if(!aus(e)||!e.tuer.ann||e.tuer.art!=='Fenster'||e.tuer.br!=null)continue;const h=hoch(e.tuer.art,e.b);if(!h)continue;e.h=h;if(h>=1.95){e.tuer.art='Fenstertür';if(e.name==='Fenster')e.name=e.b<.7?'Fenster bodentief':'Fenstertür';}laib(r,e);D.add(r);}
+    for(const r of D)await saveRoom(r);
+  }
   function drawAll(){ // Lage im Plan zeigen, damit falsche Treffer auffallen
     if(!scaleGrundriss)return;const seen=new Set();
     rooms.forEach((rm,i)=>own(rm).forEach(e=>{
       if(seen.has(e.tuer.id))return;seen.add(e.tuer.id);
       const [a,b]=world(e.tuer.p),hot=selRoom!==null&&rooms[selRoom]&&own(rooms[selRoom]).some(x=>x.tuer.id===e.tuer.id);
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot?'rgba(0,113,227,.7)':'rgba(40,40,44,.45)';ctx.stroke();
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineCap='butt';ctx.lineWidth=Math.max(e.tuer.d*scaleGrundriss,4/zoom);ctx.strokeStyle=hot||tool==='fenster'?'rgba(0,113,227,.7)':'rgba(40,40,44,.45)';ctx.stroke();
     }));
   }
   const can=rm=>Umriss.ready()&&!!scaleGrundriss&&((!own(rm).some(e=>!aus(e))&&!hand(rm))||(!own(rm).some(aus)&&!handA(rm)));
@@ -4661,7 +4779,7 @@ const Tueren=(()=>{
     const D=new Set();for(const {r,e} of offen(art)){e.h=Math.min(h,r.height||h);delete e.tuer.ann;laib(r,e);D.add(r);}
     updSidebar();updStatus();draw();for(const r of D)await saveRoom(r);
   }
-  return{find,changed,remove,draw:drawAll,can,dist,card,hoehe,aus,ort:(a,b)=>world([a,b,a,b])[0]};
+  return{find,tap,stretch,both,wieNachbarn,changed,remove,draw:drawAll,can,dist,card,hoehe,aus,ort:(a,b)=>world([a,b,a,b])[0]};
 })();
 
 // ── AUTOMATISCH ERKENNEN ───────────────────────────────────
@@ -4723,7 +4841,8 @@ const Auto=(()=>{
     S.forEach(o=>{
       const n=o.n||(Z.find(z=>z.kind==='grundriss'&&z.n)||{}).n;if(!n)return;
       const q=lines(Umriss.crop(o.P,o.box),o.rot),K=Kette.scan(q),m=72/.0254/n,mm=72/25.4;if(!K)return;
-      const seg=K.seg.filter(s=>s.ax===1).map(s=>({y0:s.a/m,y1:s.b/m,l:s.v&&Math.abs(s.v*m/(s.b-s.a)-1)<.012?s.v:Math.round((s.b-s.a)/m*200)/200})).filter(s=>s.l>=2.1&&s.l<=4);
+      const glatt=l=>Math.abs(l-Math.round(l*20)/20)<.006?Math.round(l*20)/20:Math.round(l*200)/200; // gemessen, nicht gelesen: glatte Maße bevorzugen
+      const seg=K.seg.filter(s=>s.ax===1).map(s=>({y0:s.a/m,y1:s.b/m,l:s.v&&Math.abs(s.v*m/(s.b-s.a)-1)<.012?s.v:glatt((s.b-s.a)/m)})).filter(s=>s.l>=2.1&&s.l<=4);
       if(!seg.length)return;
       const nul=q.t.map(t=>{const x=/(?:^|\s)([+\-±])\s?(?:-\s?)?(\d{1,2}[.,]\d{2,3})(?!\d)/.exec(t.s);if(!x)return null;const v=parseFloat(x[2].replace(',','.'))*(x[1]==='-'?-1:1);return Math.abs(v)<20?(t.y+3*mm)/m+v:null;}).filter(v=>v!==null).sort((a,b)=>a-b);
       // Sparren: lange schräge Linien, die bis nach oben reichen (Treppenläufe liegen tiefer)
@@ -4865,7 +4984,7 @@ const Auto=(()=>{
   }
   const r5=v=>+v.toFixed(5);
   function propose(Q,m){ // Vorschläge relativ zum Plan
-    let k=1;return Umriss.houseRooms(Q,m).sort((a,b)=>b.on-a.on||(Math.abs(a.at.y-b.at.y)>1.5*m?a.at.y-b.at.y:a.at.x-b.at.x)).map(f=>({name:f.name||(f.on?'Raum '+k++:'Fläche'),on:f.on,warn:f.warn,area:+f.area.toFixed(2),pts:f.pts.map(p=>({rx:r5(p.x/Q.W),ry:r5(p.y/Q.H)}))}));
+    let k=1;return Umriss.houseRooms(Q,m).sort((a,b)=>b.on-a.on||(Math.abs(a.at.y-b.at.y)>1.5*m?a.at.y-b.at.y:a.at.x-b.at.x)).map(f=>({name:f.name||(f.on?'Raum '+k++:'Fläche'),on:f.on,warn:f.warn,area:+f.area.toFixed(2),pts:f.pts.map(p=>({rx:r5(p.x/Q.W),ry:r5(p.y/Q.H)})),...(f.offen?{of:f.offen}:{})}));
   }
   async function image(o,Q){
     const k=Math.min(2.5,Math.sqrt(11e6/(Q.W*Q.H))),a=await shot(o.page,o.box,k),b=o.rot?turned(a,o.rot):a,r={url:b.toDataURL('image/jpeg',.85),w:b.width,h:b.height};a.width=b.width=0;return r;
@@ -4953,6 +5072,12 @@ const Auto=(()=>{
     const r=off.splice(i,1)[0];if(r.name==='Fläche')r.name='Raum '+(rooms.reduce((n,q)=>Math.max(n,+(/^Raum (\d+)$/.exec(q.name)||[0,0])[1]),0)+1);
     r.warn='';rooms.push(room(r,cur().h));selRoom=rooms.length-1;keep();updStatus();updSidebar();draw();return true;
   }
+  // Von Hand ergänzter Raum: gehört zu den Vorschlägen, bis das Geschoss übernommen wird
+  function neu(r){
+    const a=cur();if(!a||viewMode==='schnitt')return;if(!a.rooms)a.rooms=[];const d=currentFloor.dach_config;
+    Object.assign(r,{vor:true,hset:!d.aktiv&&!!a.h&&Math.abs(r.height-a.h)>.001,traufKanten:[],traufSeiten:{},traufVor:{},offen:[],warn:d.aktiv&&d.kniestockH!=null?'Liegt der Raum unter der Schräge, bitte die Traufseite markieren':''});
+    off=off.filter(o=>{const P=world(o.pts),c=mid(P);return!(ptInPoly(c.x,c.y,P)&&ptInPoly(c.x,c.y,r.points));}); // graue Fläche darunter
+  }
   function checked(i){rooms[i].warn='';keep();updSidebar();draw();}
   function height(v){const h=parseFloat(String(v).replace(',','.')),a=cur();if(!a)return;delete a.hs;if(!(h>=1&&h<=10)){a.h=null;hMiss=true;render();return;}a.h=h;hMiss=false;own().forEach(r=>{if(!r.hset)r.height=h;});keep();updSidebar();}
   async function take(){
@@ -4967,7 +5092,7 @@ const Auto=(()=>{
     Sync.floor(f.id,{dach_config:cfg,default_height:f.default_height});
     if(!here())return;await saveFloorState();selRoom=null;updStatus();updSidebar();draw();
     if(Umriss.ready())for(const [i,r] of R.entries()){if(!here())return;busy='Türen und Fenster werden gesucht: Raum '+(i+1)+' von '+R.length;render();await Tueren.find(r.id);}
-    if(!here())return;busy='';const E=rooms.flatMap(r=>(r.abzuege||[]).filter(e=>e.tuer)),T=new Set(E.filter(e=>!Tueren.aus(e)).map(e=>e.tuer.id));
+    if(!here())return;await Tueren.wieNachbarn();if(!here())return;busy='';const E=rooms.flatMap(r=>(r.abzuege||[]).filter(e=>e.tuer)),T=new Set(E.filter(e=>!Tueren.aus(e)).map(e=>e.tuer.id));
     done={id:f.id,r:R.length,t:T.size,a:E.filter(Tueren.aus).length};updStatus();updSidebar();draw();$('sb-scroll').scrollTop=0;
   }
   async function drop(ask=true){
@@ -5000,12 +5125,13 @@ const Auto=(()=>{
     b.style.display='';
     if(busy){b.innerHTML=`<div class="rn"><span>${esc(busy)}</span></div><div class="rs">Einen Moment, bitte.</div>`;return;}
     if(!a){const n=next();b.innerHTML=`<div class="rn"><span>${done.r===1?'Ein Raum':done.r+' Räume'} übernommen</span></div>
-      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${done.a?' Dazu '+(done.a===1?'eine Öffnung':done.a+' Öffnungen')+' nach außen (Fenster und Außentüren) samt Laibung.':''}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''}</div>
+      <div class="rs">${done.t?(done.t===1?'Eine Tür ist':done.t+' Türen sind')+' eingetragen und im Plan markiert, Höhe 2,01 m angenommen. Bitte kurz prüfen.':'Türen zwischen den Räumen hat measup nicht gefunden.'}${done.a?' Dazu '+(done.a===1?'eine Öffnung':done.a+' Öffnungen')+' nach außen (Fenster und Außentüren) samt Laibung.':''}${currentFloor.dach_config&&currentFloor.dach_config.aktiv&&currentFloor.dach_config.kniestockH==null?' Als Nächstes unter „Schnitt“ die Dachform erfassen und die Traufseiten markieren.':''} Fehlt etwas, ergänzt du es unten mit „Raum zeichnen“ oder „Fenster antippen“.</div>
       <div class="add-row"><button class="go" onclick="${n?`openFloor('${n.id}')`:'Auto.back()'}">${n?'Weiter: '+esc(n.name):'Zur Übersicht'}</button>${n?'':'<button class="edit-btn" onclick="Auto.start()">Weiteren Plan laden</button>'}</div>`;return;}
     if(!a.rooms){b.innerHTML=`<div class="rn"><span>Zuerst den Maßstab bestätigen</span></div><div class="rs">Danach schlägt measup alle Räume vor.</div>`;return;}
     const R=own(),W=rooms.map((r,i)=>[r,i]).filter(([r])=>r.vor&&r.warn),nn=R.filter(r=>/^Raum \d+$/.test(r.name)).length,dach=currentFloor.dach_config.aktiv,l=refLengthGrundrissM;
     b.innerHTML=`<div class="rn"><span>${R.length===1?'Ein Raum':R.length+' Räume'} vorgeschlagen</span></div>
       ${off.length?`<div class="rs">Graue Flächen zählen nicht mit. Antippen nimmt sie dazu.</div>`:''}
+      <div class="rs">Fehlt ein Raum, zeichnest du ihn selbst ein. Er wird mit übernommen.</div><div class="add-row">${Umriss.ready()?'<button onclick="activateAuto()">Raum erkennen</button>':''}<button onclick="activateDraw()">Raum zeichnen</button></div>
       ${l&&a.n?`<div class="rs${a.sure?'':' warn-c'}">Maßstab 1:${Math.round(a.n)}: Die markierte Strecke ist ${zf(l)} m lang. Bitte mit der Zahl im Plan vergleichen.</div>`:''}
       ${W.length?`<div class="au-warn"><b>Bitte prüfen</b>${W.map(([r,i])=>`<button onclick="selR(${i})"><b>${esc(r.name)}</b><span>${esc(r.warn)}</span></button>`).join('')}</div>`:''}
       ${nn?`<div class="add-row"><button onclick="Auto.names()">${nn===1?'Raum':nn+' Räume'} benennen</button></div>`:''}
@@ -5020,7 +5146,7 @@ const Auto=(()=>{
     ctx.restore();
   }
   function rotate(){off.forEach(r=>r.pts=r.pts.map(p=>({rx:1-p.ry,ry:p.rx})));if(off.length)keep();}
-  return{start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;Z[i].hand=true;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);if(Z[i].kind==='schnitt')try{ST=storeys(Z.filter(o=>o.kind==='schnitt'));}catch(e){ST=null;}},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
+  return{neu,start,load,big:i=>$('au-'+i).classList.toggle('big'),art,name:(i,v)=>{Z[i].art=v.trim()||' ';foot();},dach:(i,v)=>{Z[i].dach=v;Z[i].hand=true;},turn:i=>{Z[i].rot=(Z[i].rot+90)%360;card(i);if(Z[i].kind==='schnitt')try{ST=storeys(Z.filter(o=>o.kind==='schnitt'));}catch(e){ST=null;}},create,back,open,suggest,keep,skip,tap,checked,height,take,drop,names,named,chip,render,draw:drawAll,rotate,
     get on(){return!!cur();},get naming(){return naming;},info:f=>{const a=f.dach_config&&f.dach_config.auto;return a?(a.rooms?a.rooms.filter(r=>r.on).length+' Räume vorgeschlagen, noch nicht übernommen':'Maßstab fehlt noch'):'';},_z:()=>Z};
 })();
 
@@ -5593,15 +5719,14 @@ function updToolbarLockState(){
       const b=document.getElementById(id);if(b)b.classList.add('tb-locked');
     });
   } else if(isDach && viewMode==='grundriss'){
-    const hasSchnitt=!!(scaleSchnitt);
     document.getElementById('btn-schnitt-draw').style.display='none'; // gehört nur zur Schnitt-Ansicht
     // ref buttons: only need a plan
     ['btn-ref','btn-ref-reset'].forEach(id=>{
       const b=document.getElementById(id);if(b)b.classList.toggle('tb-locked',!hasPlan);
     });
-    // draw/select: need both plan AND completed schnitt
+    // Räume gehen auch ohne Dachform: Sie lässt sich später unter „Schnitt“ erfassen
     ['btn-add-room','btn-auto'].forEach(id=>{
-      const b=document.getElementById(id);if(b)b.classList.toggle('tb-locked',!hasPlan||!hasSchnitt);
+      const b=document.getElementById(id);if(b)b.classList.toggle('tb-locked',!hasPlan||!scaleGrundriss);
     });
   } else {
     ['btn-ref','btn-ref-reset'].forEach(id=>{
